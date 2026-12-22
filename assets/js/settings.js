@@ -27,9 +27,7 @@ export function open(name) {
     if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
     out.push(h('h3', null, 'Di komputer ini'));
     if (inst) out.push(h('p', null, 'ekoffice sudah terpasang sebagai aplikasi.'));
-    else if (state.install) out.push(h('p', null, 'Pasang dulu supaya ekoffice muncul di pilihan "Buka dengan".'), h('button.b.pri', { onclick: guard(async () => { const e = state.install; state.install = null; await e.prompt(); await e.userChoice; show(4); }) }, icon('download', 16), 'Pasang ekoffice'));
-    else if (!window.isSecureContext) out.push(h('p', null, 'Alamat ini memakai http biasa, jadi browser tidak mengizinkan pemasangan. Buka lewat localhost atau alamat https.'));
-    else out.push(h('p', null, 'Buka menu browser (Chrome atau Edge), lalu pilih "Instal ekoffice". Firefox dan Safari belum mendukung aplikasi default.'));
+    else out.push(h('p', null, 'Pasang dulu supaya ekoffice muncul di pilihan "Buka dengan".'), h('button.b.pri', { onclick: async () => { await (await import('./pasang.js')).pasang(); show(4); } }, icon('download', 16), 'Pasang ekoffice'));
     out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li('Pilih ekoffice, lalu klik Selalu.')),
       h('p.mut', null, `Berlaku untuk ${types}. Saat file dibuka, klik Izinkan supaya perubahan langsung tersimpan ke file aslinya. Tanpa izin itu, perubahan hanya ada di ekoffice.`));
     const apk = await fetch('ekoffice.apk', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /android|octet/.test(r.headers.get('Content-Type') || '')).catch(() => false);

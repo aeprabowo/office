@@ -32,7 +32,7 @@ Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain 
 
 ## Aplikasi default
 
-- **Windows (Chrome atau Edge):** pasang ekoffice dari ikon pasang di bilah alamat atau Pengaturan > Aplikasi. Lalu klik kanan sebuah file > Buka dengan > ekoffice > Selalu. Hanya berjalan dari `localhost` atau `https`.
+- **Windows (Chrome atau Edge):** klik **Pasang di komputer** di bilah atas atau di menu utama. Lalu klik kanan sebuah file > Buka dengan > ekoffice > Selalu. Hanya berjalan dari `localhost` atau `https`.
 - **Android:** pasang `ekoffice.apk`, ketuk file dari pengelola file atau WhatsApp, pilih ekoffice, lalu Selalu. Aplikasi ini berisi seluruh ekoffice dan jalan tanpa internet. Datanya terpisah dari data di browser HP.
 - File yang dibuka dari luar disimpan kembali ke file aslinya bila perangkat mengizinkan. Bila file asli sudah berubah di tempat lain, file itu tidak ditimpa.
 

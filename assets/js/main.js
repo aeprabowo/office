@@ -6,6 +6,7 @@ import { openFiles, fileIcon, nodeMenu, dropZone, renameNode, trashNodes, spaceM
 import { applyWall, wallDialog, sorter, undo, emptyTrash } from './aksi.js';
 import { openNode, create, templates, openTool } from './apps.js';
 import * as asal from './asal.js';
+import * as pasang from './pasang.js';
 import { moveDialog, awaitMove, receiveCode, remind, keep } from './transfer.js';
 
 const root = document.getElementById('app');
@@ -89,7 +90,7 @@ function toggleStart() {
   };
   s.oninput = debounce(guard(show), 180);
   s.onkeydown = (e) => { if (e.key === 'Enter') (grid.querySelector('button') && s.value ? grid : res).querySelector('button')?.click(); };
-  startEl = h('div.start', { role: 'dialog', 'aria-label': 'Menu mulai', onkeydown: (e) => { if (e.key === 'Escape') closeStart(); } }, s, grid, res, h('footer', null, h('span.mut', null, 'Tersimpan di perangkat ini'), h('span.sp'), btn('folder-input', 'Pindah data', () => { closeStart(); guard(moveDialog)(); }), btn('settings', 'Pengaturan', () => { closeStart(); openTool('settings'); })));
+  startEl = h('div.start', { role: 'dialog', 'aria-label': 'Menu mulai', onkeydown: (e) => { if (e.key === 'Escape') closeStart(); } }, s, pasang.perlu() ? pasang.kartu(closeStart) : h('div', { hidden: true }), grid, res, h('footer', null, h('span.mut', null, 'Tersimpan di perangkat ini'), h('span.sp'), btn('folder-input', 'Pindah data', () => { closeStart(); guard(moveDialog)(); }), btn('settings', 'Pengaturan', () => { closeStart(); openTool('settings'); })));
   document.querySelector('.desk').append(startEl);
   document.querySelector('.startb').classList.add('on');
   guard(show)();
@@ -99,7 +100,7 @@ const recentRow = (n) => h('button.rr', { onclick: () => { closeStart(); guard(o
 function shell() {
   const desk = h('div.desk'), wins = h('div.wins'), icons = h('div.dicons'), tasks = h('div.tasks'), clock = h('div.clock'), home = h('main.home');
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-  const top = h('header.top', null, h('div.brand', null, logo(), appName()), h('span.sp'), h('button.find', { onclick: () => toggleStart() }, icon('search', 15), 'Cari aplikasi atau file'),
+  const top = h('header.top', null, h('div.brand', null, logo(), appName()), h('span.sp'), pasang.tombol(), h('button.find', { onclick: () => toggleStart() }, icon('search', 15), 'Cari aplikasi atau file'),
     btn('sparkles', 'Asisten AI', guard(APPS.find((a) => a.id === 'ai').run)), btn('folder-input', 'Pindah data', guard(moveDialog)), btn('smartphone', 'Buka di HP', () => openTool('phone')), btn('monitor', 'Tampilkan desktop', showDesktop), btn('expand', 'Layar penuh', guard(full)), btn('settings', 'Pengaturan', () => openTool('settings')), clock);
   const pins = h('div.pins'), PINS = ['files', 'doc', 'sheet', 'slide', 'pdf', 'board', 'text'];
   const pinned = () => { const l = state.prefs.pins; return Array.isArray(l) ? l.filter((x) => APPS.some((a) => a.id === x)) : PINS; };
@@ -204,7 +205,5 @@ function shell() {
 }
 bus.addEventListener('prefs', applyPrefs);
 addEventListener('hashchange', incoming);
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.install = e; bus.dispatchEvent(new Event('install')); });
-addEventListener('appinstalled', () => { state.install = null; bus.dispatchEvent(new Event('install')); });
 if ('serviceWorker' in navigator && !window.EkoHP) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => r.active?.postMessage('editor'), 10000)).catch(() => {}); // hanya di https atau localhost
 start().catch((e) => root.replaceChildren(h('main.gate', null, h('form', null, logo(), h('h1', null, 'Belum bisa dibuka'), h('p', null, e.message), h('button.b.pri', { type: 'button', onclick: () => location.reload() }, 'Coba lagi')))));
