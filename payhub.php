@@ -78,12 +78,29 @@ function boleh(string $jenis, int $batas): bool
     return $ok;
 }
 function teks($s, int $n): string { return mb_substr(trim(preg_replace('/[\p{C}<>\s]+/u', ' ', is_string($s) ? $s : '') ?? ''), 0, $n); }
+/** Terima kabar dari PayHub. Tanda tangan diperiksa dari isi mentah, dan kabar yang sama boleh datang berkali-kali. */
+function kabar(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') gagal('POST saja.', 405);
+    $isi = (string)file_get_contents('php://input', false, null, 0, 65536);
+    $ts = (string)($_SERVER['HTTP_X_PAYHUB_TIMESTAMP'] ?? '');
+    if (!aktif() || !ctype_digit($ts) || abs(time() - (int)$ts) > 600 || !hash_equals(hash_hmac('sha256', "$ts.$isi", PAYHUB_SECRET), (string)($_SERVER['HTTP_X_PAYHUB_SIGNATURE'] ?? ''))) gagal('Tanda tangan tidak valid.', 401);
+    $j = json_decode($isi, true);
+    $p = is_array($j['payment'] ?? null) ? $j['payment'] : [];
+    $id = (string)($p['external_id'] ?? '');
+    $status = (string)($p['status'] ?? '');
+    if (preg_match(POLA_ID, $id) && in_array($status, ['approved', 'rejected', 'expired', 'cancelled'], true) && (catatan($id)['status'] ?? '') !== 'approved') {
+        if (@file_put_contents(folder('donasi') . "/$id.json", json_encode(['status' => $status, 'waktu' => date('c')]), LOCK_EX) === false) gagal('Catatan tidak bisa ditulis.', 500);
+    }
+    balas(['ok' => true]);
+}
 
 if (basename((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) !== basename(__FILE__)) return; // dipakai payhub-callback.php
 
 // Boleh dipanggil dari ekoffice di alamat lain (localhost). Tidak ada cookie atau rahasia di jawabannya.
 header('Access-Control-Allow-Origin: *');
 $a = (string)($_GET['a'] ?? '');
+if ($a === 'kabar') kabar(); // payhub-callback.php diarahkan ke sini oleh .htaccess
 if ($a === 'info') balas(['aktif' => aktif()]);
 if (!aktif()) gagal('Pembayaran langsung belum diaktifkan.', 503);
 

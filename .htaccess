@@ -5,6 +5,8 @@ DirectoryIndex index.html
 RewriteEngine On
 RewriteRule ^(data|lib|alat-build)(/|$) - [F,L]
 RewriteRule ^payhub\.config - [F,L]
+# Tetap jalan walaupun payhub-callback.php tidak ikut terunggah
+RewriteRule ^payhub-callback\.php$ payhub.php?a=kabar [L]
 RewriteRule (^|/)\.(?!well-known) - [F,L]
 
 # Kirim versi terkompresi bila tersedia (hemat data untuk HP)
