@@ -1,5 +1,5 @@
 // Titik masuk: desktop, bilah tugas, dan beranda HP.
-import { state, loadPrefs, setPrefs, appName, get, h, icon, btn, menu, bus, guard, isPhone, isTouch, when, debounce, dialog, pickFiles, createFile } from './core.js';
+import { state, loadPrefs, setPrefs, appName, get, h, icon, btn, menu, bus, guard, isPhone, isTouch, when, size, toast, debounce, dialog, pickFiles, createFile } from './core.js';
 import { setArea, windows, active, winMenu, arrange, showDesktop } from './wm.js';
 import { KINDS, label, kindOf } from './types.js';
 import { openFiles, fileIcon, nodeMenu, dropZone, renameNode, trashNodes, spaceMenu, showDot, take, paste } from './files.js';
@@ -20,7 +20,7 @@ export const APPS = [
   { id: 'board', name: 'Papan tulis', icon: 'pen-tool', color: '#0f7c8a', run: () => create('board') },
   { id: 'ebook', name: 'Ebook', icon: 'book-open', color: '#9a5b13', run: () => ebooks() },
   { id: 'text', name: 'Catatan', icon: 'sticky-note', color: '#8a7a2e', run: () => create('text') },
-  { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#14432f', run: async () => (await import('./ai-panel.js')).open() },
+  { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#4a55b5', run: async () => (await import('./ai-panel.js')).open() },
   { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates(null) },
   { id: 'cloud', name: 'Buka dari cloud', icon: 'cloud', color: '#2b7fb8', run: async () => (await import('./awan.js')).openDialog() },
   { id: 'move', name: 'Pindah data', icon: 'folder-input', color: '#a8436b', run: moveDialog },
@@ -170,13 +170,22 @@ function shell() {
   dropZone(icons, () => null);
   document.addEventListener('pointerdown', (e) => { if (startEl && !startEl.contains(e.target) && !e.target.closest('.startb,.find')) closeStart(); });
 
+  // Tawaran aplikasi Android, hanya di browser HP Android. Tidak ada di dalam aplikasinya sendiri.
+  let apk; const tawaran = async () => {
+    if (window.EkoHP || !/Android/i.test(navigator.userAgent) || state.prefs.noApk) return null;
+    const v = await (apk ||= fetch('versi.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)); if (!v?.size) return apk = null;
+    return h('div.apk', null, h('img', { src: 'assets/img/ikon-192.png', alt: '' }), h('span', null, h('b', null, 'Aplikasi Android'), h('small', null, `Versi ${v.name}, ${size(v.size)}`)),
+      h('a.b.emas', { href: 'ekoffice.apk', download: 'ekoffice.apk', onclick: () => toast('Setelah selesai diunduh, buka ekoffice.apk lalu pilih Instal. Bila diminta, izinkan pemasangan dari browser ini.', { long: true }) }, icon('download', 17), 'Unduh'),
+      btn('x', 'Sembunyikan', guard(async () => { await setPrefs({ noApk: true }); drawHome(); })));
+  };
   const drawHome = guard(async () => {
-    const r = (await get('list', { view: 'recent' })).items.slice(0, 8), hr = new Date().getHours();
+    const r = (await get('list', { view: 'recent' })).items.slice(0, 8), hr = new Date().getHours(), grid = h('div.sgrid', null, APPS.filter((a) => !a.deskOnly).map((a) => tile(a)));
     home.replaceChildren(
       h('header', null, h('div', null, h('small', null, appName()), h('h1', null, `Selamat ${hr < 4 ? 'malam' : hr < 11 ? 'pagi' : hr < 15 ? 'siang' : hr < 19 ? 'sore' : 'malam'}${state.prefs.name ? ', ' + state.prefs.name.split(' ')[0] : ''}`))),
       h('button.hsearch', { onclick: () => openFiles({ search: true }) }, icon('search'), 'Cari file'),
-      h('div.sgrid', null, APPS.filter((a) => !a.deskOnly).map((a) => tile(a))),
+      grid,
       h('section', null, h('h3', null, 'Terakhir dibuka'), r.length ? r.map(recentRow) : h('p.mut', null, 'Belum ada file. Tekan Dokumen atau Spreadsheet untuk membuat yang pertama.')));
+    const t = await tawaran(); if (t && grid.isConnected) grid.before(t);
   });
   const drawTasks = () => {
     const a = active();
