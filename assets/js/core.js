@@ -62,6 +62,9 @@ export async function createFile(parent, name, data) {
   return r.node;
 }
 
+/** Alamat web ekoffice: sumber pembaruan aplikasi HP dan donasi. Bila diganti, ganti juga connect-src di index.html. */
+export const SITUS = 'https://office.andrieko.my.id/';
+
 /* ---------- kabar perubahan file ---------- */
 export const bus = new EventTarget();
 const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('meja') : null;

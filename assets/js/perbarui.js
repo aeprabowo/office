@@ -1,10 +1,10 @@
 // Pembaruan aplikasi Android: periksa versi.json di alamat web ekoffice, unduh, lalu pasang.
-import { h, icon, state, setPrefs, toast, guard, confirmBox, field, size } from './core.js';
+import { SITUS, h, icon, state, setPrefs, toast, guard, confirmBox, field, size } from './core.js';
 import { windows } from './wm.js';
 import { version, unmetered, getJson, fetchUpdate, install } from './hp.js';
 
-const BAWAAN = 'https://office.andrieko.my.id/', JEDA = 6 * 36e5, HARI = 864e5;
-const alamat = () => state.prefs.upd || BAWAAN;
+const JEDA = 6 * 36e5, HARI = 864e5;
+const alamat = () => state.prefs.upd || SITUS;
 const rapi = (s) => { const u = new URL(String(s).trim().replace(/^(?!\w+:\/\/)/, 'https://')); if (u.protocol !== 'https:') throw new Error('Alamat pembaruan harus https.'); return (u.origin + u.pathname).replace(/index\.html$/, '').replace(/\/*$/, '/'); };
 let note, busy = false, last = 0;
 
@@ -52,5 +52,5 @@ export function panel() {
   } }, icon('rotate-cw', 16), 'Periksa pembaruan');
   return [h('h3', null, 'Pembaruan'), h('p', null, `Versi terpasang: ${version().name}`), h('div.srow', null, cekBtn), out,
     h('label.ck', null, h('input', { type: 'checkbox', checked: state.prefs.updWifi !== false, onchange: guard((e) => setPrefs({ updWifi: e.target.checked })) }), 'Unduh otomatis lewat WiFi'),
-    field('Alamat web ekoffice', a), h('button.b', { onclick: guard(async () => { const u = a.value.trim() ? rapi(a.value) : BAWAAN; a.value = u; await setPrefs({ upd: u === BAWAAN ? '' : u }); toast('Alamat pembaruan disimpan'); }) }, 'Simpan alamat')];
+    field('Alamat web ekoffice', a), h('button.b', { onclick: guard(async () => { const u = a.value.trim() ? rapi(a.value) : SITUS; a.value = u; await setPrefs({ upd: u === SITUS ? '' : u }); toast('Alamat pembaruan disimpan'); }) }, 'Simpan alamat')];
 }

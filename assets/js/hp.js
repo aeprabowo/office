@@ -79,6 +79,8 @@ export async function start({ openOuter, receiveCode }) {
 /* ---------- pembaruan aplikasi, dipakai perbarui.js ---------- */
 export const version = () => JSON.parse(A.versi());
 export const unmetered = () => A.hemat();
+/** Panggil alamat web lewat Android; body dikirim sebagai JSON. */
+export async function http(url, body) { const r = JSON.parse(await call((id) => A.http(id, url, JSON.stringify(body ? { 'Content-Type': 'application/json' } : {}), body ? JSON.stringify(body) : ''))); return { ok: r.http === 200, data: JSON.parse(r.body) }; }
 export async function getJson(url) { const r = JSON.parse(await call((id) => A.http(id, url, '{"Cache-Control":"no-cache"}', ''))); if (r.http !== 200) throw new Error('Keterangan versi tidak ditemukan di server.'); return JSON.parse(r.body); }
 export async function fetchUpdate(url, v, step) { window.__maju = step; try { await call((id) => A.ambil(id, url, v.code, v.size, v.sha256)); } finally { delete window.__maju; } }
 /** true bila terpasang, false bila dibatalkan pengguna. Biasanya Android menutup aplikasi sebelum ini selesai. */

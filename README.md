@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.4-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.6-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -52,7 +52,7 @@ Tanpa pendaftaran dan tanpa kunci API. Pengiriman ke cloud dikerjakan aplikasi c
 
 ### Pembaruan otomatis di HP
 
-Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `assets/js/perbarui.js`, bisa diganti pengguna di Pengaturan > Aplikasi). Bila `code` di sana lebih besar, `ekoffice.apk` dari alamat yang sama diunduh, dicocokkan dengan `sha256`, lalu dipasang. `versi.json` dibuat oleh `bangun.sh`, jadi **selalu unggah `ekoffice.apk` dan `versi.json` bersamaan**.
+Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `SITUS` di `assets/js/core.js`, bisa diganti pengguna di Pengaturan > Aplikasi). Bila `code` di sana lebih besar, `ekoffice.apk` dari alamat yang sama diunduh, dicocokkan dengan `sha256`, lalu dipasang. `versi.json` dibuat oleh `bangun.sh`, jadi **selalu unggah `ekoffice.apk` dan `versi.json` bersamaan**.
 
 Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https://alamat-baru/"}` supaya HP yang sudah terpasang mengikuti ke alamat baru.
 
@@ -64,7 +64,15 @@ Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https
 
 ## Donasi
 
-Menu Donasi membuka `duit.andrieko.my.id/donasi.php?p=ekoffice` di jendela ekoffice. Alamatnya ada di `assets/js/donasi.js` dan di `frame-src` pada `index.html` (dan `sed` di `alat-build/android/bangun.sh`); ganti semuanya bila berubah. Bila Anda memakai kode ini untuk situs sendiri, ganti dengan halaman donasi Anda.
+Menu Donasi menampilkan halaman tentang ekoffice; isinya ada di `assets/js/donasi.js`. Tombol **Donasi sekarang** menampilkan QRIS dan rekening langsung di ekoffice (`assets/js/bayar.js`), lewat `payhub.php` di server.
+
+Mengaktifkan pembayaran langsung, sekali saja:
+
+1. Di panel PayHub, buka **Website** lalu tambah website `ekoffice`. Isi Callback URL dengan `https://alamat-anda/payhub-callback.php`.
+2. Di File Manager hPanel, salin `payhub.config.contoh.php` menjadi `payhub.config.php` di folder yang sama, lalu isi key dan secret dari panel itu.
+3. Tekan **Uji callback** di panel PayHub.
+
+`payhub.config.php` hanya boleh ada di server. File itu ada di `.gitignore`, dan tidak ikut ke browser maupun APK. Tanpa file itu, tombol donasi membuka halaman PayHub seperti biasa (alamatnya di `donasi.js`, `frame-src` pada `index.html`, dan `sed` di `alat-build/android/bangun.sh`). Aplikasi HP dan localhost memakai server di `SITUS` (`assets/js/core.js`).
 
 ## Data
 

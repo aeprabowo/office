@@ -24,7 +24,7 @@ export const APPS = [
   { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates(null) },
   { id: 'cloud', name: 'Buka dari cloud', icon: 'cloud', color: '#2b7fb8', run: async () => (await import('./awan.js')).openDialog() },
   { id: 'move', name: 'Pindah data', icon: 'folder-input', color: '#a8436b', run: moveDialog },
-  { id: 'donasi', name: 'Donasi', icon: 'heart', color: '#b83a5b', run: async () => (await import('./donasi.js')).open() },
+  { id: 'donasi', name: 'Donasi', icon: 'heart', color: '#b83a5b', run: async () => (await import('./donasi.js')).open(APPS) },
   { id: 'phone', name: 'Buka di HP', icon: 'smartphone', color: '#0f766e', run: () => openTool('phone'), deskOnly: true },
   { id: 'set', name: 'Pengaturan', icon: 'settings', color: '#5c6664', run: () => openTool('settings') },
 ];

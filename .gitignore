@@ -1,3 +1,5 @@
+# Key dan secret PayHub, hanya boleh ada di server
+payhub.config.php
 node_modules/
 data/*
 !data/.htaccess
@@ -98,3 +100,4 @@ sandi.txt
 /editor/whiteboard/assets/pdfjs-6.3.289/openjpeg.wasm.gz
 /editor/whiteboard/assets/pdfjs-6.3.289/openjpeg_nowasm_fallback.js.gz
 /editor/whiteboard/assets/pdfjs-6.3.289/qcms_bg.wasm.gz
+/payhub-callback.php

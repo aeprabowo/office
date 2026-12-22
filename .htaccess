@@ -4,6 +4,7 @@ DirectoryIndex index.html
 # Folder internal tidak boleh dibuka dari browser
 RewriteEngine On
 RewriteRule ^(data|lib|alat-build)(/|$) - [F,L]
+RewriteRule ^payhub\.config - [F,L]
 RewriteRule (^|/)\.(?!well-known) - [F,L]
 
 # Kirim versi terkompresi bila tersedia (hemat data untuk HP)
