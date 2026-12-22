@@ -3,6 +3,8 @@
 import { appName, get, post, read, createFile, toast, bus, guard, changed, splitExt } from './core.js';
 import { openNode } from './apps.js';
 import { receiveFile } from './transfer.js';
+import { kindOf } from './types.js';
+import { namaBenar } from './kenali.js';
 
 const FOLDER = 'Dibuka dari perangkat', links = new Map(); // id node -> { handle | uri, name, rev, at, write, ... }
 const same = async (a, b) => { if (a.size !== b.size) return false; const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]), p = new Uint8Array(x), q = new Uint8Array(y); return p.every((v, i) => v === q[i]); };
@@ -16,12 +18,15 @@ export async function openOuter(src, app) {
   if (/\.(gdoc|gsheet|gslides)$/i.test(src.name)) throw new Error(`"${src.name}" hanya tautan ke Google. Unduh dulu dari Google Drive sebagai Word, Excel, atau PowerPoint, lalu buka hasilnya.`);
   src.blob = new Blob([await src.blob.arrayBuffer()]); // salinan lepas: tetap terbaca walau file aslinya berubah atau dihapus
   if (/\.(aep|meja)$/i.test(src.name)) return receiveFile(src.blob);
+  src.name = await namaBenar(src.name, src.blob);
   let node = null;
   for (const [id, l] of Object.entries(await get('asal'))) {
     if (src.handle ? !(l.handle && await src.handle.isSameEntry(l.handle).catch(() => false)) : !src.uri || l.uri !== src.uri) continue;
     const n = (await get('info', { id }).catch(() => null))?.node; if (n && !n.trashed) { node = n; break; }
   }
   if (node) {
+    // pernah masuk dengan nama yang akhirannya hilang
+    if (kindOf(node) === 'other' && kindOf({ kind: 'file', name: src.name }) !== 'other') node = { ...node, ...(await post('rename', { id: node.id, name: src.name })).node };
     // file asli berubah sejak terakhir dibuka: isinya jadi versi baru, isi lama masuk Riwayat versi
     if (!await same(src.blob, (await read(node.id)).blob)) { const r = await post('save', { id: node.id, force: true, data: src.blob }); node = { ...node, rev: r.rev }; changed(); }
   } else {
@@ -34,6 +39,8 @@ export async function openOuter(src, app) {
   await openNode(node, app);
   if (src.handle && await src.handle.queryPermission({ mode: 'readwrite' }) !== 'granted') ask(node.id, l);
 }
+/** Akhiran file sudah dibetulkan: tautan ke file aslinya tetap berlaku. */
+export async function akhiranBaru(node) { const l = links.get(node.id) || (await get('asal'))[node.id]; if (!l) return; l.ext = splitExt(node.name)[1]; await keep(node.id, l); }
 /** Hubungkan file di ekoffice dengan file aslinya, supaya setiap simpanan ditulis ke sana juga. */
 export async function link(node, o) { const l = { at: 0, rev: node.rev, ...o, ext: splitExt(node.name)[1], here: true }; clearTimeout(links.get(node.id)?.timer); links.set(node.id, l); await keep(node.id, l); return l; }
 function ask(id, l) {

@@ -3,6 +3,7 @@
 import { appName, h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, splitExt, confirmBox, promptBox, size, when } from './core.js';
 import { KINDS, kindOf, label } from './types.js';
 import { find } from './wm.js';
+import { pendek } from './store.js';
 import { openWith } from './aksi.js';
 import { jadiEbook, pilihan, ubah } from './buku.js';
 
@@ -11,7 +12,7 @@ export const PERANGKAT = HP || /Android|iPhone|iPad/.test(navigator.userAgent) ?
 export const ada = () => HP ? !!window.EkoHP.folder : !!window.showDirectoryPicker;
 /** Jenis file yang bisa dibuka ekoffice. */
 export const didukung = (n) => n.kind === 'folder' || !!KINDS[kindOf({ ...n, to: undefined })].app;
-const bersih = (s) => { s = String(s ?? '').replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, ' ').trim().replace(/[ .]+$/, '').slice(0, 180); if (!s) throw new Error('Nama tidak boleh kosong.'); return s; };
+const bersih = (s) => { s = pendek(String(s ?? '').replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, ' ').trim().replace(/[ .]+$/, '')); if (!s) throw new Error('Nama tidak boleh kosong.'); return s; };
 const pesan = (e) => { if (e.name === 'NotAllowedError' || e.name === 'SecurityError') return new Error(`Izin membuka folder ini belum diberikan.`); if (e.name === 'NotFoundError') return new Error('File atau folder ini sudah tidak ada. Mungkin dipindahkan atau diganti namanya.'); if (e.name === 'NoModificationAllowedError') return new Error('File ini sedang dipakai aplikasi lain.'); return e; };
 const coba = (f) => async (...a) => { try { return await f(...a); } catch (e) { throw pesan(e); } };
 

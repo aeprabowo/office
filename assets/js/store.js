@@ -47,8 +47,10 @@ export class Tree {
   folder(id) { if (!id) return null; const n = this.get(id); if (n.kind !== 'folder') throw new Error('Tujuan bukan folder.'); if (this.hidden(n)) throw new Error('Folder tujuan ada di Sampah.'); return id; }
 }
 export const tree = async (s) => new Tree(await req(s.nodes.getAll()), s);
+/** Nama yang terlalu panjang dipotong di tengah: akhirannya harus tetap ada, supaya jenis filenya dikenali. */
+export function pendek(s, max = 180) { if (s.length <= max) return s; const x = /\.[A-Za-z0-9]{1,8}$/.exec(s)?.[0] || ''; return s.slice(0, max - x.length).replace(/[ .\ud800-\udbff]+$/, '') + x; }
 export function cleanName(s) {
-  s = String(s ?? '').replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^ +|[ .]+$/g, '').slice(0, 180);
+  s = pendek(String(s ?? '').replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^ +|[ .]+$/g, ''));
   if (!s) throw new Error('Nama tidak boleh kosong.');
   return s;
 }

@@ -27,7 +27,10 @@ export async function openNode(n, withApp) {
   const wait = toast('Membuka ' + label(n) + '…', { sticky: true });
   try {
     if (isPack(n)) return await receiveFile((await read(n.id)).blob);
-    if (!app) return await downloadPrompt(n);
+    if (!app) {
+      const { namaBenar } = await import('./kenali.js'), nm = await namaBenar(n.name, (await read(n.id)).blob); if (nm === n.name) return await downloadPrompt(n);
+      const r = { ...n, ...(await post('rename', { id: n.id, name: nm })).node }; await (await import('./asal.js')).akhiranBaru(r); changed(); opening.delete(n.id); wait.close(); return await openNode(r);
+    }
     const O = await import('./office.js');
     if (O.APPS[app]) return await O.open(app, n);
     await (await mods[app === 'pdflama' ? 'pdf' : app]()).open(n);

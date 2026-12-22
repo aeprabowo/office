@@ -126,7 +126,7 @@ export class FileSession {
     this.gone = true; clearTimeout(this.t);
     removeEventListener('beforeunload', this.warn); document.removeEventListener('visibilitychange', this.hide);
     bus.removeEventListener('files', this.watch);
-    this.destroy?.();
+    try { this.destroy?.(); } catch (e) { console.error(e); } // isi sudah tersimpan: jendela harus tetap bisa ditutup
     return true;
   }
 }

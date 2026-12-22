@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.10-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.10.1-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -90,6 +90,10 @@ Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https
 | CBZ | ya | atur, tambah, hapus halaman | PDF, EPUB |
 | CBR, CB7, CBT | ya | lewat salinan CBZ | CBZ, PDF, EPUB |
 | TXT, HTML, CSV | ya (Buka dengan > Baca sebagai ebook) | ya, di Catatan, Dokumen, atau Spreadsheet | EPUB |
+
+Pindah halaman: geser ke samping, ketuk tepi layar, atau tombol panah. Di HP buku tampil per halaman, di komputer digulir; ubah lewat Aa (Tampilan bacaan) > Pindah halaman. Tombol Bacakan hanya muncul bila browser punya suara; aplikasi Android belum.
+
+File tanpa akhiran nama (atau akhirannya tidak dikenal) dikenali dari isinya oleh `kenali.js`.
 
 - Word, PDF, PowerPoint, Excel, dan Markdown juga bisa dijadikan EPUB.
 - Format yang tidak bisa ditulis dibuka hanya untuk dibaca. File aslinya tidak pernah diubah.
