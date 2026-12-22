@@ -65,10 +65,11 @@ export async function server(ask) {
 /** Tombol kembali Android: tutup lapisan teratas, lalu jendela. true bila ada yang ditutup. */
 window.__kembali = () => { const l = layers.at(-1), w = active(); if (l) l.close(); else if (w) w.back(); return !!(l || w); };
 /** Ambil file dan tautan yang dikirim Android ke aplikasi ini. */
-export async function start({ openOuter, receiveCode }) {
+export async function start({ openOuter, receiveCode, gabung }) {
   equip(window);
   const pull = guard(async () => {
     for (const f of JSON.parse(A.masuk())) {
+      if (f.bersama) { await gabung(f.bersama); continue; }
       if (f.code) { await setPrefs({ srv: f.srv }); await receiveCode(f.code); continue; }
       const r = await fetch('hp-baca/' + f.key); if (!r.ok) throw new Error(`"${f.name}" tidak bisa dibaca. Coba buka lagi dari aplikasi asalnya.`);
       await openOuter({ name: f.name, blob: await r.blob(), uri: f.uri, write: f.write, keep: f.keep });
@@ -79,6 +80,10 @@ export async function start({ openOuter, receiveCode }) {
 /* ---------- pembaruan aplikasi, dipakai perbarui.js ---------- */
 export const version = () => JSON.parse(A.versi());
 export const unmetered = () => A.hemat();
+/* ---------- folder asli di HP, dipakai folder.js ---------- */
+export const folder = async (apa, path = '', nama = '') => { const r = await call((id) => A.folder(id, apa, path, nama)); return r ? JSON.parse(r) : null; };
+export const tulisBaru = (path, nama, blob) => send(blob, (id, t) => A.tulisBaru(id, t, path, nama));
+export function izinFolder(tanya) { if (A.izinFolder(false)) return true; if (tanya) A.izinFolder(true); return false; }
 /** Panggil alamat web lewat Android; body dikirim sebagai JSON. */
 export async function http(url, body) { const r = JSON.parse(await call((id) => A.http(id, url, JSON.stringify(body ? { 'Content-Type': 'application/json' } : {}), body ? JSON.stringify(body) : ''))); return { ok: r.http === 200, data: JSON.parse(r.body) }; }
 export async function getJson(url) { const r = JSON.parse(await call((id) => A.http(id, url, '{"Cache-Control":"no-cache"}', ''))); if (r.http !== 200) throw new Error('Keterangan versi tidak ditemukan di server.'); return JSON.parse(r.body); }

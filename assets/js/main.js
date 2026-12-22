@@ -5,6 +5,7 @@ import { KINDS, label, kindOf } from './types.js';
 import { openFiles, fileIcon, nodeMenu, dropZone, renameNode, trashNodes, spaceMenu, showDot, take, paste } from './files.js';
 import { applyWall, wallDialog, sorter, undo, emptyTrash } from './aksi.js';
 import { openNode, create, templates, openTool } from './apps.js';
+import { PERANGKAT } from './folder.js';
 import * as asal from './asal.js';
 import * as pasang from './pasang.js';
 import { moveDialog, awaitMove, receiveCode, remind, keep } from './transfer.js';
@@ -24,6 +25,7 @@ export const APPS = [
   { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#4a55b5', run: async () => (await import('./ai-panel.js')).open() },
   { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates(null) },
   { id: 'cloud', name: 'Buka dari cloud', icon: 'cloud', color: '#2b7fb8', run: async () => (await import('./awan.js')).openDialog() },
+  { id: 'bersama', name: 'Kerja bersama', icon: 'users', color: '#2f7d5b', run: async () => (await import('./bersama.js')).buka() },
   { id: 'move', name: 'Pindah data', icon: 'folder-input', color: '#a8436b', run: moveDialog },
   { id: 'donasi', name: 'Donasi', icon: 'heart', color: '#b83a5b', run: async () => (await import('./donasi.js')).open(APPS) },
   { id: 'phone', name: 'Buka di HP', icon: 'smartphone', color: '#0f766e', run: () => openTool('phone'), deskOnly: true },
@@ -54,24 +56,26 @@ async function start() {
   shell();
   keep();
   asal.start();
-  if (window.EkoHP) await guard((await import('./hp.js')).start)({ openOuter: asal.openOuter, receiveCode });
+  if (window.EkoHP) await guard((await import('./hp.js')).start)({ openOuter: asal.openOuter, receiveCode, gabung });
   if (window.EkoHP) import('./perbarui.js').then((m) => m.start()).catch(console.error);
+  if (state.prefs.pasangan?.length) setTimeout(() => import('./bersama.js').then((m) => m.mulaiPerangkat()).catch(console.error), 2500);
   await incoming();
   const r = await get('list', { view: 'folder' });
   remind(r.items);
 }
-/** Alamat #t/KODE berasal dari pindaian QR pengirim. */
+const gabung = async (kode) => (await import('./bersama.js')).gabung(kode);
+/** Alamat #t/KODE (terima data) dan #b/KODE (kerja bersama) berasal dari pindaian QR. */
 async function incoming() {
   if (location.hash === '#bagikan') { history.replaceState(null, '', location.pathname); return guard(asal.shared)(); }
   if (location.hash === '#pindah') { history.replaceState(null, '', location.pathname); return awaitMove(); }
-  const m = /^#t\/([A-Z2-9]{12})$/.exec(location.hash);
-  if (!m) return;
+  const m = /^#([tb])\/([A-Z2-9]{12})$/.exec(location.hash);
+  if (!m) return; const bareng = m[1] === 'b';
   history.replaceState(null, '', location.pathname);
   // di Android, tawarkan aplikasi ekoffice yang mungkin sudah terpasang
-  if (/Android/.test(navigator.userAgent) && await dialog({ title: 'Terima di mana?', body: h('p', null, 'Data bisa disimpan di aplikasi ekoffice atau di browser ini. Keduanya punya penyimpanan sendiri.'), buttons: [{ label: 'Browser ini', value: 'web', primary: true }, { label: 'Aplikasi ekoffice', value: 'app' }] }) === 'app') {
-    location.href = `intent://terima?k=${m[1]}&u=${encodeURIComponent(location.origin + location.pathname)}#Intent;scheme=ekoffice;package=id.ekoffice.app;S.browser_fallback_url=${encodeURIComponent(new URL('ekoffice.apk', location.href).href)};end`; return;
+  if (/Android/.test(navigator.userAgent) && await dialog({ title: bareng ? 'Buka di mana?' : 'Terima di mana?', body: h('p', null, bareng ? 'Kerja bersama bisa dibuka di aplikasi ekoffice atau di browser ini.' : 'Data bisa disimpan di aplikasi ekoffice atau di browser ini. Keduanya punya penyimpanan sendiri.'), buttons: [{ label: 'Browser ini', value: 'web', primary: true }, { label: 'Aplikasi ekoffice', value: 'app' }] }) === 'app') {
+    location.href = `intent://terima?${bareng ? 'b' : 'k'}=${m[2]}&u=${encodeURIComponent(location.origin + location.pathname)}#Intent;scheme=ekoffice;package=id.ekoffice.app;S.browser_fallback_url=${encodeURIComponent(new URL('ekoffice.apk', location.href).href)};end`; return;
   }
-  await guard(receiveCode)(m[1]);
+  await guard(bareng ? gabung : receiveCode)(m[2]);
 }
 
 /* ---------- desktop dan beranda HP ---------- */
@@ -96,7 +100,7 @@ function toggleStart() {
   guard(show)();
   s.focus();
 }
-const recentRow = (n) => h('button.rr', { onclick: () => { closeStart(); guard(openNode)(n); } }, fileIcon(n, 18), h('span', null, h('b', null, label(n)), h('small', null, KINDS[kindOf(n)].label + ' · diubah ' + when(n.updated).toLowerCase())));
+const recentRow = (n) => h('button.rr', { onclick: () => { closeStart(); guard(openNode)(n); } }, fileIcon(n, 18), h('span', null, h('b', null, label(n)), h('small', null, KINDS[kindOf(n)].label + (n.luar ? ' · di folder ' + PERANGKAT : '') + ' · diubah ' + when(n.updated).toLowerCase())));
 function shell() {
   const desk = h('div.desk'), wins = h('div.wins'), icons = h('div.dicons'), tasks = h('div.tasks'), clock = h('div.clock'), home = h('main.home');
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());

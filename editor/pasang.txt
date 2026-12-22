@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const src = process.argv[2], out = fileURLToPath(new URL('../editor/', import.meta.url));
 const NAMA = { documents: 'Dokumen', spreadsheet: 'Spreadsheet', presentation: 'Presentasi', whiteboard: 'Papan tulis', pdf: 'Editor PDF' };
-const BUANG = ['fixtures', 'playground.html', 'mirror.html', 'og', 'email', 'worker', 'robots.txt', 'sitemap.xml', 'manifest.json', 'fonts/cjk'];
+const BUANG = ['fixtures', 'playground.html', 'mirror.html', 'og', 'email', 'robots.txt', 'sitemap.xml', 'manifest.json', 'fonts/cjk'];
 for (const [a, nama] of Object.entries(NAMA)) {
   const d = join(out, a); rmSync(d, { recursive: true, force: true });
   cpSync(join(src, 'src', a, 'dist'), d, { recursive: true });

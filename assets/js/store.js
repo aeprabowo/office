@@ -34,6 +34,8 @@ export class Tree {
   under(id) { const out = [this.get(id)]; for (let i = 0; i < out.length; i++) out.push(...this.children(out[i].id)); return out; }
   hidden(n) { for (let c = n; c; c = this.m.get(c.parent)) if (c.trashed) return true; return false; }
   /** File atau folder berawalan titik, juga semua isinya: riwayat dan templat milik editor, atau disembunyikan pengguna. */
+  /** Salinan kerja dari file yang dibuka langsung di folder komputer atau HP. */
+  luar(n) { let c = n; while (c.parent && this.m.get(c.parent)) c = this.m.get(c.parent); return c !== n && c.name === '.perangkat'; }
   dot(n) { for (let c = n; c; c = this.m.get(c.parent)) if (c.name[0] === '.') return true; return false; }
   put(n) { const o = this.m.get(n.id); if (o && this.kids.get(o.parent)) this.kids.set(o.parent, this.kids.get(o.parent).filter((x) => x.id !== n.id)); this.m.set(n.id, n); if (!this.kids.has(n.parent)) this.kids.set(n.parent, []); this.kids.get(n.parent).push(n); this.s.nodes.put(n); return n; }
   /** Nama yang belum dipakai di folder yang sama: "Laporan (2).docx". */
@@ -68,7 +70,7 @@ const write = (fn) => tx('readwrite', async (s) => fn(s, await tree(s)));
 const GET = {
   async list({ view = 'folder', id, q, dot }) {
     return tx('readonly', async (s) => {
-      const t = await tree(s), all = [...t.m.values()].filter((n) => dot || !t.dot(n)), live = (n) => !t.hidden(n), path = [];
+      const t = await tree(s), all = [...t.m.values()].filter((n) => dot || !t.dot(n)), luar = () => [...t.m.values()].filter((n) => n.kind === 'file' && t.luar(n)).map((n) => ({ ...n, luar: true })), live = (n) => !t.hidden(n), path = [];
       let items, folder = null;
       if (view === 'folder') {
         if (id) { folder = t.get(id); if (t.hidden(folder)) t.get('-'); for (let c = folder; c; c = t.m.get(c.parent)) path.unshift({ id: c.id, name: c.name }); }
@@ -76,13 +78,15 @@ const GET = {
       } else if (view === 'trash') items = all.filter((n) => n.trashed).sort((a, b) => b.trashed - a.trashed);
       else if (view === 'starred') items = all.filter((n) => n.star && live(n));
       else if (view === 'all') items = all.filter(live);
-      else if (view === 'recent') items = all.filter((n) => n.opened && live(n)).sort((a, b) => b.opened - a.opened).slice(0, 40);
+      else if (view === 'recent') items = [...all, ...(dot ? [] : luar())].filter((n) => n.opened && live(n)).sort((a, b) => b.opened - a.opened).slice(0, 40);
       else { const k = q.toLowerCase(); items = all.filter((n) => n.name.toLowerCase().includes(k) && live(n)).sort((a, b) => b.updated - a.updated).slice(0, 100); }
       return { folder, path, items };
     });
   },
   info: ({ id }) => tx('readonly', async (s) => { const u = (await tree(s)).under(id); return { node: u[0], total: u.reduce((a, n) => a + n.size, 0), count: u.length - 1 }; }),
   versions: ({ id }) => tx('readonly', async (s) => ({ items: (await req(s.versions.index('node').getAll(id))).sort((a, b) => b.saved - a.saved) })),
+  /** Folder asli di komputer yang dihubungkan. */
+  folder: () => tx('readonly', async (s) => (await req(s.kv.get('folder'))) || {}),
   asal: () => tx('readonly', async (s) => { const o = {}, g = IDBKeyRange.bound('asal:', 'asal:\uffff'), k = await req(s.kv.getAllKeys(g)), v = await req(s.kv.getAll(g)); k.forEach((x, i) => { o[x.slice(5)] = v[i]; }); return o; }),
   wall: () => tx('readonly', (s) => req(s.kv.get('latar'))),
   async usage() {
@@ -93,7 +97,8 @@ const GET = {
 };
 const POST = {
   /** Hubungan node dengan file asli di luar ekoffice. */
-  asal: ({ id, link }) => tx('readwrite', async (s) => { s.kv.put(link, 'asal:' + id); }),
+  asal: ({ id, link }) => tx('readwrite', async (s) => { if (link) s.kv.put(link, 'asal:' + id); else s.kv.delete('asal:' + id); }),
+  folder: ({ id, x }) => tx('readwrite', async (s) => { const o = { ...await req(s.kv.get('folder')), [id]: x }; if (!x) delete o[id]; s.kv.put(o, 'folder'); }),
   create: ({ parent, name, data }) => write((s, t) => { t.folder(parent); const blob = uid(); s.blobs.put(data, blob); return { node: t.put(fresh('file', t.free(cleanName(name), parent ?? null), parent ?? null, { blob, size: data.size })) }; }),
   /** Pintasan: file kecil yang menunjuk ke file atau folder lain (to). */
   shortcut: ({ id, parent }) => write((s, t) => { const n = t.get(id), blob = uid(), data = new Blob([n.name]); s.blobs.put(data, blob); parent = t.folder(parent); return { node: t.put(fresh('file', t.free(n.kind === 'folder' ? n.name + ' - pintasan' : n.name.replace(/(\.[^.]*)?$/, (x) => ' - pintasan' + x), parent), parent, { blob, size: data.size, to: n.to || id, toKind: n.kind })) }; }),

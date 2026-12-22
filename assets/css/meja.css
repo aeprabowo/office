@@ -385,3 +385,9 @@ a.b{text-decoration:none;color:inherit}
 /* ajakan memasang aplikasi */
 .apk{display:flex;align-items:center;gap:11px;background:var(--sf);color:var(--ink);border-radius:16px;padding:10px 6px 10px 12px;margin-bottom:14px}.apk img{width:42px;height:42px;border-radius:11px}.apk span{flex:1;min-width:0;line-height:1.3}.apk b,.apk small{display:block}.apk small{color:var(--mut)}.apk .b{min-height:42px}
 .start .apk{background:var(--soft);margin:0;padding-right:12px}.top .pasang{display:flex;align-items:center;gap:6px;height:27px;padding:0 13px;border-radius:99px;background:#e5b53e;color:#16271f;font-weight:700;margin-right:8px;white-space:nowrap}.top .pasang[hidden]{display:none}.top .pasang:hover{background:#f0c75e}.langkah{padding-left:22px;line-height:1.6}
+.fside h4{font-size:12px;color:var(--mut);font-weight:700;margin:10px 11px 3px}.fside h4:first-child{margin-top:2px}.fdev{display:flex;flex-direction:column;gap:2px}.fside .anak{padding-left:26px}.fside button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flist .lain{grid-column:1/-1;padding:12px 8px;font-size:13px}.lain button{color:var(--pri);text-decoration:underline;font-weight:700}.empty .lain{padding:0}
+.bsmb{height:30px;padding:0 11px;gap:7px;font-size:13px;white-space:nowrap}.bsmb.hidup{background:var(--pri);color:var(--prit);border-color:var(--pri)}
+.bsm{padding:18px 20px 26px;overflow:auto;height:100%}.bsm h3{margin:22px 0 6px}.bsm>p{margin:8px 0}.bsm .ways{margin-top:0}.prk{display:flex;align-items:center}.prk .rr{flex:1;min-width:0}
+.undang .srow{justify-content:center}.orang{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center}.orang p{display:inline-flex;align-items:center;gap:6px;margin:4px 0;font-weight:700}
+@media (max-width:760px){.fside h4{display:none}.fdev{flex-direction:row;gap:5px}.fside .anak{padding-left:12px}.bsmb{height:38px}.bsm{padding:16px}}

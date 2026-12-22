@@ -10,6 +10,7 @@ import android.content.UriPermission;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Parcelable;
 import android.os.Process;
@@ -32,9 +33,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -192,16 +197,165 @@ public class Jembatan {
     }
 
     private boolean boleh(Uri u) {
+        if ("file".equals(u.getScheme())) return berkas(u.getPath()) != null;
         if (masuk.containsValue(u)) return true;
         for (UriPermission p : a.getContentResolver().getPersistedUriPermissions()) if (p.isWritePermission() && p.getUri().equals(u)) return true;
         return false;
     }
 
+    /* ---------- folder asli di HP ---------- */
+
+    /** Android 11 ke atas: izin "akses semua file" di pengaturan. Sebelumnya: izin penyimpanan biasa. */
+    private boolean izin() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { return (Boolean) Environment.class.getMethod("isExternalStorageManager").invoke(null); } catch (ReflectiveOperationException e) { return false; }
+        }
+        return a.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Hasilnya true bila folder HP sudah boleh dibuka. tanya: tampilkan layar izin Android. */
+    @JavascriptInterface
+    public boolean izinFolder(boolean tanya) {
+        if (izin()) return true;
+        if (tanya) a.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (Build.VERSION.SDK_INT < 30) { a.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 10); return; }
+                try { a.startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", Uri.parse("package:" + a.getPackageName()))); }
+                catch (ActivityNotFoundException e) { a.startActivity(new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION")); }
+            }
+        });
+        return false;
+    }
+
+    /** Penyimpanan HP dan kartu SD. */
+    private List<File> simpanan() {
+        List<File> l = new ArrayList<File>();
+        l.add(Environment.getExternalStorageDirectory());
+        for (File f : a.getExternalFilesDirs(null)) {
+            if (f == null) continue;
+            int i = f.getPath().indexOf("/Android/");
+            if (i > 0 && !l.contains(new File(f.getPath().substring(0, i)))) l.add(new File(f.getPath().substring(0, i)));
+        }
+        return l;
+    }
+
+    /** File di penyimpanan bersama yang boleh disentuh, atau null. Data milik aplikasi lain tidak termasuk. */
+    private File berkas(String path) {
+        if (path == null || !izin()) return null;
+        try {
+            File f = new File(path).getCanonicalFile();
+            for (File r : simpanan()) {
+                String d = r.getCanonicalPath(), p = f.getPath();
+                if (p.equals(d)) return f;
+                if (p.startsWith(d + "/")) return p.startsWith(d + "/Android/data") || p.startsWith(d + "/Android/obb") ? null : f;
+            }
+        } catch (IOException e) { /* alamat tidak sah */ }
+        return null;
+    }
+
+    private File perlu(String path) throws IOException {
+        if (!izin()) throw new IOException("Izin membuka folder HP belum diberikan.");
+        File f = berkas(path);
+        if (f == null || !f.exists()) throw new IOException("File atau folder ini sudah tidak ada.");
+        return f;
+    }
+
+    private static JSONObject ket(File f, String nama, String ikon) throws JSONException {
+        return new JSONObject().put("name", nama).put("path", f.getPath()).put("icon", ikon).put("kind", f.isDirectory() ? "folder" : "file").put("size", f.isDirectory() ? 0 : f.length()).put("updated", f.lastModified() / 1000);
+    }
+
+    private JSONArray akar() throws JSONException {
+        JSONArray l = new JSONArray();
+        if (!izin()) return l;
+        File u = Environment.getExternalStorageDirectory();
+        String[][] biasa = {{Environment.DIRECTORY_DOWNLOADS, "Unduhan", "download"}, {Environment.DIRECTORY_DOCUMENTS, "Dokumen", "file-text"}, {"Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents", "WhatsApp", "message-circle"}, {"Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Documents", "WhatsApp Business", "message-circle"}, {"WhatsApp/Media/WhatsApp Documents", "WhatsApp (lama)", "message-circle"}};
+        for (String[] x : biasa) { File f = new File(u, x[0]); if (f.isDirectory()) l.put(ket(f, x[1], x[2])); }
+        int i = 0;
+        for (File f : simpanan()) l.put(ket(f, i == 0 ? "Penyimpanan HP" : i == 1 ? "Kartu SD" : "Kartu SD " + i, "hard-drive").put("no", i++));
+        return l;
+    }
+
+    /** apa: akar, isi, buat, nama, atau hapus. */
+    @JavascriptInterface
+    public void folder(final int id, final String apa, final String path, final String nama) {
+        kerja.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    if ("akar".equals(apa)) { balas(id, true, akar().toString()); return; }
+                    File f = perlu(path);
+                    if ("isi".equals(apa)) {
+                        File[] l = f.listFiles();
+                        if (l == null) throw new IOException("Android tidak mengizinkan folder ini dibuka.");
+                        JSONArray o = new JSONArray();
+                        for (File x : l) o.put(ket(x, x.getName(), null));
+                        balas(id, true, o.toString());
+                        return;
+                    }
+                    if ("buat".equals(apa)) { if (!new File(f, bersih(nama)).mkdir()) throw new IOException("Folder tidak bisa dibuat di sini."); }
+                    else {
+                        for (File r : simpanan()) if (r.getCanonicalFile().equals(f)) throw new IOException("Folder utama tidak bisa diubah.");
+                        if ("nama".equals(apa)) {
+                            File k = new File(f.getParentFile(), bersih(nama));
+                            if (k.exists() && !k.getName().equalsIgnoreCase(f.getName())) throw new IOException("Nama itu sudah dipakai.");
+                            if (!f.renameTo(k)) throw new IOException("Nama tidak bisa diganti.");
+                            daftarkan(f, k);
+                        } else if ("hapus".equals(apa)) { if (!f.delete()) throw new IOException("Tidak bisa dihapus."); daftarkan(f); }
+                        else throw new IOException("Tidak dikenal.");
+                    }
+                    balas(id, true, "");
+                } catch (Exception e) { balas(id, false, e.getMessage()); }
+            }
+        });
+    }
+
+    /** Kabari Android supaya aplikasi lain melihat perubahan yang sama. */
+    private void daftarkan(File... l) {
+        String[] p = new String[l.length];
+        for (int i = 0; i < l.length; i++) p[i] = l[i].getPath();
+        android.media.MediaScannerConnection.scanFile(a, p, null, null);
+    }
+
+    @JavascriptInterface
+    public void tulisBaru(int id, String t, final String path, final String nama) {
+        tugas(id, t, new Tugas() {
+            @Override public String jalan(File f) throws Exception {
+                File k = new File(perlu(path), bersih(nama));
+                if (!k.createNewFile()) throw new IOException("Nama itu sudah dipakai.");
+                try { salin(f, new FileOutputStream(k)); } catch (IOException e) { k.delete(); throw e; }
+                daftarkan(k);
+                return "";
+            }
+        });
+    }
+
     private boolean tautan(Uri u) {
+        String b = u.getQueryParameter("b"); // kode kerja bersama
+        if (b != null) {
+            if (!b.matches("[A-Z2-9]{12}")) return false;
+            tambah("bersama", b);
+            return true;
+        }
         String k = u.getQueryParameter("k"), srv = u.getQueryParameter("u");
         if (k == null || !k.matches("[A-Z2-9]{12}") || srv == null || !srv.matches("https?://[^\\s#]+")) return false;
         tambah("code", k, "srv", srv);
         return true;
+    }
+
+    /** Alamat HP di jaringan WiFi, supaya perangkat lain bisa tersambung langsung. */
+    @JavascriptInterface
+    public String ip() {
+        try {
+            String lain = null;
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                for (InetAddress i : Collections.list(n.getInetAddresses())) {
+                    if (!(i instanceof Inet4Address) || !i.isSiteLocalAddress()) continue;
+                    if (n.getName().matches("(wlan|swlan|ap|eth).*")) return i.getHostAddress();
+                    lain = i.getHostAddress();
+                }
+            }
+            return lain;
+        } catch (IOException e) { return null; }
     }
 
     private void tambah(Object... p) {

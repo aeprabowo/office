@@ -12,19 +12,29 @@ export const APPS = {
 const strip = (s) => String(s || '').replace(/^(● ?)?Untitled\b/, '$1Tanpa judul').replace(/\s+[—–-]\s+(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i, '').replace(/\.(docx|xlsx|pptx|pdf|papan)$/i, '');
 
 /** Buka satu file, atau halaman kosong bila node tidak ada. */
-export async function open(app, node, parent = null, start = false) {
+export async function open(app, node, parent = null, start = false, tamu = null) {
   const a = APPS[app], k = KINDS[a.kind];
-  const win = new Win({ title: node ? label(node) : a.name, icon: k.icon, color: k.color, w: 1240, h: 780, key: node ? 'f' + node.id : 'app-' + app });
+  const win = new Win({ title: node ? label(node) : a.name, icon: k.icon, color: k.color, w: 1240, h: 780, key: tamu ? tamu.key : node ? 'f' + node.id : 'app-' + app });
+  if (tamu) win.setTitle(tamu.nama);
   let real = false, cur = node?.id;
   const load = h('div.eload', null, h('span.spin'), h('p', null, 'Membuka ' + a.name + '…')), frame = h('iframe.oframe', { title: a.name, allow: 'clipboard-read; clipboard-write; fullscreen; microphone; camera; local-fonts; display-capture' });
   const host = {
-    user: state.prefs.name || 'Pengguna', changed, items: null, theme: { light: 'light', dark: 'dark' }[state.prefs.theme] || 'system', parent: node?.parent ?? parent, error: (e) => toast(e.message || 'Gagal menyimpan', { kind: 'err' }),
+    user: state.prefs.name || 'Pengguna', tamu: !!tamu, net: () => import('./sambung.js'), changed, items: null, theme: { light: 'light', dark: 'dark' }[state.prefs.theme] || 'system', parent: node?.parent ?? parent, error: (e) => toast(e.message || 'Gagal menyimpan', { kind: 'err' }),
     title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
     focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
     pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
     ai: async (m, o) => (await import('./ai.js')).chat(m, o), about,
   };
-  if (node) host.items = [{ path: await pathOf(node), name: node.name, size: node.size, uid: node.id, is_dir: false }];
+  const items = async (n) => { host.items = [{ path: await pathOf(n), name: n.name, size: n.size, uid: n.id, is_dir: false }]; };
+  if (node) await items(node);
+  if (['documents', 'spreadsheet', 'whiteboard'].includes(app)) {
+    win.bersama = { app, frame, tamu, tombol: h('button.b.bsmb', { type: 'button', title: 'Kerjakan bersama orang atau perangkat lain', onclick: guard(async () => (await import('./bersama.js')).bagikan(win)) }, icon('users', 17), h('span', null, 'Bersama')) };
+    win.extra.append(win.bersama.tombol);
+    host.bagikan = () => win.bersama.tombol.click();
+  }
+  const url = `editor/${app}/index.html${tamu ? tamu.hash : start ? '#/home' : ''}`;
+  /** Muat ulang isi jendela, misalnya setelah filenya diubah dari perangkat lain. */
+  win.muat = async () => { if (!node) return; await items((await get('info', { id: node.id })).node); host.onclose = null; await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.src = 'about:blank'; }); frame.src = url; };
   if (node) win.extra.append(btn('ellipsis-vertical', 'Menu file', (e) => menu([
     { label: 'Riwayat versi', icon: 'history', run: () => versionsDialog(node) },
     { label: 'Kirim ke perangkat lain', icon: 'share-2', run: () => sendDialog([node]) },
@@ -34,14 +44,16 @@ export async function open(app, node, parent = null, start = false) {
   if (window.EkoHP) host.equip = (await import('./hp.js')).equip;
   frame.eko = host;
   win.onclose = async () => {
-    if (real || !host.onclose) return true;
+    if (win.bersama && !real && !tamu && !await (await import('./bersama.js')).menutup(win)) return false;
+    if (real || !host.onclose) { tamu?.tutup(); return true; }
     host.onclose(); // editor menyimpan dulu, lalu memanggil exit() sendiri
     return false;
   };
   const t0 = Date.now(), tick = setInterval(() => { if (Date.now() - t0 > 15000 || frame.contentDocument?.querySelector('[role=toolbar], [role=tablist], [role=menubar], main, nav')) { clearInterval(tick); load.remove(); } }, 150);
   win.el.classList.add('owin');
-  frame.src = `editor/${app}/index.html${start ? "#/home" : ""}`;
+  frame.src = url;
   win.body.append(frame, load);
+  if (tamu?.papan) (async () => { for (let i = 0; i < 200 && !frame.contentWindow?.ekoBersama; i++) await new Promise((ok) => setTimeout(ok, 150)); await frame.contentWindow.ekoBersama.gabung(tamu.papan); })().catch((e) => toast(e.message, { error: true }));
   return win;
 }
 async function pathOf(n) { const { path } = await get('list', { view: 'folder', id: n.parent || 0 }); return '/' + [...path.map((p) => p.name), n.name].join('/'); }

@@ -114,6 +114,13 @@ public class Utama extends Activity {
         });
     }
 
+    /** Kembali ke aplikasi, mungkin setelah memberi izin atau setelah file di HP diubah aplikasi lain. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        js("window.dispatchEvent(new Event('eko-izin'))");
+    }
+
     @Override
     protected void onDestroy() {
         jembatan.tutup();

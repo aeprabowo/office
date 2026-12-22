@@ -15,7 +15,13 @@ J8=$(ls -d /usr/lib/jvm/java-8-openjdk-*/bin | head -1)
 "$J8/javac" -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -classpath "$K/stub" -d "$K/kelas" $(find src "$K/gen" -name '*.java')
 dalvik-exchange --dex --min-sdk-version=24 --output="$K/classes.dex" "$K/kelas"
 aapt package -f -M AndroidManifest.xml -S res -A "$K/aset" -I "$JAR" --ignore-assets '!.git' -F "$K/a.apk"
-(cd "$K" && zip -qj a.apk classes.dex)
+# Android 10 perlu requestLegacyExternalStorage, yang belum dikenal platform 23. Atribut supportsLaunchVoiceAssistFromKeyguard dipakai sebagai tempatnya, lalu nomornya diganti.
+python3 -I - "$K/a.apk" "$K/AndroidManifest.xml" <<'E'
+import sys, zipfile, struct
+b = zipfile.ZipFile(sys.argv[1]).read('AndroidManifest.xml'); a = struct.pack('<I', 0x010104f1)
+assert b.count(a) == 1; open(sys.argv[2], 'wb').write(b.replace(a, struct.pack('<I', 0x01010603)))
+E
+(cd "$K" && zip -qd a.apk AndroidManifest.xml && zip -qj a.apk AndroidManifest.xml classes.dex)
 zipalign -f -p 4 "$K/a.apk" "$K/b.apk"
 apksigner sign --ks "$KUNCI" --ks-pass "file:$SANDI" --min-sdk-version 24 --out "$APP/ekoffice.apk" "$K/b.apk"
 rm -f "$APP/ekoffice.apk.idsig"; ls -l "$APP/ekoffice.apk"

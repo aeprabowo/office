@@ -6,6 +6,9 @@
   if (!window.puter || !window.EKO_KAMUS || localStorage.getItem('eko-bahasa') === 'en') return;
   const D = new Map(window.EKO_KAMUS.map(([a, b]) => [a.toLowerCase(), b])), memo = new Map();
   const RULES = [
+    [/^Unsupported features detected \((\d+)\)$/, (m) => `Bagian yang belum didukung (${m[1]})`], [/^(Grouped drawings|Shape extensions|Pictures|Charts|Drawing|Diagram)\b.* with .+$/i, () => 'Gambar atau bentuk yang rumit'], [/^(Tables|Table \d+).* .+$/, (m) => (/not support|approximated|with /i.test(m[0]) ? 'Tabel dengan susunan khusus' : null)], [/^Unsupported (?:run content|numbering format).*$/, () => 'Isi yang tidak dikenal'],
+    [/^You joined "(.+)"\. Everyone here sees changes as they happen$/, (m) => `Anda ikut mengerjakan "${m[1]}". Semua orang langsung melihat perubahannya`], [/^Offline · (\d+) (?:changes? )?waiting$/, (m) => `Tidak tersambung · ${m[1]} perubahan menunggu`],
+    [/^(.+) is not in the document text right now\.$/, (m) => `${m[1]} sedang tidak berada di teks dokumen.`], [/^(.+) \(you\)(.*)$/, (m) => `${m[1]} (Anda)${m[2].replace('Owner', 'Pemilik').replace(/can edit/i, 'Bisa mengubah').replace(/can view/i, 'Hanya melihat')}`],
     [/^Saved to Puter as (.+)\.$/, (m) => `Tersimpan sebagai ${m[1]}.`], [/^(.+) has unsaved changes\. Save them to Puter before leaving, or leave and discard them\.$/, (m) => `${m[1]} punya perubahan yang belum disimpan. Simpan dulu, atau tutup tanpa menyimpan.`],
     [/^Accessibility: (\d+) errors? to fix$/, (m) => `Aksesibilitas: ${m[1]} masalah`], [/^Tighten the wording on slide (\d+)$/, (m) => `Rapikan kalimat di slide ${m[1]}`],
     [/^(.+?) \(((?:Ctrl|Alt|Shift|Cmd|F\d+|Esc|Tab|Enter|[A-Z])(?:[/+ ].*)?)\)$/, (m) => sub(m[1], (x) => `${x} (${m[2]})`)],

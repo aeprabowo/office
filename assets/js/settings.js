@@ -46,16 +46,16 @@ export function open(name) {
   }
   async function data() {
     const u = await get('usage'), saved = state.prefs.saved;
-    return [h('h3', null, 'Tempat penyimpanan'), h('p', null, 'Semua file tersimpan di browser perangkat ini saja, tanpa akun dan tanpa salinan di server.'),
+    return [h('h3', null, 'Tempat penyimpanan'), h('p', null, 'File di Beranda tersimpan di dalam ekoffice pada perangkat ini, tanpa akun dan tanpa salinan di server. File yang dibuka dari Folder komputer atau Folder HP tetap di tempat aslinya.'),
       h('p', null, `${size(u.used)} terpakai${u.free ? `, sisa ruang sekitar ${size(u.free)}` : ''}.`),
-      h('p.mut', null, 'Menghapus data situs di browser akan menghapus file ini. Tiap browser dan tiap alamat (misalnya localhost dan alamat IP) punya data sendiri.'),
+      h('p.mut', null, 'Menghapus data situs di browser akan menghapus file di Beranda. Tiap browser dan tiap alamat (misalnya localhost dan alamat IP) punya data sendiri.'),
       h('h3', null, 'Cadangan dan pindah data'), h('p.mut', null, saved ? 'Terakhir dicadangkan ' + when(saved).toLowerCase() + '.' : 'Belum pernah dicadangkan.'),
       h('div.srow', null, h('button.b.pri', { onclick: guard(async () => { await sendDialog(); show(3); }) }, icon('upload', 16), 'Kirim atau cadangkan'), h('button.b', { onclick: guard(moveDialog) }, icon('download', 16), 'Terima data')),
       h('h3', null, 'Mulai dari kosong'), h('p.mut', null, 'Hapus seluruh file dan key AI di perangkat ini, misalnya sebelum perangkat dipakai orang lain.'),
       h('button.b.dan', { onclick: guard(async () => {
-        if (!await confirmBox('Hapus semua data?', 'Semua file, Sampah, riwayat versi, dan pengaturan AI di perangkat ini akan hilang dan tidak bisa dikembalikan. Buat cadangan dulu bila masih diperlukan.', 'Hapus semua', true)) return;
+        if (!await confirmBox('Hapus semua data?', 'Semua file di dalam ekoffice, Sampah, riwayat versi, pengaturan AI, dan perangkat yang terhubung akan hilang dan tidak bisa dikembalikan. File asli di folder komputer atau HP tidak ikut terhapus. Buat cadangan dulu bila masih diperlukan.', 'Hapus semua', true)) return;
         const all = [...(await get('list', { view: 'folder', dot: true })).items, ...(await get('list', { view: 'trash' })).items].map((n) => n.id);
-        await post('trash', { ids: all }); await post('purge', { all: true }); clearConfig(); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
+        await post('trash', { ids: all }); await post('purge', { all: true }); for (const id of Object.keys(await get('folder'))) await post('folder', { id, x: null }); await setPrefs({ pasangan: null, bukti: null, utama: null }); clearConfig(); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
       }) }, icon('trash-2', 16), 'Hapus semua data')];
   }
 }

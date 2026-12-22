@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.6-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.8-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -29,6 +29,23 @@ Data pengguna aman saat diperbarui, karena tersimpan di perangkat masing-masing.
 Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain atau subfolder mana pun tanpa mengubah apa-apa.
 
 **Ganti alamat web:** data tersimpan per alamat. Setelah pindah, buka alamat lama, lalu Pindah data > pindah ke alamat baru. Lakukan di setiap perangkat, sebelum alamat lama dimatikan.
+
+## Folder asli komputer dan HP
+
+Ikon File membuka folder sungguhan di perangkat (`assets/js/folder.js`). File dibuka dan disimpan di tempat aslinya, tanpa ditambahkan dulu ke ekoffice.
+
+- **Komputer**: Chrome atau Edge. Folder dipilih sekali lewat **Pilih folder**, lalu diingat. Browser menolak folder Dokumen, Unduhan, Desktop, dan drive C: secara langsung; pilih folder di dalamnya atau di drive lain.
+- **HP**: lewat aplikasi Android 4.7 ke atas, setelah **Izinkan akses folder** (izin "Akses semua file").
+- **Hapus** selalu menyebut akibatnya. "Hapus dari komputer/HP" menghapus file asli, tetapi salinannya disimpan dulu di Sampah ekoffice. "Hapus dari daftar" tidak menyentuh file asli. Folder yang masih ada isinya tidak bisa dihapus.
+
+## Kerja bersama
+
+Dokumen, spreadsheet, dan papan tulis bisa diubah beberapa orang sekaligus lewat tombol **Bersama**. Presentasi, PDF, dan file lain dikerjakan bergantian. Menu **Kerja bersama** juga menghubungkan laptop dan HP milik sendiri, supaya file di satu perangkat bisa dibuka dari perangkat lain.
+
+- Semua perangkat berada di WiFi yang sama dan ekoffice terbuka di semuanya. Isi file dikirim langsung antar perangkat (WebRTC), dan pemilik file menyimpan hasilnya.
+- `temu.php` di situs hanya mempertemukan perangkat: pesan terenkripsi dengan kode undangan, dihapus setelah 2 menit, tanpa isi dokumen. Karena itu internet diperlukan saat menyambung.
+- WiFi tamu atau kantor yang memisahkan perangkat (client isolation) akan menggagalkan sambungan.
+- Kode: `sambung.js` (sambungan), `ruang.js` (layanan ruang di Web Worker), `bersama.js` (tampilan).
 
 ## Aplikasi default
 

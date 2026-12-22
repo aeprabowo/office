@@ -69,16 +69,26 @@
 
   /* ---------- pengaturan kecil milik editor ---------- */
   const kvtx = async (mode, fn) => { const s = await store; return s.tx(mode, (t) => fn(t.kv, s.req)); };
+  // Kerja bersama: ruangnya ada di memori halaman ekoffice pemilik dokumen (assets/js/ruang.js), jadi ingatannya juga hanya di memori
+  const app = /\/editor\/([a-z]+)\//.exec(location.pathname)?.[1], RUANG = /^(documents-collab-(room|file):|spreadsheet-collab-file-)/, ingat = host.ingat ||= new Map();
+  let kunci, build;
+  async function bersama(k) {
+    if (/-auth-v1:/.test(k)) { kunci ||= crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']).then(async (p) => ({ privateKey: await crypto.subtle.exportKey('jwk', p.privateKey), publicKey: await crypto.subtle.exportKey('jwk', p.publicKey) })); return { keys: await kunci, path: 'eko', token: 'eko', expires: Date.now() + 864e5 }; }
+    build ||= fetch(new URL(`worker/${app}-worker.js`, document.baseURI)).then((r) => r.text()).then((t) => ({ build: /-worker build=([a-f0-9]+)/.exec(t)[1], builtAt: Number(/ at=(\d+)/.exec(t.slice(0, 150))?.[1]) || 0 }));
+    return { name: 'eko', path: 'eko', server: await (await host.net()).serverku(app), ...await build };
+  }
   const kv = {
     async get(k) {
+      if (/^(documents-collab|spreadsheet-collab|whiteboard-collaboration)-(auth|worker)-v1/.test(k)) return bersama(k);
+      if (RUANG.test(k)) return ingat.get(k) ?? null;
       const v = await kvtx('readonly', async (t, r) => (await r(t.get('puter:' + k))) ?? null);
       // Spreadsheet menyimpan temanya di sini, bukan di localStorage
       if (k !== 'spreadsheet:settings:v1' || !localStorage.getItem('eko-tema-sel')) return v;
       localStorage.removeItem('eko-tema-sel');
       const next = { ...(typeof v === 'string' ? JSON.parse(v) : v), theme: host.theme }; await kv.set(k, next); return next;
     },
-    set: (k, v) => kvtx('readwrite', async (t) => { t.put(JSON.parse(JSON.stringify(v ?? null)), 'puter:' + k); return true; }),
-    del: (k) => kvtx('readwrite', async (t) => { t.delete('puter:' + k); return true; }),
+    set: async (k, v) => RUANG.test(k) ? !!ingat.set(k, v) : kvtx('readwrite', async (t) => { t.put(JSON.parse(JSON.stringify(v ?? null)), 'puter:' + k); return true; }),
+    del: async (k) => RUANG.test(k) ? (ingat.delete(k), true) : kvtx('readwrite', async (t) => { t.delete('puter:' + k); return true; }),
     list: (pat = '*', vals) => kvtx('readonly', async (t, r) => { const g = IDBKeyRange.bound('puter:', 'puter:\uffff'), k = await r(t.getAllKeys(g)), v = await r(t.getAll(g)), pre = String(pat).replace(/\*$/, ''); return k.map((x, i) => ({ key: x.slice(6), value: v[i] })).filter((x) => x.key.startsWith(pre)).map((x) => (vals === true || pat === true ? x : x.key)); }),
     incr: async (k, n = 1) => { const v = Number(await kv.get(k) || 0) + n; await kv.set(k, v); return v; },
   };
@@ -118,7 +128,7 @@
   if (wb) {
     window.eko = { boards: {
       async load() {
-        await flush();
+        await flush(); if (host.tamu) return []; // papan milik orang lain hanya dipinjam
         const s = await store, t = await all(), out = [], open = host.items?.[0]?.uid; host.items = null; files.clear();
         const l = [...t.m.values()].filter((n) => n.kind === 'file' && /\.papan$/i.test(n.name) && !t.hidden(n) && !t.dot(n)).sort((a, b) => a.created - b.created);
         for (const n of l) {
@@ -131,17 +141,28 @@
         }
         return out;
       },
-      save(b) { const w = wait.get(b.id); clearTimeout(w?.timer); wait.set(b.id, { json: JSON.stringify(b), title: b.title, gone: !!b.deletedAt, timer: setTimeout(() => flushOne(b.id), 700) }); },
-      remove(id) { wait.delete(id); if (files.has(id)) { wait.set(id, { gone: true, timer: 0 }); flushOne(id); } },
+      save(b) { if (host.tamu) return; const w = wait.get(b.id); clearTimeout(w?.timer); wait.set(b.id, { json: JSON.stringify(b), title: b.title, gone: !!b.deletedAt, timer: setTimeout(() => flushOne(b.id), 700) }); },
+      remove(id) { if (host.tamu) return; wait.delete(id); if (files.has(id)) { wait.set(id, { gone: true, timer: 0 }); flushOne(id); } },
     } };
     host.onclose = async () => { try { await window.eko.finish?.(); } catch (e) { console.error(e); } await flush(); host.exit(); };
     addEventListener('pagehide', flush);
   }
 
+  /* ---------- kerja bersama: permintaan ke ruang dan sambungan antar editor lewat sambung.js ---------- */
+  const workers = {
+    create: async () => ({ url: await (await host.net()).serverku(app) }),
+    async exec(url, o = {}) {
+      if (/\/health$/.test(url)) return new Response(JSON.stringify({ ok: true, build: (await bersama('worker')).build }));
+      const { status, text } = await (await host.net()).exec(url, o.body); return new Response(text, { status, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const peer = { serve: async () => (await host.net()).peer.serve(), connect: async (k) => (await host.net()).peer.connect(k) };
+  const siapa = async () => { try { return (await (await host.net()).aku()).id; } catch { return 'lokal'; } }; // tanpa https tidak ada kerja bersama
+  let masuk = false;
   const user = { username: host.user, uuid: 'lokal', email: '', email_confirmed: true, is_temp: false };
   window.puter = {
-    env: 'app', appID: 'ekoffice', auth: { isSignedIn: () => !wb, signIn: async () => true, signOut() {}, getUser: async () => ({ ...user }), getProfilePicture: async () => null },
-    fs, kv, ai: { chat }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
+    env: 'app', appID: 'ekoffice', auth: { isSignedIn: () => !wb || masuk, signIn: async () => (masuk = true), signOut() { masuk = false; }, getUser: async () => ({ ...user, uuid: await siapa() }), getProfilePicture: async () => null },
+    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
     ui: {
       setWindowTitle: async (t) => host.title(t),
       onLaunchedWithItems(f) { if (host.items?.length) { const l = host.items; host.items = null; f(l); } },

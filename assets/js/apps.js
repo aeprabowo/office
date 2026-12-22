@@ -1,9 +1,10 @@
 // Membuka file dengan aplikasi yang tepat dan membuat file baru.
-import { post, get, menu, toast, createFile, read, dialog, confirmBox, h, icon } from './core.js';
+import { post, get, menu, toast, changed, createFile, read, dialog, confirmBox, h, icon } from './core.js';
 import { find } from './wm.js';
 import { KINDS, kindOf, label, isPack } from './types.js';
 import { openFiles, uploadPick, downloadNodes, paste, clip } from './files.js';
 import { receiveFile } from './transfer.js';
+import { utama, tulis, buka as bukaAsli, folderBaru } from './folder.js';
 import { isArchive, unpack, newFolder, pushUndo } from './aksi.js';
 
 const mods = { doc: () => import('./doc.js'), sheet: () => import('./sheet.js'), slide: () => import('./slide.js'), text: () => import('./text.js'), view: () => import('./view.js'), pdf: () => import('./pdf-edit.js'), board: () => import('./board.js'), ebook: () => import('./ebook.js') };
@@ -42,18 +43,21 @@ export async function create(kind, parent, tpl) {
     if (t.make || kind === 'board') ({ ext, blob: data } = await (await import('./convert.js')).toOffice(kind, t.make ? t.make() : { items: [] }, t.name));
     else { const r = await fetch('editor/kosong/' + BLANK[kind]); if (!r.ok) throw new Error('Halaman kosong tidak bisa dimuat. Sambungkan ke server sekali lagi.'); data = await r.blob(); ext = BLANK[kind].slice(6); }
   }
+  // parent bisa berupa folder asli di komputer atau HP
+  const asli = parent?.dev ? parent : parent === undefined ? await utama() : null;
+  if (asli) { const f = await tulis(asli, t.name + ext, data instanceof Blob ? data : new Blob([data])); changed(); return bukaAsli(f); }
   const n = await createFile(parent ?? null, t.name + ext, data);
   pushUndo('membuat file', () => post('trash', { ids: [n.id] }));
   await openNode(n);
 }
 /** Isi submenu Baru. */
 export const newItems = (parent) => [
-  { label: 'Folder', icon: 'folder-plus', run: () => newFolder(parent) }, '-',
+  { label: 'Folder', icon: 'folder-plus', run: () => (parent?.dev ? folderBaru(parent) : newFolder(parent)) }, '-',
   { label: 'Dokumen (.docx)', icon: 'file-text', run: () => create('doc', parent) },
   { label: 'Spreadsheet (.xlsx)', icon: 'table-2', run: () => create('sheet', parent) },
   { label: 'Presentasi (.pptx)', icon: 'presentation', run: () => create('slide', parent) },
   { label: 'Papan tulis', icon: 'pen-tool', run: () => create('board', parent) },
-  { label: 'Ebook (.epub)', icon: 'book-open', run: async () => (await import('./ebook-ubah.js')).newBook(parent) },
+  !parent?.dev && { label: 'Ebook (.epub)', icon: 'book-open', run: async () => (await import('./ebook-ubah.js')).newBook(parent) },
   { label: 'Catatan teks', icon: 'sticky-note', run: () => create('text', parent) },
   { label: 'Dari templat…', icon: 'layers', run: () => templates(parent) },
 ];

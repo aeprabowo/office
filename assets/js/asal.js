@@ -25,8 +25,10 @@ export async function openOuter(src) {
     // file asli berubah sejak terakhir dibuka: isinya jadi versi baru, isi lama masuk Riwayat versi
     if (!await same(src.blob, (await read(node.id)).blob)) { const r = await post('save', { id: node.id, force: true, data: src.blob }); node = { ...node, rev: r.rev }; changed(); }
   } else {
-    const dir = (await get('list', { view: 'folder' })).items.find((n) => n.kind === 'folder' && n.name === FOLDER) || (await post('mkdir', { parent: null, name: FOLDER })).node;
-    node = await createFile(dir.id, src.name, src.blob);
+    // Yang bisa ditulis kembali hanya disalin ke folder tersembunyi: bagi pengguna, filenya tetap ada di tempat aslinya saja
+    const pinjam = !!(src.handle || (src.uri && src.write)), nama = pinjam ? '.perangkat' : FOLDER;
+    const dir = (await get('list', { view: 'folder', dot: true })).items.find((n) => n.kind === 'folder' && n.name === nama) || (await post('mkdir', { parent: null, name: nama })).node;
+    node = await createFile(pinjam ? (await post('mkdir', { parent: dir.id, name: Date.now().toString(36) })).node.id : dir.id, src.name, src.blob);
   }
   const l = await link(node, { handle: src.handle, uri: src.uri, name: src.name, at: src.at, write: src.write, keep: src.keep, sum: await mark(src.blob) });
   await openNode(node);
@@ -46,13 +48,15 @@ async function put(id) {
   if (l.stop) return;
   const { node, blob } = await read(id); if (node.rev === l.rev) return;
   if (splitExt(node.name)[1] !== l.ext) return; // sudah menjadi jenis file lain
-  const clash = async () => { l.stop = true; await keep(id, l); toast(`File asli "${l.name}" diubah aplikasi lain, jadi tidak ditimpa. Perubahan Anda tetap ada di ekoffice.`, { error: true, sticky: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); };
+  const clash = async () => { l.stop = true; await keep(id, l); toast(`File asli "${l.name}" sudah diubah di tempat lain, jadi tidak ditimpa. Perubahan Anda tetap ada di ekoffice.`, { error: true, sticky: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); };
   if (l.handle) {
     if (await l.handle.queryPermission({ mode: 'readwrite' }) !== 'granted') return ask(id, l);
     const now = (await l.handle.getFile()).lastModified;
     if (l.at && now > l.at && (!l.sum || await mark(await l.handle.getFile()) !== l.sum)) return clash();
     const w = await l.handle.createWritable(); try { await w.write(blob); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
     l.at = (await l.handle.getFile()).lastModified;
+  } else if (l.uri?.startsWith('perangkat:')) {
+    if (await (await import('./bersama.js')).kembalikan(l.uri, l.sum, blob)) return clash();
   } else if (l.uri && l.write) {
     const H = await import('./hp.js'), now = l.sum && await H.current(l.uri); if (now && await mark(now) !== l.sum) return clash();
     await H.writeBack(l.uri, blob);
@@ -62,13 +66,15 @@ async function put(id) {
 }
 /** Cari file terhubung yang isinya lebih baru daripada aslinya. Tautan yang dibuat tab lain ditunggu, supaya tab itu yang menulis dulu. */
 const sync = guard(async () => {
-  if (!links.size) return; const rev = new Map((await get('list', { view: 'all' })).items.map((n) => [n.id, n.rev]));
+  if (!links.size) return; const rev = new Map((await get('list', { view: 'all', dot: true })).items.map((n) => [n.id, n.rev]));
   for (const [id, l] of links) {
     if (l.stop || !rev.has(id) || rev.get(id) === l.rev) continue;
     const run = () => { busy = busy.then(() => flush(id)).catch((e) => { console.error(e); toast(`File asli "${l.name}" belum bisa ditulis: ${e.message}`, { error: true }); }); };
     clearTimeout(l.timer); const ms = !l.here ? 15000 : l.uri ? 3000 : 0; if (ms) l.timer = setTimeout(run, ms); else run();
   }
 });
+/** Sebelum file di perangkat lain dibuka lagi: kirim dulu perubahan di sini yang belum sampai ke sana. */
+export async function kirimDulu(uri) { for (const [id, l] of links) if (l.uri === uri && !l.stop) { clearTimeout(l.timer); await flush(id); } }
 /** Dipasang sekali saat aplikasi mulai. */
 export function start() {
   bus.addEventListener('files', sync);
