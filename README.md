@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.2-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.2.1-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub

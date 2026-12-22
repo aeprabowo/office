@@ -3,7 +3,7 @@
 // 2. di src/<nama>: npm ci && npm run build
 // 3. node editor.mjs <folder everything>
 import { cpSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const src = process.argv[2], out = fileURLToPath(new URL('../editor/', import.meta.url));
@@ -22,6 +22,10 @@ for (const [a, nama] of Object.entries(NAMA)) {
   if (/plausible|js\.puter\.com/.test(s)) throw new Error('Masih ada skrip luar di ' + a);
   writeFileSync(join(d, 'index.html'), s);
 }
+// Data OCR disimpan tanpa gzip, karena file .gz sering dilewati oleh alat unggah
+const lang = join(out, 'pdf/ocr/lang/eng.traineddata'), eng = readdirSync(join(out, 'pdf/assets')).filter((f) => /^ocr-engine-.*\.js$/.test(f)).map((f) => join(out, 'pdf/assets', f))[0], js = readFileSync(eng, 'utf8');
+if (js.split('gzip:!0').length !== 2) throw new Error('Pengaturan gzip OCR berubah');
+writeFileSync(eng, js.replace('gzip:!0', 'gzip:!1')); writeFileSync(lang, gunzipSync(readFileSync(lang + '.gz'))); rmSync(lang + '.gz');
 let total = 0; const daftar = ['sdk.js', 'kamus.js', 'bahasa.js', 'tema.css', 'kosong/kosong.docx', 'kosong/kosong.xlsx', 'kosong/kosong.pptx'];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else { total += statSync(p).size; if (/\.(js|mjs|css|html)$/.test(f) && !/ocr|openjpeg|quickjs|zh-Hans/.test(p) || /(Carlito-(Regular|Bold)|NotoSans(-Regular)?|NotoSans-Bold)\.ttf$/.test(f)) daftar.push(p.slice(out.length).replace(/\\/g, '/')); if (/\.(js|mjs|css|json|wasm)$/.test(f) && statSync(p).size > 20000) writeFileSync(p + '.gz', gzipSync(readFileSync(p), { level: 9 })); } } };
 for (const a of Object.keys(NAMA)) walk(join(out, a));

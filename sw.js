@@ -1,5 +1,5 @@
 // Membuat aplikasi tetap terbuka saat server mati. File diambil dari server dulu, cadangannya dari perangkat.
-const CACHE = 'meja-8';
+const CACHE = 'meja-9';
 const js = ['aksi', 'asal', 'awan', 'hp', 'epub', 'ebook', 'ebook-ubah', 'convert', 'office', 'ai', 'ai-format', 'ai-panel', 'ai-settings', 'chart', 'fonts', 'ribbon', 'draw', 'doc-tools', 'slide-tools', 'pdf-edit', 'pdf-bake', 'board', 'apps', 'core', 'doc', 'files', 'main', 'session', 'settings', 'sheet', 'sheet-frame', 'slide', 'store', 'templates', 'text', 'transfer', 'types', 'view', 'wm', 'xlsx'].map((f) => `assets/js/${f}.js`);
 const vendor = ['icons.js', 'google-fonts.json', 'alegreya-800.woff2', 'alegreya-sans-400.woff2', 'alegreya-sans-500.woff2', 'alegreya-sans-700.woff2', 'pdflib.js', 'woff2.js', 'qr.js', 'doc.js', 'docx.js', 'sheet.js', 'sheet.css', 'exceljs.js', 'mammoth.js', 'pptxgen.js', 'pdf.mjs', 'pdf.worker.mjs'].map((f) => 'assets/vendor/' + f);
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'lembar.html', 'manifest.webmanifest', 'assets/css/meja.css', 'assets/img/ikon.svg', 'assets/img/ikon-192.png', ...js, ...vendor]))); });
