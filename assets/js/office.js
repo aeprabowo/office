@@ -41,6 +41,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     ['docx', 'xlsx', 'pptx', 'pdf'].includes(a.kind) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(node); if (x) await (await import('./apps.js')).openNode(x); } },
     { label: 'Tentang editor ini', icon: 'info', run: about },
   ], e.currentTarget)));
+  const { hiasEditor } = await import('./gaya.js'); host.hias = hiasEditor;
   if (window.EkoHP) host.equip = (await import('./hp.js')).equip;
   frame.eko = host;
   win.onclose = async () => {

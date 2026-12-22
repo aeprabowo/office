@@ -1,5 +1,5 @@
 // Editor PDF: baca, sunting teks, coret, tanda tangan, atur halaman, dan isi formulir.
-import { h, icon, btn, menu, guard, dialog, field, promptBox, confirmBox, get, post, read, createFile, changed, toast, download, pickFiles, shrinkImage, isPhone, splitExt, rid } from './core.js';
+import { appName, h, icon, btn, menu, guard, dialog, field, promptBox, confirmBox, get, post, read, createFile, changed, toast, download, pickFiles, shrinkImage, isPhone, splitExt, rid } from './core.js';
 import { Win } from './wm.js';
 import { ribbon, pickColor, COLORS, shortcuts } from './ribbon.js';
 import { picker, check, info, WIN } from './fonts.js';
@@ -31,8 +31,8 @@ export async function start() {
   const { openNode } = await import('./apps.js'), l = (await get('list', { view: 'search', q: '.pdf' })).items.filter((n) => /\.pdf$/i.test(n.name)); let box;
   const go = (f) => guard(async () => { const n = await f(); if (n) { box.closest('form')?.done(); changed(); await openNode(n); } });
   const row = (i, t, sub, f) => h('button.rr', { type: 'button', onclick: go(f) }, h('i.fi', { style: '--c:#b3352f' }, icon(i, 20)), h('span', null, h('b', null, t), h('small', null, sub)));
-  box = h('div', null, row('upload', 'Buka PDF dari perangkat ini', 'Filenya disalin ke ekoffice, file asli tetap utuh', async () => { const [f] = await pickFiles('.pdf,application/pdf'); return f && createFile(null, f.name, f); }), row('file-plus', 'PDF kosong', 'Satu halaman A4', async () => createFile(null, 'PDF baru.pdf', await blankPdf())), row('image', 'PDF dari gambar atau foto', 'Satu gambar menjadi satu halaman', async () => { const f = await pickFiles('image/*', true); return f.length ? createFile(null, 'PDF dari gambar.pdf', await imagesPdf(f)) : null; }),
-    l.length > 0 && h('h3', null, 'PDF di ekoffice'), l.slice(0, 12).map((n) => row('file-type', splitExt(n.name)[0], n.name, async () => n)));
+  box = h('div', null, row('upload', 'Buka PDF dari perangkat ini', `Filenya disalin ke ${appName()}, file asli tetap utuh`, async () => { const [f] = await pickFiles('.pdf,application/pdf'); return f && createFile(null, f.name, f); }), row('file-plus', 'PDF kosong', 'Satu halaman A4', async () => createFile(null, 'PDF baru.pdf', await blankPdf())), row('image', 'PDF dari gambar atau foto', 'Satu gambar menjadi satu halaman', async () => { const f = await pickFiles('image/*', true); return f.length ? createFile(null, 'PDF dari gambar.pdf', await imagesPdf(f)) : null; }),
+    l.length > 0 && h('h3', null, `PDF di ${appName()}`), l.slice(0, 12).map((n) => row('file-type', splitExt(n.name)[0], n.name, async () => n)));
   await dialog({ title: 'Editor PDF', body: box });
 }
 

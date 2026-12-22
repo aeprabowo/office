@@ -1,6 +1,6 @@
 // Font Windows, Google, dan font dari file. Font Windows hanya dipakai bila sudah ada di perangkat;
 // ekoffice tidak membagikannya karena lisensinya milik Microsoft dan pemegang hak lain.
-import { h, icon, btn, dialog, toast, guard, pickFiles, bus } from './core.js';
+import { appName, h, icon, btn, dialog, toast, guard, pickFiles, bus } from './core.js';
 import { fontPut, fontDel, fontAll } from './store.js';
 
 /** Font Windows dan Office beserta pengganti gratis di Google Fonts. [pengganti, sama lebar huruf?] */
@@ -147,7 +147,7 @@ export async function choose(cur, set) {
   const draw = () => {
     const s = q.value.trim().toLowerCase(), f = (l) => l.filter((n) => n.toLowerCase().includes(s)), sec = (t, l) => (l.length ? [h('h3', null, t), ...l] : []);
     const mine = f([...own.keys()].sort()), win = f(Object.keys(WIN)).filter((n) => !own.has(n)), here = f(localList || []).filter((n) => !own.has(n) && !WIN[n]), g = f(s ? all : TOP).filter((n) => !own.has(n) && !(localList || []).includes(n));
-    list.replaceChildren(...sec('Terpasang di ekoffice', mine.map((n) => row(n))), ...sec('Windows dan Office', win.filter(has).map((n) => row(n))), ...sec('Font lain di komputer ini', here.map((n) => row(n))),
+    list.replaceChildren(...sec(`Terpasang di ${appName()}`, mine.map((n) => row(n))), ...sec('Windows dan Office', win.filter(has).map((n) => row(n))), ...sec('Font lain di komputer ini', here.map((n) => row(n))),
       ...sec(s ? 'Google Fonts' : 'Google Fonts yang sering dipakai', g.slice(0, 60).map((n) => (has(n) ? row(n) : row(n, 'dl')))), ...sec('Font Windows yang tidak ada di perangkat ini', win.filter((n) => !has(n)).map((n) => row(n, 'miss'))));
     if (!list.children.length) list.append(h('p.mut', null, 'Font tidak ditemukan. Pasang dari file bila Anda punya.'));
   };
@@ -185,6 +185,6 @@ export function fontTab(redraw) {
   return [h('h3', null, 'Font terpasang'), h('p.mut', null, 'Font ini tersimpan di browser perangkat ini dan bisa dipakai di semua editor, juga tanpa internet.'),
     l.length ? h('div.ailist', null, l.map((f) => h('div.airowset', null, h('div', null, h('b', { style: `font-family:${quote(f.name)}` }, f.name), h('small', null, `${f.from} · ${Math.round(total(f) / 1024).toLocaleString('id-ID')} KB`)), btn('trash-2', 'Hapus font', guard(async () => { await remove(f.name); redraw(); }))))) : h('p', null, 'Belum ada font tambahan.'),
     h('div.srow.wrap', null, h('button.b.pri', { onclick: guard(async () => { await choose('', () => {}); redraw(); }) }, icon('download', 16), 'Cari di Google Fonts'), h('button.b', { onclick: guard(async () => { if (await fromFiles()) redraw(); }) }, icon('upload', 16), 'Pasang dari file')),
-    h('h3', null, 'Font Windows'), h('p.mut', null, `${Object.keys(WIN).filter(has).length} dari ${Object.keys(WIN).length} font Windows dan Office ada di perangkat ini. Font Windows berlisensi, jadi ekoffice hanya memakai yang sudah terpasang. Di HP, pasang dari file milik Anda atau unduh penggantinya.`),
+    h('h3', null, 'Font Windows'), h('p.mut', null, `${Object.keys(WIN).filter(has).length} dari ${Object.keys(WIN).length} font Windows dan Office ada di perangkat ini. Font Windows berlisensi, jadi ${appName()} hanya memakai yang sudah terpasang. Di HP, pasang dari file milik Anda atau unduh penggantinya.`),
     h('button.b', { onclick: guard(async () => { const m = Object.keys(WIN).filter((n) => !has(n)); if (!m.length) return toast('Semua font Windows sudah tersedia'); await missing(m); redraw(); }) }, 'Lihat font yang belum ada')];
 }

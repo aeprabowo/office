@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.8-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.9-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -37,6 +37,13 @@ Ikon File membuka folder sungguhan di perangkat (`assets/js/folder.js`). File di
 - **Komputer**: Chrome atau Edge. Folder dipilih sekali lewat **Pilih folder**, lalu diingat. Browser menolak folder Dokumen, Unduhan, Desktop, dan drive C: secara langsung; pilih folder di dalamnya atau di drive lain.
 - **HP**: lewat aplikasi Android 4.7 ke atas, setelah **Izinkan akses folder** (izin "Akses semua file").
 - **Hapus** selalu menyebut akibatnya. "Hapus dari komputer/HP" menghapus file asli, tetapi salinannya disimpan dulu di Sampah ekoffice. "Hapus dari daftar" tidak menyentuh file asli. Folder yang masih ada isinya tidak bisa dihapus.
+
+## Personalisasi
+
+Tiap pengguna bisa mengganti warna tema, nama aplikasi, dan ikon di perangkatnya lewat ikon **Personalisasi** (`assets/js/gaya.js`). Bawaannya tema Melayu, nama ekoffice, dan ikon bunga. Pengguna baru diberi tahu lewat kartu di layar utama.
+
+- **Komputer dan browser HP**: nama dan ikon pilihan ikut dipakai saat aplikasi dipasang. Yang sudah terpasang perlu dicopot lalu dipasang lagi.
+- **Aplikasi Android**: nama dan ikon di daftar aplikasi dikunci Android. Tombol **Taruh di layar utama** membuat pintasan dengan nama dan ikon pilihan (Android 8 ke atas).
 
 ## Kerja bersama
 

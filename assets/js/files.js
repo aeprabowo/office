@@ -1,5 +1,5 @@
 // Pengelola file, riwayat versi, dan menambahkan file dari perangkat.
-import { h, icon, btn, menu, get, post, read, bus, changed, toast, oops, guard, dialog, confirmBox, promptBox, field, size, when, splitExt, isPhone, isTouch, pickFiles, createFile, download, debounce } from './core.js';
+import { appName, h, icon, btn, menu, get, post, read, bus, changed, toast, oops, guard, dialog, confirmBox, promptBox, field, size, when, splitExt, isPhone, isTouch, pickFiles, createFile, download, debounce } from './core.js';
 import { Win } from './wm.js';
 import { KINDS, kindOf, meta, label, hiddenExt } from './types.js';
 import { openNode, newFileMenu, newItems } from './apps.js';
@@ -26,7 +26,7 @@ export async function trashNodes(ns) {
   const back = () => post('restore', { ids: ns.map((n) => n.id) });
   await post('trash', { ids: ns.map((n) => n.id) }); A.pushUndo('menghapus', back);
   changed();
-  toast(`${ns.length > 1 ? ns.length + ' item' : `"${label(ns[0])}"`} dipindahkan ke Sampah ekoffice. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, { action: 'Urungkan', run: guard(async () => { await post('restore', { ids: ns.map((n) => n.id) }); changed(); }) });
+  toast(`${ns.length > 1 ? ns.length + ' item' : `"${label(ns[0])}"`} dipindahkan ke Sampah ${appName()}. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, { action: 'Urungkan', run: guard(async () => { await post('restore', { ids: ns.map((n) => n.id) }); changed(); }) });
 }
 export async function downloadNodes(ns) {
   if (ns.length === 1 && ns[0].kind === 'file') return download((await read(ns[0].id)).blob, ns[0].name);
@@ -47,7 +47,7 @@ export function nodeMenu(ns, view) {
   const n = ns[0], one = ns.length === 1;
   if (view === 'trash') return [
     { label: 'Pulihkan', icon: 'rotate-ccw', run: async () => { await post('restore', { ids: ns.map((x) => x.id) }); changed(); } },
-    { label: 'Hapus permanen', icon: 'trash-2', danger: true, run: async () => { if (await confirmBox('Hapus permanen?', `${one ? `"${label(n)}"` : ns.length + ' item'} dan riwayat versinya akan hilang dari ekoffice dan tidak bisa dikembalikan. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, 'Hapus permanen', true)) { await post('purge', { ids: ns.map((x) => x.id) }); changed(); } } },
+    { label: 'Hapus permanen', icon: 'trash-2', danger: true, run: async () => { if (await confirmBox('Hapus permanen?', `${one ? `"${label(n)}"` : ns.length + ' item'} dan riwayat versinya akan hilang dari ${appName()} dan tidak bisa dikembalikan. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, 'Hapus permanen', true)) { await post('purge', { ids: ns.map((x) => x.id) }); changed(); } } },
   ];
   const w = one && n.kind === 'file' && !n.to ? A.openWith(n) : [], ids = ns.map((x) => x.id), old = ns.every((x) => A.OLD[kindOf(x)] && !x.to);
   return [
@@ -70,7 +70,7 @@ export function nodeMenu(ns, view) {
     { label: 'Pindahkan ke…', icon: 'folder-input', run: async () => { const t = await pickFolder('Pindahkan ke'); if (t !== undefined) { await A.moveNodes(ids, t); changed(); } } },
     { label: 'Buat pintasan', icon: 'corner-down-right', run: () => A.shortcut(ns) },
     '-',
-    { label: one && n.luar ? 'Hapus…' : 'Hapus dari ekoffice', icon: 'trash-2', danger: true, key: 'Del', run: () => trashNodes(ns) },
+    { label: one && n.luar ? 'Hapus…' : `Hapus dari ${appName()}`, icon: 'trash-2', danger: true, key: 'Del', run: () => trashNodes(ns) },
     one && { label: 'Ganti nama', icon: 'pencil', key: 'F2', run: () => renameNode(n) },
     '-',
     { label: ns.every((x) => x.star) ? 'Hapus bintang' : 'Beri bintang', icon: 'star', run: async () => { const on = !ns.every((x) => x.star); for (const x of ns) await post('star', { id: x.id, on }); changed(); } },
@@ -135,7 +135,7 @@ export function dropZone(el, target) {
     if (!has(e)) return;
     e.preventDefault(); e.stopPropagation(); el.classList.remove('drop');
     const p = target();
-    if (p === undefined) return toast(e.dataTransfer.types.includes('Files') ? 'File ini bisa langsung dibuka dari foldernya. Untuk menyalinnya ke ekoffice, buka Beranda dulu.' : 'Buka sebuah folder dulu untuk menaruh file di sini.');
+    if (p === undefined) return toast(e.dataTransfer.types.includes('Files') ? `File ini bisa langsung dibuka dari foldernya. Untuk menyalinnya ke ${appName()}, buka Beranda dulu.` : 'Buka sebuah folder dulu untuk menaruh file di sini.');
     const own = e.dataTransfer.getData('x-meja');
     if (own) { const ids = JSON.parse(own); if (ids.includes(p)) return; await A.moveNodes(ids, p); changed(); } else await upload(p, await entryFiles(e.dataTransfer.items));
   }));
@@ -148,7 +148,7 @@ export function openFiles(start = {}) {
   let view = start.view || (F.ada() && !start.id && !start.search && localStorage.tempat !== 'ekoffice' ? 'dev' : 'folder'), folder = start.id || null, path = [], items = [], cur = null, q = '', sel = new Set(), anchor = 0, multi = false, seq = 0;
   let sort = localStorage.sortir || 'name', asc = localStorage.urut !== 'turun', grid = (localStorage.tampil || 'grid') === 'grid';
 
-  const devs = h('div.fdev'), side = h('nav.fside', { 'aria-label': 'Lokasi' }, [h('h4', null, `Di ${F.PERANGKAT} ini`), devs, h('h4', null, 'Di ekoffice')], VIEWS.map(([v, l, i]) => { const b = h('button', { 'data-v': v, onclick: () => { q = search.value = ''; go(v, null); } }, icon(i), h('span', null, l)); if (v === 'folder') dropZone(b, () => null); return b; }), h('div.fuse'));
+  const devs = h('div.fdev'), side = h('nav.fside', { 'aria-label': 'Lokasi' }, [h('h4', null, `Di ${F.PERANGKAT} ini`), devs, h('h4', null, `Di ${appName()}`)], VIEWS.map(([v, l, i]) => { const b = h('button', { 'data-v': v, onclick: () => { q = search.value = ''; go(v, null); } }, icon(i), h('span', null, l)); if (v === 'folder') dropZone(b, () => null); return b; }), h('div.fuse'));
   const crumbs = h('div.crumbs');
   const search = h('input.f', { type: 'search', placeholder: 'Cari nama file', 'aria-label': 'Cari nama file', oninput: debounce(() => { q = search.value.trim(); load(); }, 250) });
   const newB = h('button.b.pri', { onclick: (e) => (view === 'dev' ? menu(newItems(dir), e.currentTarget) : newFileMenu(e.currentTarget, folder)) }, icon('plus', 16), 'Baru');
@@ -195,10 +195,10 @@ export function openFiles(start = {}) {
   const drawDevs = () => devs.replaceChildren(h('button', { class: view === 'dev' && !dir ? 'on' : '', onclick: () => { q = search.value = ''; go('dev', null); } }, icon(F.PERANGKAT === 'HP' ? 'smartphone' : 'laptop'), h('span', null, F.PERANGKAT === 'HP' ? 'Folder HP' : 'Folder komputer')), ...roots.map((r) => h('button.anak', { class: dir && akarnya(dir).id === r.id && view === 'dev' ? 'on' : '', onclick: () => masuk(r), title: r.name }, icon(r.icon || 'folder'), h('span', null, r.name))));
   /** Layar sebelum ada folder yang dihubungkan. */
   const ajakan = () => (!F.ada()
-    ? h('div.empty', null, icon('folder', 34), h('b', null, `Folder ${F.PERANGKAT} belum bisa dibuka dari sini`), h('p', null, F.PERANGKAT === 'komputer' ? 'Browser ini tidak bisa membuka folder komputer. Buka ekoffice lewat Google Chrome atau Microsoft Edge.' : window.EkoHP ? 'Perbarui aplikasi ekoffice di HP ini lewat Pengaturan › Aplikasi.' : /Android/.test(navigator.userAgent) ? 'Browser HP tidak bisa membuka folder HP. Pasang aplikasi Android ekoffice, lalu buka File di sana.' : 'Browser di perangkat ini tidak bisa membuka folder. File tetap bisa ditambahkan satu per satu di Beranda.'), /Android/.test(navigator.userAgent) && !window.EkoHP && h('a.b.pri', { href: 'ekoffice.apk', download: 'ekoffice.apk' }, icon('download', 16), 'Unduh aplikasi'))
+    ? h('div.empty', null, icon('folder', 34), h('b', null, `Folder ${F.PERANGKAT} belum bisa dibuka dari sini`), h('p', null, F.PERANGKAT === 'komputer' ? `Browser ini tidak bisa membuka folder komputer. Buka ${appName()} lewat Google Chrome atau Microsoft Edge.` : window.EkoHP ? `Perbarui aplikasi ${appName()} di HP ini lewat Pengaturan › Aplikasi.` : /Android/.test(navigator.userAgent) ? 'Browser HP tidak bisa membuka folder HP. Pasang aplikasi Android ekoffice, lalu buka File di sana.' : 'Browser di perangkat ini tidak bisa membuka folder. File tetap bisa ditambahkan satu per satu di Beranda.'), /Android/.test(navigator.userAgent) && !window.EkoHP && h('a.b.pri', { href: 'ekoffice.apk', download: 'ekoffice.apk' }, icon('download', 16), 'Unduh aplikasi'))
     : window.EkoHP
     ? h('div.empty', null, icon('folder', 34), h('b', null, 'Buka file langsung dari folder HP'), h('p', null, 'Izinkan sekali saja. Setelah itu folder di HP ini tampil di sini, dan file dibuka serta disimpan di tempat aslinya.'), h('button.b.pri', { onclick: guard(async () => { await F.izin(null); load(); }) }, icon('folder', 16), 'Izinkan akses folder'))
-    : h('div.empty', null, icon('folder', 34), h('b', null, `Buka file langsung dari folder ${F.PERANGKAT}`), h('p', null, 'Pilih folder sekali saja, lalu klik Izinkan. File di dalamnya langsung tampil, dibuka, dan disimpan di tempat aslinya tanpa ditambahkan ke ekoffice.'), h('button.b.pri', { onclick: () => addB.click() }, icon('folder-plus', 16), 'Pilih folder'), F.PERANGKAT === 'HP' ? h('p.mut', null, 'Lewat aplikasi Android ekoffice, semua folder HP tampil tanpa dipilih satu per satu.') : h('p.mut', null, 'Browser menolak folder utama seperti Dokumen, Unduhan, Desktop, dan C:. Pilih folder di dalamnya, misalnya Dokumen › Kantor, atau drive lain seperti D:.')));
+    : h('div.empty', null, icon('folder', 34), h('b', null, `Buka file langsung dari folder ${F.PERANGKAT}`), h('p', null, 'Pilih folder sekali saja, lalu klik Izinkan. File di dalamnya langsung tampil, dibuka, dan disimpan di tempat aslinya tanpa ditambahkan ke ' + appName() + '.'), h('button.b.pri', { onclick: () => addB.click() }, icon('folder-plus', 16), 'Pilih folder'), F.PERANGKAT === 'HP' ? h('p.mut', null, 'Lewat aplikasi Android ekoffice, semua folder HP tampil tanpa dipilih satu per satu.') : h('p.mut', null, 'Browser menolak folder utama seperti Dokumen, Unduhan, Desktop, dan C:. Pilih folder di dalamnya, misalnya Dokumen › Kantor, atau drive lain seperti D:.')));
   function draw() {
     const v = view === 'dev' ? ['dev', F.PERANGKAT === 'HP' ? 'Folder HP' : 'Folder komputer', 'folder'] : VIEWS.find((x) => x[0] === view);
     side.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === view && !q));
@@ -213,8 +213,8 @@ export function openFiles(start = {}) {
     if (q || (view !== 'recent' && view !== 'trash')) items.sort(A.sorter(sort, asc));
     listEl.className = 'flist ' + (grid ? 'grid' : 'rows');
     if (view === 'dev' && !dir && !roots.length) { listEl.replaceChildren(ajakan()); mark(); return; }
-    const catatan = view === 'dev' && dir && !q && (lain || semua) ? h('p.mut.lain', null, semua ? 'Semua file ditampilkan. ' : `${lain} file lain tidak ditampilkan karena tidak bisa dibuka di ekoffice. `, h('button', { type: 'button', onclick: () => { semua = !semua; load(); } }, semua ? 'Tampilkan yang didukung saja' : 'Tampilkan')) : '';
-    if (!items.length) { const [a, b] = q ? EMPTY.search : view === 'dev' ? ['Tidak ada file yang bisa dibuka ekoffice di sini', 'Tekan Baru untuk membuat file di folder ini.'] : EMPTY[view]; listEl.replaceChildren(h('div.empty', null, icon(q ? 'search' : v[2], 34), h('b', null, a), h('p', null, b), catatan)); mark(); return; }
+    const catatan = view === 'dev' && dir && !q && (lain || semua) ? h('p.mut.lain', null, semua ? 'Semua file ditampilkan. ' : `${lain} file lain tidak ditampilkan karena tidak bisa dibuka di ${appName()}. `, h('button', { type: 'button', onclick: () => { semua = !semua; load(); } }, semua ? 'Tampilkan yang didukung saja' : 'Tampilkan')) : '';
+    if (!items.length) { const [a, b] = q ? EMPTY.search : view === 'dev' ? [`Tidak ada file yang bisa dibuka ${appName()} di sini`, 'Tekan Baru untuk membuat file di folder ini.'] : EMPTY[view]; listEl.replaceChildren(h('div.empty', null, icon(q ? 'search' : v[2], 34), h('b', null, a), h('p', null, b), catatan)); mark(); return; }
     listEl.replaceChildren(...items.map(item), catatan);
     mark();
   }

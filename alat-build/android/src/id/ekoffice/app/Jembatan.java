@@ -1,6 +1,7 @@
 package id.ekoffice.app;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -8,7 +9,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.UriPermission;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -101,6 +108,42 @@ public class Jembatan {
             ada = true;
         }
         return ada;
+    }
+
+    /* ---------- personalisasi: nama dan ikon pilihan pengguna ---------- */
+
+    private static Bitmap gambar(String data) {
+        try { byte[] b = Base64.decode(data.substring(data.indexOf(',') + 1), Base64.DEFAULT); return BitmapFactory.decodeByteArray(b, 0, b.length); }
+        catch (RuntimeException e) { return null; }
+    }
+
+    /** Nama dan ikon di daftar aplikasi terakhir, dan warna bilah status. */
+    @JavascriptInterface
+    public void tanda(final String nama, String ikon, String warna) {
+        final Bitmap b = ikon == null || ikon.isEmpty() ? null : gambar(ikon);
+        int w; try { w = Color.parseColor(warna); } catch (RuntimeException e) { w = 0xFF14432F; }
+        final int c = w | 0xFF000000;
+        a.runOnUiThread(new Runnable() { @Override public void run() {
+            a.setTaskDescription(new ActivityManager.TaskDescription(nama, b, c));
+            a.getWindow().setStatusBarColor(c);
+        } });
+    }
+
+    /** Pintasan di layar utama dengan nama dan ikon sendiri. Hasilnya kosong bila permintaan ditampilkan, atau alasan bila tidak bisa. */
+    @JavascriptInterface
+    public String pintasan(String nama, String ikon) {
+        if (Build.VERSION.SDK_INT < 26) return "Pintasan dengan ikon sendiri butuh Android 8 ke atas.";
+        try {
+            ShortcutManager m = a.getSystemService(ShortcutManager.class);
+            if (m == null || !m.isRequestPinShortcutSupported()) return "Layar utama HP ini tidak menerima pintasan dari aplikasi.";
+            Bitmap b = gambar(ikon);
+            if (b == null) return "Ikon ini tidak bisa dipakai.";
+            // createWithAdaptiveBitmap baru ada di Android 8, belum dikenal platform 23
+            Icon i = (Icon) Icon.class.getMethod("createWithAdaptiveBitmap", Bitmap.class).invoke(null, b);
+            Intent buka = new Intent(Intent.ACTION_MAIN).setClass(a, Utama.class).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            ShortcutInfo s = new ShortcutInfo.Builder(a, "eko-" + System.currentTimeMillis()).setShortLabel(nama).setLongLabel(nama).setIcon(i).setIntent(buka).build();
+            return m.requestPinShortcut(s, null) ? "" : "Layar utama HP ini menolak pintasan.";
+        } catch (Exception e) { return "Pintasan belum bisa dibuat di HP ini."; }
     }
 
     /* ---------- pemilih file Android, termasuk Google Drive dan cloud lain ---------- */

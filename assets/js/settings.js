@@ -5,6 +5,7 @@ import { aiTab } from './ai-settings.js';
 import { fontTab } from './fonts.js';
 import { clearConfig } from './ai.js';
 import { wallDialog, WALLS } from './aksi.js';
+import { panel } from './gaya.js';
 import { baseUrl, qr, sendDialog, moveDialog } from './transfer.js';
 
 /** Latar lama (kawung, parang) diganti songket. */
@@ -12,10 +13,10 @@ export const wall = () => ([...WALLS, ['warna'], ['gambar']].some(([k]) => k ===
 
 export function open(name) {
   if (name === 'phone') return phone();
-  const ex = find('settings'); if (ex) { ex.focus(); if (name === 'ai') ex.show(1); if (name === 'app') ex.show(4); if (name === 'cloud') ex.show(5); return; }
+  const ex = find('settings'); if (ex) { ex.focus(); if (name === 'gaya') ex.show(0); if (name === 'ai') ex.show(1); if (name === 'app') ex.show(4); if (name === 'cloud') ex.show(5); return; }
   const win = new Win({ title: 'Pengaturan', icon: 'settings', color: '#5c6664', w: 760, h: 560, key: 'settings' });
   const pane = h('div.span');
-  const TABS = [['Tampilan', 'palette', look], ['AI', 'sparkles', () => aiTab(() => show(1))], ['Font', 'type', () => fontTab(() => show(2))], ['Data', 'hard-drive', data], ['Aplikasi', 'app-window', app], ['Cloud', 'cloud', async () => (await import('./awan.js')).tab()]];
+  const TABS = [['Personalisasi', 'palette', look], ['AI', 'sparkles', () => aiTab(() => show(1))], ['Font', 'type', () => fontTab(() => show(2))], ['Data', 'hard-drive', data], ['Aplikasi', 'app-window', app], ['Cloud', 'cloud', async () => (await import('./awan.js')).tab()]];
   const nav = h('nav.fside', null, TABS.map(([l, i, f], k) => h('button', { onclick: () => show(k) }, icon(i), h('span', null, l))));
   const show = guard(async (k) => { [...nav.children].forEach((b, i) => b.classList.toggle('on', i === k)); pane.replaceChildren(...(await TABS[k][2]())); });
   win.body.append(h('div.files', null, nav, pane));
@@ -26,34 +27,34 @@ export function open(name) {
     const inst = matchMedia('(display-mode: standalone)').matches, types = 'Word, Excel, PowerPoint, PDF, EPUB, CSV, teks, dan .aep', li = (...x) => h('li', null, ...x), out = [];
     if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
     out.push(h('h3', null, 'Di komputer ini'));
-    if (inst) out.push(h('p', null, 'ekoffice sudah terpasang sebagai aplikasi.'));
-    else out.push(h('p', null, 'Pasang dulu supaya ekoffice muncul di pilihan "Buka dengan".'), h('button.b.pri', { onclick: async () => { await (await import('./pasang.js')).pasang(); show(4); } }, icon('download', 16), 'Pasang ekoffice'));
-    out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li('Pilih ekoffice, lalu klik Selalu.')),
+    if (inst) out.push(h('p', null, `${appName()} sudah terpasang sebagai aplikasi.`));
+    else out.push(h('p', null, `Pasang dulu supaya ${appName()} muncul di pilihan "Buka dengan".`), h('button.b.pri', { onclick: async () => { await (await import('./pasang.js')).pasang(); show(4); } }, icon('download', 16), `Pasang ${appName()}`));
+    out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li(`Pilih ${appName()}, lalu klik Selalu.`)),
       h('p.mut', null, `Berlaku untuk ${types}. Saat file dibuka, klik Izinkan supaya perubahan langsung tersimpan ke file aslinya. Tanpa izin itu, perubahan hanya ada di ekoffice.`));
     const apk = await fetch('ekoffice.apk', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /android|octet/.test(r.headers.get('Content-Type') || '')).catch(() => false);
     if (apk) { const b = await baseUrl(), u = b && new URL('ekoffice.apk', b).href; out.push(h('h3', null, 'Di HP Android'), h('p', null, 'Pasang aplikasinya. Pindai kode ini dengan kamera HP yang tersambung ke WiFi yang sama, atau unduh lalu kirim ke HP.'), u && await qr(u), h('p', null, h('a.b', { href: 'ekoffice.apk', download: 'ekoffice.apk' }, icon('download', 16), 'Unduh ekoffice.apk')), h('p.mut', null, 'Android akan meminta izin memasang aplikasi dari luar Play Store. Data di aplikasi terpisah dari data di browser HP.')); }
     return out;
   }
   async function look() {
-    const nm = h('input.f', { value: state.prefs.name || '', placeholder: 'Dipakai di sapaan dan templat', maxLength: 80 }), ap = h('input.f', { value: appName(), maxLength: 40 });
+    const nm = h('input.f', { value: state.prefs.name || '', placeholder: 'Dipakai di sapaan dan templat', maxLength: 80 });
     const p = state.prefs;
     const set = guard(async (o) => { await setPrefs(o); bus.dispatchEvent(new Event('prefs')); show(0); });
-    return [h('h3', null, 'Tema'), h('div.seg', null, [['auto', 'Ikut perangkat'], ['light', 'Terang'], ['dark', 'Gelap']].map(([k, l]) => h('button', { class: (p.theme || 'auto') === k ? 'on' : '', onclick: () => set({ theme: k }) }, l))),
+    return [...await panel(() => show(0)), h('h3', null, 'Terang atau gelap'), h('div.seg', null, [['auto', 'Ikut perangkat'], ['light', 'Terang'], ['dark', 'Gelap']].map(([k, l]) => h('button', { class: (p.theme || 'auto') === k ? 'on' : '', onclick: () => set({ theme: k }) }, l))),
       h('h3', null, 'Latar desktop'), h('div.walls', null, WALLS.map(([k, l]) => h('button', { class: wall() === k ? 'on' : '', onclick: () => set({ wall: k }) }, h('i', { 'data-wall': k }), l))), h('button.b', { onclick: guard(async () => { await wallDialog(); show(0); }) }, icon('image', 16), 'Warna atau gambar sendiri'),
       h('h3', null, 'Letak bilah tugas'), h('div.seg', null, [['bawah', 'Bawah'], ['kiri', 'Kiri'], ['kanan', 'Kanan']].map(([k, l]) => h('button', { class: (p.bar || 'bawah') === k ? 'on' : '', onclick: () => set({ bar: k }) }, l))),
       h('h3', null, 'Bahasa menu editor'), h('div.seg', null, [['id', 'Indonesia'], ['en', 'Inggris']].map(([k, l]) => h('button', { class: (localStorage.getItem('eko-bahasa') === 'en' ? 'en' : 'id') === k ? 'on' : '', onclick: () => { localStorage.setItem('eko-bahasa', k); show(0); toast('Berlaku saat editor dibuka lagi'); } }, l))),
-      h('h3', null, 'Nama'), field('Nama Anda', nm), field('Nama aplikasi', ap), h('button.b', { onclick: guard(async () => { await setPrefs({ name: nm.value.trim(), app: ap.value.trim() }); document.title = appName(); changed(); toast('Nama disimpan'); }) }, 'Simpan nama')];
+      h('h3', null, 'Nama Anda'), field('Nama', nm), h('button.b', { onclick: guard(async () => { await setPrefs({ name: nm.value.trim() }); changed(); toast('Nama disimpan'); }) }, 'Simpan nama')];
   }
   async function data() {
     const u = await get('usage'), saved = state.prefs.saved;
-    return [h('h3', null, 'Tempat penyimpanan'), h('p', null, 'File di Beranda tersimpan di dalam ekoffice pada perangkat ini, tanpa akun dan tanpa salinan di server. File yang dibuka dari Folder komputer atau Folder HP tetap di tempat aslinya.'),
+    return [h('h3', null, 'Tempat penyimpanan'), h('p', null, `File di Beranda tersimpan di dalam ${appName()} pada perangkat ini, tanpa akun dan tanpa salinan di server. File yang dibuka dari Folder komputer atau Folder HP tetap di tempat aslinya.`),
       h('p', null, `${size(u.used)} terpakai${u.free ? `, sisa ruang sekitar ${size(u.free)}` : ''}.`),
       h('p.mut', null, 'Menghapus data situs di browser akan menghapus file di Beranda. Tiap browser dan tiap alamat (misalnya localhost dan alamat IP) punya data sendiri.'),
       h('h3', null, 'Cadangan dan pindah data'), h('p.mut', null, saved ? 'Terakhir dicadangkan ' + when(saved).toLowerCase() + '.' : 'Belum pernah dicadangkan.'),
       h('div.srow', null, h('button.b.pri', { onclick: guard(async () => { await sendDialog(); show(3); }) }, icon('upload', 16), 'Kirim atau cadangkan'), h('button.b', { onclick: guard(moveDialog) }, icon('download', 16), 'Terima data')),
       h('h3', null, 'Mulai dari kosong'), h('p.mut', null, 'Hapus seluruh file dan key AI di perangkat ini, misalnya sebelum perangkat dipakai orang lain.'),
       h('button.b.dan', { onclick: guard(async () => {
-        if (!await confirmBox('Hapus semua data?', 'Semua file di dalam ekoffice, Sampah, riwayat versi, pengaturan AI, dan perangkat yang terhubung akan hilang dan tidak bisa dikembalikan. File asli di folder komputer atau HP tidak ikut terhapus. Buat cadangan dulu bila masih diperlukan.', 'Hapus semua', true)) return;
+        if (!await confirmBox('Hapus semua data?', `Semua file di dalam ${appName()}, Sampah, riwayat versi, pengaturan AI, dan perangkat yang terhubung akan hilang dan tidak bisa dikembalikan. File asli di folder komputer atau HP tidak ikut terhapus. Buat cadangan dulu bila masih diperlukan.`, 'Hapus semua', true)) return;
         const all = [...(await get('list', { view: 'folder', dot: true })).items, ...(await get('list', { view: 'trash' })).items].map((n) => n.id);
         await post('trash', { ids: all }); await post('purge', { all: true }); for (const id of Object.keys(await get('folder'))) await post('folder', { id, x: null }); await setPrefs({ pasangan: null, bukti: null, utama: null }); clearConfig(); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
       }) }, icon('trash-2', 16), 'Hapus semua data')];

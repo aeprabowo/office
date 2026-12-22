@@ -8,10 +8,10 @@ import { openNode, create, templates, openTool } from './apps.js';
 import { PERANGKAT } from './folder.js';
 import * as asal from './asal.js';
 import * as pasang from './pasang.js';
+import { logo, pasangGaya, kartu as kartuGaya } from './gaya.js';
 import { moveDialog, awaitMove, receiveCode, remind, keep } from './transfer.js';
 
 const root = document.getElementById('app');
-const logo = () => h('img.logo', { src: 'assets/img/ikon.svg', alt: '' });
 
 export const APPS = [
   { id: 'files', name: 'File', icon: 'folder', color: '#d99a2b', run: () => openFiles() },
@@ -29,6 +29,7 @@ export const APPS = [
   { id: 'move', name: 'Pindah data', icon: 'folder-input', color: '#a8436b', run: moveDialog },
   { id: 'donasi', name: 'Donasi', icon: 'heart', color: '#b83a5b', run: async () => (await import('./donasi.js')).open(APPS) },
   { id: 'phone', name: 'Buka di HP', icon: 'smartphone', color: '#0f766e', run: () => openTool('phone'), deskOnly: true },
+  { id: 'gaya', name: 'Personalisasi', icon: 'palette', color: '#a4508b', run: () => openTool('gaya') },
   { id: 'set', name: 'Pengaturan', icon: 'settings', color: '#5c6664', run: () => openTool('settings') },
 ];
 /** Pilih ebook yang ada, buat baru, atau ambil dari perangkat. */
@@ -47,12 +48,12 @@ export function applyPrefs() {
   document.documentElement.dataset.theme = p.theme || 'auto';
   document.documentElement.dataset.bar = ['kiri', 'kanan'].includes(p.bar) ? p.bar : 'bawah';
   applyWall().catch(console.error);
+  return pasangGaya().catch(console.error);
 }
 
 async function start() {
   await loadPrefs();
-  document.title = appName();
-  applyPrefs();
+  await applyPrefs();
   shell();
   keep();
   asal.start();
@@ -128,6 +129,7 @@ function shell() {
   drawPins();
   root.replaceChildren(h('div.shell', null, top, desk, bar));
   desk.append(home, icons, wins);
+  const kenal = kartuGaya(() => openTool('gaya')); if (kenal) { kenal.classList.add('desk1'); desk.append(kenal); }
   setArea(wins);
 
   const tick = () => { const d = new Date(); clock.replaceChildren(h('b', null, d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })), h('small', null, d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }))); };
@@ -163,7 +165,7 @@ function shell() {
     else if (c && k === 'v') { e.preventDefault(); await paste(null); } else if (c && k === 'z') { e.preventDefault(); undo(); }
     else if (k.startsWith('arrow') && list.length) { e.preventDefault(); const rows = Math.max(1, Math.floor((icons.clientHeight - 28) / 106)), i = list.findIndex((n) => sel.has(n.id)), j = Math.max(0, Math.min(list.length - 1, i + { arrowdown: 1, arrowup: -1, arrowright: rows, arrowleft: -rows }[k])); sel = new Set([list[j].id]); mark(); icons.children[j].focus(); }
   }));
-  icons.addEventListener('contextmenu', (e) => { e.preventDefault(); spaceMenu({ x: e.clientX, y: e.clientY }, null, { sort: order, setSort: (k, a) => { localStorage.dsortir = k; localStorage.durut = a ? 'naik' : 'turun'; drawIcons(); }, extra: [{ label: 'Ganti latar desktop…', icon: 'image', run: wallDialog }, { label: 'Pengaturan', icon: 'settings', run: () => openTool('settings') }] }); });
+  icons.addEventListener('contextmenu', (e) => { e.preventDefault(); spaceMenu({ x: e.clientX, y: e.clientY }, null, { sort: order, setSort: (k, a) => { localStorage.dsortir = k; localStorage.durut = a ? 'naik' : 'turun'; drawIcons(); }, extra: [{ label: 'Ganti latar desktop…', icon: 'image', run: wallDialog }, { label: 'Personalisasi…', icon: 'palette', run: () => openTool('gaya') }, { label: 'Pengaturan', icon: 'settings', run: () => openTool('settings') }] }); });
   /* pilih beberapa ikon dengan menarik kotak */
   icons.addEventListener('pointerdown', (e) => {
     if (e.target !== icons || e.button || e.pointerType !== 'mouse') return;
@@ -190,6 +192,7 @@ function shell() {
       h('button.hsearch', { onclick: () => openFiles({ search: true }) }, icon('search'), 'Cari file'),
       grid,
       h('section', null, h('h3', null, 'Terakhir dibuka'), r.length ? r.map(recentRow) : h('p.mut', null, 'Belum ada file. Tekan Dokumen atau Spreadsheet untuk membuat yang pertama.')));
+    const g = kartuGaya(() => openTool('gaya')); if (g && isPhone() && !window.EkoHP) grid.after(g); else if (g && isPhone()) grid.before(g);
     const t = await tawaran(); if (t && grid.isConnected) grid.before(t);
   });
   const drawTasks = () => {
@@ -210,4 +213,5 @@ function shell() {
 bus.addEventListener('prefs', applyPrefs);
 addEventListener('hashchange', incoming);
 if ('serviceWorker' in navigator && !window.EkoHP) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => r.active?.postMessage('editor'), 10000)).catch(() => {}); // hanya di https atau localhost
+bus.addEventListener('prefs', () => { if (isPhone() && !active()) bus.dispatchEvent(new Event('files')); });
 start().catch((e) => root.replaceChildren(h('main.gate', null, h('form', null, logo(), h('h1', null, 'Belum bisa dibuka'), h('p', null, e.message), h('button.b.pri', { type: 'button', onclick: () => location.reload() }, 'Coba lagi')))));

@@ -1,6 +1,6 @@
 // File di cloud milik pengguna, tanpa pendaftaran: folder Google Drive, OneDrive, atau Dropbox yang tersinkron di komputer,
 // dan pemilih file Android yang menampilkan aplikasi cloud di HP. Pengiriman ke cloud dikerjakan aplikasi cloud itu sendiri.
-import { h, icon, dialog, toast, guard, read, pickFiles, splitExt } from './core.js';
+import { appName, h, icon, dialog, toast, guard, read, pickFiles, splitExt } from './core.js';
 import { openOuter, link, mark } from './asal.js';
 
 const pc = () => !!window.showOpenFilePicker;
@@ -34,4 +34,4 @@ export async function saveDialog(n) {
   const w = await handle.createWritable(); await w.write(blob); await w.close();
   await link(node, { handle, name: handle.name, at: (await handle.getFile()).lastModified, sum: await mark(blob) }); done(handle.name);
 }
-export const tab = () => [h('h3', null, 'Google Drive, OneDrive, dan Dropbox'), help(), h('button.b.pri', { onclick: guard(pick) }, icon('cloud', 16), 'Buka dari cloud'), h('p.mut', null, 'Untuk menaruh file ekoffice di cloud, klik kanan filenya lalu pilih Simpan ke cloud.')];
+export const tab = () => [h('h3', null, 'Google Drive, OneDrive, dan Dropbox'), help(), h('button.b.pri', { onclick: guard(pick) }, icon('cloud', 16), 'Buka dari cloud'), h('p.mut', null, `Untuk menaruh file ${appName()} di cloud, klik kanan filenya lalu pilih Simpan ke cloud.`)];

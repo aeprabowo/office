@@ -1,6 +1,6 @@
 // File dari luar ekoffice: dibuka lewat klik ganda di komputer, atau lewat aplikasi lain di HP, atau dipilih dari folder cloud.
 // Isinya disalin ke ekoffice, lalu setiap simpanan ditulis kembali ke file aslinya bila diizinkan.
-import { get, post, read, createFile, toast, bus, guard, changed, splitExt } from './core.js';
+import { appName, get, post, read, createFile, toast, bus, guard, changed, splitExt } from './core.js';
 import { openNode } from './apps.js';
 import { receiveFile } from './transfer.js';
 
@@ -38,7 +38,7 @@ export async function openOuter(src) {
 export async function link(node, o) { const l = { at: 0, rev: node.rev, ...o, ext: splitExt(node.name)[1], here: true }; clearTimeout(links.get(node.id)?.timer); links.set(node.id, l); await keep(node.id, l); return l; }
 function ask(id, l) {
   if (l.ask) return; l.ask = true;
-  toast(`Simpan perubahan langsung ke file asli "${l.name}"?`, { sticky: true, action: 'Izinkan', run: guard(async () => { l.ask = false; if (await l.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Izin ditolak. Perubahan hanya disimpan di ekoffice.'); await flush(id); }) });
+  toast(`Simpan perubahan langsung ke file asli "${l.name}"?`, { sticky: true, action: 'Izinkan', run: guard(async () => { l.ask = false; if (await l.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Izin ditolak. Perubahan hanya disimpan di ' + appName() + '.'); await flush(id); }) });
 }
 let busy = Promise.resolve();
 // Satu tab saja yang menulis pada satu waktu, dengan catatan terbaru, supaya tab lain tidak dikira aplikasi lain
@@ -48,7 +48,7 @@ async function put(id) {
   if (l.stop) return;
   const { node, blob } = await read(id); if (node.rev === l.rev) return;
   if (splitExt(node.name)[1] !== l.ext) return; // sudah menjadi jenis file lain
-  const clash = async () => { l.stop = true; await keep(id, l); toast(`File asli "${l.name}" sudah diubah di tempat lain, jadi tidak ditimpa. Perubahan Anda tetap ada di ekoffice.`, { error: true, sticky: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); };
+  const clash = async () => { l.stop = true; await keep(id, l); toast(`File asli "${l.name}" sudah diubah di tempat lain, jadi tidak ditimpa. Perubahan Anda tetap ada di ${appName()}.`, { error: true, sticky: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); };
   if (l.handle) {
     if (await l.handle.queryPermission({ mode: 'readwrite' }) !== 'granted') return ask(id, l);
     const now = (await l.handle.getFile()).lastModified;
@@ -61,7 +61,7 @@ async function put(id) {
     const H = await import('./hp.js'), now = l.sum && await H.current(l.uri); if (now && await mark(now) !== l.sum) return clash();
     await H.writeBack(l.uri, blob);
   }
-  else { if (!l.told) toast('File asli ini hanya bisa dibaca. Perubahan disimpan di ekoffice.', { long: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); l.told = true; return; }
+  else { if (!l.told) toast('File asli ini hanya bisa dibaca. Perubahan disimpan di ' + appName() + '.', { long: true, action: 'Simpan sebagai file baru', run: guard(async () => (await import('./awan.js')).saveDialog(node)) }); l.told = true; return; }
   l.rev = node.rev; l.sum = await mark(blob); await keep(id, l);
 }
 /** Cari file terhubung yang isinya lebih baru daripada aslinya. Tautan yang dibuat tab lain ditunggu, supaya tab itu yang menulis dulu. */

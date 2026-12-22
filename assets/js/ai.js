@@ -1,6 +1,6 @@
 // Dukungan AI: Expert AI lebih dulu, lalu AI lain satu per satu sampai ada yang menjawab.
 // Pengaturan dan key hanya disimpan di browser ini. Tidak ikut paket .aep dan tidak disimpan di server.
-import { h, icon, dialog, copyText } from './core.js';
+import { appName, h, icon, dialog, copyText } from './core.js';
 
 const KEY = 'meja-ai';
 export const MAX = 6;
@@ -9,7 +9,7 @@ const EXPERT = { p: 'expert', url: 'https://andrieko.my.id/apikeybot/api/v1' };
 
 /** Penyedia berformat OpenAI. Alamatnya harus sama dengan daftar URLS di ai.php. */
 export const PROVIDERS = {
-  chat: { label: 'Mode Chat (salin dan tempel)', hint: 'Untuk pelanggan ChatGPT, Claude, atau Gemini yang tidak punya API key. ekoffice menyiapkan prompt, Anda menyalinnya ke chat AI, lalu menempel jawabannya. Selama aktif, AI lain tidak dipakai.' },
+  chat: { label: 'Mode Chat (salin dan tempel)', hint: `Untuk pelanggan ChatGPT, Claude, atau Gemini yang tidak punya API key. ${appName()} menyiapkan prompt, Anda menyalinnya ke chat AI, lalu menempel jawabannya. Selama aktif, AI lain tidak dipakai.` },
   lokal: { label: 'AI lokal di perangkat ini', url: 'http://localhost:1234/v1', free: true, optKey: true, hint: 'LM Studio (port 1234), Ollama (11434), Jan (1337), atau llama.cpp (8080). Buka aplikasinya, muat satu model, lalu nyalakan server-nya. Isi file tidak keluar dari perangkat.' },
   server: { label: 'AI lokal di komputer server', url: 'http://localhost:11434/v1', free: true, optKey: true, hint: 'AI di komputer yang menjalankan ekoffice. Pilihan ini membuat HP bisa memakai LM Studio atau Ollama di komputer Anda.' },
   gemini: { label: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', site: 'https://aistudio.google.com/apikey', hint: 'Ada paket gratis.', prefer: /flash(?!.*(lite|image|tts|live|exp))/i },
@@ -64,7 +64,7 @@ async function send(e, body, signal) {
     r = await fetch('ai.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Meja': '1' }, body: JSON.stringify({ p: e.p, url: e.url, key: e.k || '', body }), signal, cache: 'no-store' });
     const j = JSON.parse(await r.text());
     return j.error ? { http: 0, own: j.error } : j;
-  } catch (x) { if (signal?.aborted) throw abort(); return { http: 0, own: r ? 'Server ekoffice tidak bisa menjalankan ai.php. Fitur AI selain Mode Chat butuh PHP.' : 'Server ekoffice tidak bisa dihubungi. Periksa sambungan.' }; }
+  } catch (x) { if (signal?.aborted) throw abort(); return { http: 0, own: r ? `Server ${appName()} tidak bisa menjalankan ai.php. Fitur AI selain Mode Chat butuh PHP.` : `Server ${appName()} tidak bisa dihubungi. Periksa sambungan.` }; }
 }
 function detail(r) {
   const d = r.data, x = Array.isArray(d) ? d[0]?.error : d?.error;

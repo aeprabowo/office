@@ -1,6 +1,6 @@
 // Folder asli di komputer atau HP: isinya ditampilkan, dibuka, disimpan, dan dihapus langsung di tempatnya.
 // Komputer: File System Access (Chrome, Edge) setelah pengguna memilih folder sekali. Android: lewat aplikasi ekoffice (Jembatan.java).
-import { h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, splitExt, confirmBox, promptBox, size, when } from './core.js';
+import { appName, h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, splitExt, confirmBox, promptBox, size, when } from './core.js';
 import { KINDS, kindOf, label } from './types.js';
 import { find } from './wm.js';
 
@@ -90,7 +90,7 @@ export const hapus = coba(async (ns) => {
   for (const d of dir) if ((await isi(d, true)).items.length) throw new Error(`Folder "${d.name}" masih ada isinya. Hapus isinya dulu, atau hapus foldernya lewat ${HP ? 'aplikasi File di HP' : 'File Explorer'}.`);
   for (const n of l) { const s = await salinan(n); if (s && find('f' + s[0])) throw new Error(`"${n.name}" sedang terbuka. Tutup dulu, lalu hapus.`); }
   const apa = ns.length === 1 ? `"${ns[0].name}"` : ns.length + ' item';
-  if (!await confirmBox(`Hapus dari ${PERANGKAT}?`, `${apa} akan dihapus dari folder "${ns[0].induk.name}" di ${PERANGKAT} ini${HP ? '' : ', dan tidak masuk Recycle Bin'}.${l.length ? ' Salinannya disimpan di Sampah ekoffice, jadi masih bisa dikembalikan dari sana.' : ''}`, `Hapus dari ${PERANGKAT}`, true)) return;
+  if (!await confirmBox(`Hapus dari ${PERANGKAT}?`, `${apa} akan dihapus dari folder "${ns[0].induk.name}" di ${PERANGKAT} ini${HP ? '' : ', dan tidak masuk Recycle Bin'}.${l.length ? ` Salinannya disimpan di Sampah ${appName()}, jadi masih bisa dikembalikan dari sana.` : ''}`, `Hapus dari ${PERANGKAT}`, true)) return;
   try { for (const n of l) { const s = await salinan(n); await amankan(n.name, await ambil(n)); await buang(n); if (s) await lupakan(s[0]); } for (const d of dir) await buang(d); } finally { changed(); }
   toast(`${apa} dihapus dari ${PERANGKAT}.${l.length ? ' Salinannya ada di Sampah ekoffice.' : ''}`, { long: true });
 });
@@ -101,7 +101,7 @@ export async function hapusTerhubung(n) {
   const l = (await get('asal'))[n.id]; if (!l || !(l.handle || l.uri)) return false; if (find('f' + n.id)) throw new Error('File ini sedang terbuka. Tutup dulu, lalu hapus.');
   const bisa = l.handle ? !!l.handle.remove : HP && l.uri.startsWith('file://'), jauh = l.uri?.startsWith('perangkat:'); let f;
   const way = (ic, t, d, v) => h('button', { type: 'button', onclick: () => f.closest('form').done(v) }, icon(ic, 24), h('span', null, h('b', null, t), h('small', null, d)));
-  f = h('div.ways', null, way('x', 'Hapus dari daftar ekoffice saja', `File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT + ' ini'}.`, 'sini'), bisa && way('trash-2', `Hapus file aslinya dari ${PERANGKAT}`, 'File hilang dari foldernya. Salinannya disimpan di Sampah ekoffice.', 'asli'));
+  f = h('div.ways', null, way('x', `Hapus dari daftar ${appName()} saja`, `File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT + ' ini'}.`, 'sini'), bisa && way('trash-2', `Hapus file aslinya dari ${PERANGKAT}`, 'File hilang dari foldernya. Salinannya disimpan di Sampah ekoffice.', 'asli'));
   const v = await dialog({ title: `Hapus "${label(n)}"?`, body: f, buttons: [{ label: 'Batal' }] }); if (!v) return true;
   if (v === 'asli') {
     if (l.handle) { if (await l.handle.queryPermission({ mode: 'readwrite' }) !== 'granted' && await l.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Izin ditolak. File tidak dihapus.'); }
@@ -110,7 +110,7 @@ export async function hapusTerhubung(n) {
     await lupakan(n.id); toast(`"${label(n)}" dihapus dari ${PERANGKAT}. Salinannya ada di Sampah ekoffice.`, { long: true });
   } else {
     // perubahan yang belum sampai ke file asli tidak boleh ikut hilang
-    if (l.rev !== (await get('info', { id: n.id })).node.rev) { await post('asal', { id: n.id, link: null }); await post('trash', { ids: [n.id] }); toast('Dihapus dari daftar. Ada perubahan yang belum tersimpan ke file aslinya, jadi salinannya ditaruh di Sampah ekoffice.', { long: true }); } else { await lupakan(n.id); toast(`Dihapus dari daftar. File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT}.`); }
+    if (l.rev !== (await get('info', { id: n.id })).node.rev) { await post('asal', { id: n.id, link: null }); await post('trash', { ids: [n.id] }); toast('Dihapus dari daftar. Ada perubahan yang belum tersimpan ke file aslinya, jadi salinannya ditaruh di Sampah ' + appName() + '.', { long: true }); } else { await lupakan(n.id); toast(`Dihapus dari daftar. File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT}.`); }
   }
   changed(); return true;
 }
@@ -132,7 +132,7 @@ export const menuItem = (ns) => {
     { label: 'Buka', icon: n.kind === 'folder' ? 'folder' : 'external-link', run: async () => { if (n.kind === 'folder') return n.masuk(); for (const x of ns.slice(0, 8)) if (x.kind === 'file') await buka(x); } }, '-',
     berkas && { label: 'Potong', icon: 'scissors', run: () => { papan.l = ns; papan.cut = true; toast('Buka folder tujuan, lalu pilih Tempel.'); changed(); } },
     berkas && { label: 'Salin', icon: 'copy', run: () => { papan.l = ns; papan.cut = false; toast('Buka folder tujuan, lalu pilih Tempel.'); changed(); } },
-    berkas && { label: 'Salin ke Beranda ekoffice', icon: 'house', run: async () => { for (const x of ns) await createFile(null, x.name, new Blob([await (await ambil(x)).arrayBuffer()])); toast('Disalin ke Beranda ekoffice. File aslinya tetap di tempatnya.'); } }, '-',
+    berkas && { label: `Salin ke Beranda ${appName()}`, icon: 'house', run: async () => { for (const x of ns) await createFile(null, x.name, new Blob([await (await ambil(x)).arrayBuffer()])); toast(`Disalin ke Beranda ${appName()}. File aslinya tetap di tempatnya.`); } }, '-',
     { label: `Hapus dari ${PERANGKAT}`, icon: 'trash-2', danger: true, key: 'Del', run: () => hapus(ns) },
     satu && (HP || n.kind === 'file') && { label: 'Ganti nama', icon: 'pencil', key: 'F2', run: () => gantiNama(n) }, '-',
     satu && { label: 'Properti', icon: 'info', run: () => dialog({ title: n.name, body: h('dl.info', null, [['Letak', letak(n)], ['Jenis', KINDS[kindOf(n)].label], n.kind === 'file' && ['Ukuran', size(n.size)], n.updated && ['Diubah', when(n.updated)], ['Tempat', `Folder asli di ${PERANGKAT}`]].filter(Boolean).map(([a, b]) => [h('dt', null, a), h('dd', null, b)])), buttons: [{ label: 'Tutup', primary: true }] }) },
