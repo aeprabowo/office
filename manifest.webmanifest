@@ -1,0 +1,164 @@
+{
+ "name": "ekoffice",
+ "short_name": "ekoffice",
+ "description": "Ruang kerja kantor: dokumen, spreadsheet, presentasi, PDF, papan tulis, dan ebook",
+ "lang": "id",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#14432f",
+ "theme_color": "#14432f",
+ "categories": [
+  "productivity",
+  "business"
+ ],
+ "launch_handler": {
+  "client_mode": "focus-existing"
+ },
+ "icons": [
+  {
+   "src": "assets/img/ikon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/img/ikon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "assets/img/ikon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "file_handlers": [
+  {
+   "action": "./",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+     ".docx"
+    ],
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.template": [
+     ".dotx"
+    ],
+    "application/vnd.ms-word.document.macroenabled.12": [
+     ".docm"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+     ".xlsx"
+    ],
+    "application/vnd.ms-excel.sheet.macroenabled.12": [
+     ".xlsm"
+    ],
+    "text/csv": [
+     ".csv"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
+     ".pptx"
+    ],
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow": [
+     ".ppsx"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "application/pdf": [
+     ".pdf"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "application/epub+zip": [
+     ".epub"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "application/x-ekoffice": [
+     ".aep",
+     ".papan"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "text/plain": [
+     ".txt"
+    ],
+    "text/markdown": [
+     ".md"
+    ]
+   },
+   "launch_type": "single-client"
+  }
+ ],
+ "share_target": {
+  "action": "./bagikan",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {
+   "title": "judul",
+   "files": [
+    {
+     "name": "file",
+     "accept": [
+      ".aep",
+      ".csv",
+      ".docm",
+      ".docx",
+      ".dotx",
+      ".epub",
+      ".md",
+      ".papan",
+      ".pdf",
+      ".ppsx",
+      ".pptx",
+      ".txt",
+      ".xlsm",
+      ".xlsx",
+      "application/epub+zip",
+      "application/pdf",
+      "application/vnd.ms-excel.sheet.macroenabled.12",
+      "application/vnd.ms-word.document.macroenabled.12",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+      "application/x-ekoffice",
+      "image/*",
+      "text/csv",
+      "text/markdown",
+      "text/plain"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,105 @@
+# ekoffice
+
+Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PDF, papan tulis, ebook, dan asisten AI. Tanpa login. Data tersimpan di browser tiap perangkat dan bisa dipindahkan ke komputer atau HP lain.
+
+## Memasang
+
+1. Taruh folder ini di `C:\xampp\htdocs\office`.
+2. Jalankan **Apache** di XAMPP Control Panel. MySQL tidak diperlukan.
+3. Buka <http://localhost/office/>.
+4. Klik ikon HP di bilah atas untuk mendapatkan kode QR yang dibuka dari HP (WiFi yang sama).
+
+## Memasang di hosting (Hostinger atau lainnya)
+
+1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
+2. Unggah `ekoffice-4.2-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
+
+### Bersambung dengan GitHub
+
+Isi repo langsung bisa dijalankan, tanpa proses build di server.
+
+1. Siapkan domain atau subdomain yang masih kosong untuk ekoffice. **File yang tidak ada di repo akan dihapus dari folder tujuan**, jadi jangan arahkan ke folder yang berisi situs lain.
+2. Di hPanel buka situs itu, lalu **Advanced > Git**, klik **Connect with GitHub**, dan izinkan repo ekoffice.
+3. Pilih cabang `main`, source directory `./`, dan root directory folder situs tadi. Klik **Deploy**, lalu aktifkan SSL.
+4. Setelah itu setiap perubahan di cabang `main` terpasang otomatis (Auto-deployment).
+
+Data pengguna aman saat diperbarui, karena tersimpan di perangkat masing-masing. Hanya kiriman Pindah data yang sedang berjalan yang bisa terputus. Kunci tanda tangan Android dan token tidak boleh masuk repo.
+
+Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain atau subfolder mana pun tanpa mengubah apa-apa.
+
+**Ganti alamat web:** data tersimpan per alamat. Setelah pindah, buka alamat lama, lalu Pindah data > pindah ke alamat baru. Lakukan di setiap perangkat, sebelum alamat lama dimatikan.
+
+## Aplikasi default
+
+- **Windows (Chrome atau Edge):** pasang ekoffice dari ikon pasang di bilah alamat atau Pengaturan > Aplikasi. Lalu klik kanan sebuah file > Buka dengan > ekoffice > Selalu. Hanya berjalan dari `localhost` atau `https`.
+- **Android:** pasang `ekoffice.apk`, ketuk file dari pengelola file atau WhatsApp, pilih ekoffice, lalu Selalu. Aplikasi ini berisi seluruh ekoffice dan jalan tanpa internet. Datanya terpisah dari data di browser HP.
+- File yang dibuka dari luar disimpan kembali ke file aslinya bila perangkat mengizinkan. Bila file asli sudah berubah di tempat lain, file itu tidak ditimpa.
+
+## File dari Google Drive, OneDrive, dan Dropbox
+
+Tanpa pendaftaran dan tanpa kunci API. Pengiriman ke cloud dikerjakan aplikasi cloud milik pengguna sendiri.
+
+- **Komputer (Chrome atau Edge, lewat localhost atau https):** pasang Google Drive untuk desktop, OneDrive, atau Dropbox. Lalu pilih **Buka dari cloud** dan cari file di folder itu. Setiap simpanan ditulis ke file yang sama.
+- **Android:** pilih **Buka dari cloud**, lalu Drive di menu pemilih file; atau dari aplikasi Drive pilih Buka dengan > ekoffice. Simpan kembali bergantung pada izin dari aplikasi cloud.
+- **Simpan ke cloud** ada di menu klik kanan file.
+- File `.gdoc`, `.gsheet`, dan `.gslides` di komputer hanya tautan, jadi harus diunduh dulu sebagai file Office.
+- Bila file asli sudah diubah dari tempat lain, ekoffice tidak menimpanya.
+
+### Membangun ekoffice.apk
+
+`alat-build/android/bangun.sh` (Ubuntu, paket yang dibutuhkan tertulis di dalamnya). Naikkan `versionCode` di `AndroidManifest.xml` setiap versi. Kunci tanda tangan **tidak** ada di folder ini dan tidak boleh ikut ke GitHub. Simpan baik-baik: tanpa kunci yang sama, HP menolak pembaruan aplikasi.
+
+## Ebook
+
+- Membaca, mengedit, dan membuat **EPUB**: daftar isi, cari, penanda, ukuran huruf, bacakan, bab, gambar, sampul, info buku.
+- Menjadi ebook: Word, PDF, PowerPoint, Excel, CSV, teks, Markdown, HTML. Dari ebook: Word, PDF (lewat cetak), HTML, teks.
+- PDF hasil pindaian tidak punya teks, jadi perlu OCR dulu di editor PDF. Buku berpengaman (DRM) dan format Kindle (.mobi, .azw3) tidak didukung.
+
+## Data
+
+- File ada di IndexedDB browser, bukan di folder ini. Memperbarui atau menghapus folder ini tidak menghapus file pengguna.
+- Tiap browser dan tiap alamat punya data sendiri. `http://localhost/office/` dan `http://192.168.x.x/office/` dianggap berbeda.
+- Menghapus data situs di browser menghapus filenya. Buat cadangan `.aep` lewat Pindah data.
+
+## Pindah data
+
+- **Kirim langsung**: pengirim mendapat kode 12 karakter dan QR. Paket dititipkan sementara di folder `data` server, dihapus setelah diterima atau setelah satu jam (saat ada pengiriman berikutnya).
+- **File .aep**: bisa dipindahkan lewat flashdisk atau pesan, tanpa server. File `.meja` dari versi lama tetap bisa diterima. Ekstensi `.aep` juga dipakai Adobe After Effects; bila keduanya terpasang, Windows memakai aplikasi yang dipilih sebagai default.
+- Data digabung, tidak menimpa. Bila satu file berubah di dua perangkat, yang terbaru dipakai dan yang lain masuk Riwayat versi.
+
+Lewat http biasa, isi kiriman tidak dienkripsi di jaringan. Pakai HTTPS bila aplikasi dibuka lewat internet.
+
+## AI
+
+- Diatur di Pengaturan > AI: token Expert AI, penyedia lain, atau AI lokal (LM Studio, Ollama). Token hanya disimpan di browser dan tidak ikut file `.aep`.
+- Isi file yang ditanyakan dikirim ke penyedia yang dipilih. `ai.php` meneruskan permintaan ke Expert AI dan tidak menyimpan apa pun.
+
+## Editor dokumen, spreadsheet, presentasi, papan tulis, dan PDF
+
+- Berasal dari proyek sumber terbuka [Everything](https://github.com/HeyPuter/everything) buatan Puter Technologies Inc. (Documents berlisensi MIT, lainnya AGPL-3.0). Letaknya di `editor/`. Sumber, perubahan, dan cara membangun ulang ada di `editor/SUMBER.html`.
+- `editor/sdk.js` menggantikan layanan Puter: file disimpan di browser ini dan AI memakai pengaturan AI ekoffice. Tidak ada akun Puter.
+- File baru berformat `.docx`, `.xlsx`, `.pptx`, `.pdf`, dan `.papan`. File versi lama (`.mdoc`, `.msheet`, `.mslide`, `.mboard`) tetap terbuka di editor lama dan bisa diubah lewat klik kanan.
+- Terjemahan menu ada di `editor/kamus.txt`; jalankan `node alat-build/kamus.mjs` setelah mengubahnya.
+
+## Font
+
+- Font yang terpasang di Windows langsung bisa dipakai. Font Google diunduh saat dipilih lalu disimpan di browser.
+- Bila font sebuah file tidak ada, muncul pilihan: unduh, pakai pengganti yang gratis, atau pasang dari file. Font Windows berlisensi Microsoft, jadi tidak disertakan dan tidak ditawarkan untuk diunduh.
+
+## Editor PDF lama
+
+- Sunting teks menutup tulisan lama lalu menulis yang baru di atasnya. Tulisan lama masih ada di dalam file.
+- Untuk benar-benar menghapus isi rahasia, pakai Sensor permanen.
+
+## Susunan kode
+
+- `index.html` halaman utama, `api.php` titipan sementara untuk Kirim langsung dan `ai.php` penerus Expert AI (hanya dua ini yang butuh PHP), `sw.js` agar tetap terbuka saat server mati (hanya di localhost atau https)
+- `assets/js/` tampilan, tanpa proses build: `store.js` penyimpanan lokal dan paket pindahan, `transfer.js` pindah data, `main.js` desktop dan beranda HP, `wm.js` jendela, `files.js` pengelola file, `session.js` simpan otomatis, `doc.js`, `sheet.js`, `slide.js`, `pdf-edit.js`, `board.js`, `templates.js`, `ribbon.js` pita alat, `fonts.js` font, `ai.js` dan `ai-panel.js` asisten AI
+- `epub.js`, `ebook.js`, `ebook-ubah.js` ebook; `asal.js` file yang dibuka dari perangkat dan disimpan kembali; `awan.js` folder cloud; `hp.js` penghubung ke aplikasi Android
+- Nama lama "meja" sengaja dipertahankan pada basis data, header, dan beberapa nama berkas supaya data pengguna versi 2 tetap terbaca
+- `assets/vendor/` pustaka pihak ketiga (lihat `LISENSI.txt`), dibuat dari `alat-build/`
+
+## Berbagi kode sumber
+
+Sebagian editor berlisensi AGPL-3.0. Bila ekoffice dipakai orang lain lewat internet, kode sumbernya harus bisa mereka dapatkan. Tautan ada di `editor/SUMBER.html`; tambahkan alamat GitHub Anda di sana setelah repo dibuat.

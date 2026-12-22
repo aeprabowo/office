@@ -1,0 +1,14 @@
+export { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+export { Decoration, DecorationSet } from '@tiptap/pm/view';
+export { Editor, Extension, Node, Mark } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TableKit } from '@tiptap/extension-table';
+import Image from '@tiptap/extension-image';
+import TextAlign from '@tiptap/extension-text-align';
+import { TextStyleKit } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import { TaskList, TaskItem } from '@tiptap/extension-list';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
+import { Placeholder, CharacterCount } from '@tiptap/extensions';
+export { StarterKit, TableKit, Image, TextAlign, TextStyleKit, Highlight, TaskList, TaskItem, Subscript, Superscript, Placeholder, CharacterCount };

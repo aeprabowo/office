@@ -1,0 +1,19 @@
+#!/bin/bash
+# Membangun ekoffice.apk. Butuh paket Ubuntu: aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-8-jdk-headless
+# Pakai: KUNCI=/letak/ekoffice.jks SANDI=/letak/sandi.txt ./bangun.sh
+# Kunci yang sama harus dipakai untuk setiap versi, kalau tidak HP menolak memperbarui aplikasi.
+set -e
+cd "$(dirname "$0")"; SINI=$PWD; APP=$(cd ../..; pwd); K=$(mktemp -d); trap 'rm -rf "$K"' EXIT
+JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
+mkdir -p "$K/aset/www" "$K/kelas" "$K/stub" "$K/gen"
+tar -C "$APP" --exclude='*.gz' --exclude='./alat-build' --exclude='./data' --exclude='*.php' --exclude='*.apk' --exclude='./sw.js' --exclude='.htaccess' --exclude='./README.md' -cf - . | tar -C "$K/aset/www" -xf -
+aapt package -f -m -J "$K/gen" -M AndroidManifest.xml -S res -I "$JAR"
+J8=$(ls -d /usr/lib/jvm/java-8-openjdk-*/bin | head -1)
+"$J8/javac" -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$K/stub" $(find stub -name '*.java')
+"$J8/javac" -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -classpath "$K/stub" -d "$K/kelas" $(find src "$K/gen" -name '*.java')
+dalvik-exchange --dex --min-sdk-version=24 --output="$K/classes.dex" "$K/kelas"
+aapt package -f -M AndroidManifest.xml -S res -A "$K/aset" -I "$JAR" --ignore-assets '!.git' -F "$K/a.apk"
+(cd "$K" && zip -qj a.apk classes.dex)
+zipalign -f -p 4 "$K/a.apk" "$K/b.apk"
+apksigner sign --ks "$KUNCI" --ks-pass "file:$SANDI" --min-sdk-version 24 --out "$APP/ekoffice.apk" "$K/b.apk"
+rm -f "$APP/ekoffice.apk.idsig"; ls -l "$APP/ekoffice.apk"

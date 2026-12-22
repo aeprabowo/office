@@ -1,0 +1,61 @@
+Options -Indexes
+DirectoryIndex index.html
+
+# Folder internal tidak boleh dibuka dari browser
+RewriteEngine On
+RewriteRule ^(data|lib|alat-build)(/|$) - [F,L]
+RewriteRule (^|/)\.(?!well-known) - [F,L]
+
+# Kirim versi terkompresi bila tersedia (hemat data untuk HP)
+# LiteSpeed (dipakai Hostinger) memampatkan sendiri
+RewriteCond %{SERVER_SOFTWARE} !LiteSpeed
+RewriteCond %{HTTP:Accept-Encoding} gzip
+RewriteCond %{REQUEST_FILENAME}.gz -f
+RewriteRule ^((?:assets/vendor|editor)/.+)\.(js|mjs|css|json|wasm)$ $1.$2.gz [L]
+
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddType application/manifest+json .webmanifest
+  AddType application/wasm .wasm
+  AddType application/vnd.android.package-archive .apk
+  AddType application/epub+zip .epub
+  AddType font/woff2 .woff2
+</IfModule>
+<FilesMatch "\.(js|mjs)\.gz$">
+  ForceType text/javascript
+  SetEnv no-gzip 1
+  <IfModule mod_headers.c>
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </IfModule>
+</FilesMatch>
+<FilesMatch "\.css\.gz$">
+  ForceType text/css
+  SetEnv no-gzip 1
+  <IfModule mod_headers.c>
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </IfModule>
+</FilesMatch>
+<FilesMatch "\.json\.gz$">
+  ForceType application/json
+  SetEnv no-gzip 1
+  <IfModule mod_headers.c>
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </IfModule>
+</FilesMatch>
+<FilesMatch "\.wasm\.gz$">
+  ForceType application/wasm
+  SetEnv no-gzip 1
+  <IfModule mod_headers.c>
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </IfModule>
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options nosniff
+  <FilesMatch "\.(js|mjs|css|woff2|png|svg|gz)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

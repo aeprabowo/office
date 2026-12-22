@@ -1,0 +1,17 @@
+Pustaka pihak ketiga yang dipakai:
+
+- Univer (@univerjs): Apache-2.0
+- Tiptap & ProseMirror: MIT
+- React: MIT
+- RxJS: Apache-2.0
+- ExcelJS: MIT
+- docx: MIT
+- mammoth.js: BSD-2-Clause
+- PptxGenJS: MIT
+- PDF.js: Apache-2.0
+- Lucide: ISC
+- qrcode-generator: MIT
+- pdf-lib: MIT
+- @pdf-lib/fontkit: MIT
+- brotli.js: MIT
+- Alegreya & Alegreya Sans: OFL-1.1

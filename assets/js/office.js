@@ -1,0 +1,74 @@
+// Editor Office dari Puter (folder editor/) di dalam jendela ekoffice. Penyimpanan dan AI dilayani editor/sdk.js.
+import { h, icon, btn, menu, dialog, toast, changed, post, get, read, state, guard, createFile, confirmBox, appName, pickFiles } from './core.js';
+import { Win, windows } from './wm.js';
+import { pickFolder, fileIcon, versionsDialog } from './files.js';
+import { sendDialog } from './transfer.js';
+import { KINDS, kindOf, label } from './types.js';
+
+export const APPS = {
+  documents: { kind: 'docx', name: 'Dokumen', ext: '.docx' }, spreadsheet: { kind: 'xlsx', name: 'Spreadsheet', ext: '.xlsx' },
+  presentation: { kind: 'pptx', name: 'Presentasi', ext: '.pptx' }, whiteboard: { kind: 'papan', name: 'Papan tulis', ext: '.papan' }, pdf: { kind: 'pdf', name: 'PDF', ext: '.pdf' },
+};
+const strip = (s) => String(s || '').replace(/^(● ?)?Untitled\b/, '$1Tanpa judul').replace(/\s+[—–-]\s+(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i, '').replace(/\.(docx|xlsx|pptx|pdf|papan)$/i, '');
+
+/** Buka satu file, atau halaman kosong bila node tidak ada. */
+export async function open(app, node, parent = null, start = false) {
+  const a = APPS[app], k = KINDS[a.kind];
+  const win = new Win({ title: node ? label(node) : a.name, icon: k.icon, color: k.color, w: 1240, h: 780, key: node ? 'f' + node.id : 'app-' + app });
+  let real = false, cur = node?.id;
+  const load = h('div.eload', null, h('span.spin'), h('p', null, 'Membuka ' + a.name + '…')), frame = h('iframe.oframe', { title: a.name, allow: 'clipboard-read; clipboard-write; fullscreen; microphone; camera; local-fonts; display-capture' });
+  const host = {
+    user: state.prefs.name || 'Pengguna', changed, items: null, theme: { light: 'light', dark: 'dark' }[state.prefs.theme] || 'system', parent: node?.parent ?? parent, error: (e) => toast(e.message || 'Gagal menyimpan', { kind: 'err' }),
+    title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
+    focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
+    pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
+    ai: async (m, o) => (await import('./ai.js')).chat(m, o), about,
+  };
+  if (node) host.items = [{ path: await pathOf(node), name: node.name, size: node.size, uid: node.id, is_dir: false }];
+  if (node) win.extra.append(btn('ellipsis-vertical', 'Menu file', (e) => menu([
+    { label: 'Riwayat versi', icon: 'history', run: () => versionsDialog(node) },
+    { label: 'Kirim ke perangkat lain', icon: 'share-2', run: () => sendDialog([node]) },
+    ['docx', 'xlsx', 'pptx', 'pdf'].includes(a.kind) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(node); if (x) await (await import('./apps.js')).openNode(x); } },
+    { label: 'Tentang editor ini', icon: 'info', run: about },
+  ], e.currentTarget)));
+  if (window.EkoHP) host.equip = (await import('./hp.js')).equip;
+  frame.eko = host;
+  win.onclose = async () => {
+    if (real || !host.onclose) return true;
+    host.onclose(); // editor menyimpan dulu, lalu memanggil exit() sendiri
+    return false;
+  };
+  const t0 = Date.now(), tick = setInterval(() => { if (Date.now() - t0 > 15000 || frame.contentDocument?.querySelector('[role=toolbar], [role=tablist], [role=menubar], main, nav')) { clearInterval(tick); load.remove(); } }, 150);
+  win.el.classList.add('owin');
+  frame.src = `editor/${app}/index.html${start ? "#/home" : ""}`;
+  win.body.append(frame, load);
+  return win;
+}
+async function pathOf(n) { const { path } = await get('list', { view: 'folder', id: n.parent || 0 }); return '/' + [...path.map((p) => p.name), n.name].join('/'); }
+
+/** Pilih file yang ada, atau ambil dari perangkat. accept: '.docx' atau ['.png', 'image/*']. */
+async function pickOpen({ accept } = {}) {
+  const want = [accept].flat(2).filter(Boolean).flatMap((x) => String(x).split(',')).map((x) => x.trim().toLowerCase()), fits = (n) => !want.length || want.some((x) => (x.startsWith('.') ? n.name.toLowerCase().endsWith(x) : x.startsWith('image') ? kindOf(n) === 'image' : true));
+  let at = null, form;
+  const path = h('div.crumbs'), box = h('div.pick');
+  const load = guard(async () => {
+    const r = await get('list', { view: 'folder', id: at || 0 });
+    path.replaceChildren(h('button', { type: 'button', onclick: () => { at = null; load(); } }, 'Beranda'), ...r.path.flatMap((p) => [icon('chevron-right', 14), h('button', { type: 'button', onclick: () => { at = p.id; load(); } }, p.name)]));
+    const l = r.items.filter((n) => n.kind === 'folder' || fits(n)).sort((a, b) => (a.kind !== b.kind ? (a.kind === 'folder' ? -1 : 1) : a.name.localeCompare(b.name, 'id', { numeric: true })));
+    box.replaceChildren(...(l.length ? l.map((n) => h('button', { type: 'button', onclick: () => { if (n.kind === 'folder') { at = n.id; load(); } else form.closest('form').done(n.id); } }, fileIcon(n, 18), n.name)) : [h('p.mut', null, 'Tidak ada file yang cocok di folder ini.')]));
+  });
+  const dev = h('button.b', { type: 'button', onclick: guard(async () => { const [f] = await pickFiles(want.join(',')); if (f) { const n = await createFile(at, f.name, f); form.closest('form').done(n.id); } }) }, icon('upload', 16), 'Ambil dari perangkat');
+  form = h('div', null, path, box, dev); load();
+  return (await dialog({ title: 'Buka file', body: form, buttons: [{ label: 'Batal' }] })) || null;
+}
+async function pickSave(name, parent) {
+  let at = parent;
+  const ext = /\.[^.]+$/.exec(name)?.[0] || '', f = h('input.f', { value: name.slice(0, name.length - ext.length), 'aria-label': 'Nama file', maxLength: 170 }), where = h('b', null, 'Beranda');
+  const show = async () => { where.textContent = at ? (await get('list', { view: 'folder', id: at })).folder.name : 'Beranda'; }; await show();
+  const ok = await dialog({ title: 'Simpan file', body: h('div', null, f, h('div.srow', null, h('span', null, 'Folder: ', where), h('button.b', { type: 'button', onclick: guard(async () => { const v = await pickFolder('Simpan di folder'); if (v !== undefined) { at = v; await show(); } }) }, icon('folder', 15), 'Ganti'))), buttons: [{ label: 'Batal' }, { label: 'Simpan', value: true, primary: true }] });
+  const v = f.value.trim(); if (!ok || !v) return null;
+  const full = v.toLowerCase().endsWith(ext.toLowerCase()) ? v : v + ext, old = (await get('list', { view: 'folder', id: at || 0 })).items.find((n) => n.kind === 'file' && n.name.toLowerCase() === full.toLowerCase());
+  if (old && !await confirmBox('Timpa file?', `"${full}" sudah ada di folder ini. Isi lamanya tetap ada di Riwayat versi.`, 'Timpa')) return null;
+  return { name: full, parent: at, over: old?.id };
+}
+export const about = () => dialog({ title: 'Tentang editor', body: h('div', null, h('p', null, 'Editor dokumen, spreadsheet, presentasi, papan tulis, dan PDF di ', appName(), ' berasal dari proyek sumber terbuka Everything buatan Puter Technologies Inc., dengan perubahan agar berjalan tanpa akun dan menyimpan file di perangkat ini.'), h('p', null, 'Lisensi: MIT untuk Documents, AGPL-3.0 untuk Spreadsheet, Presentation, Whiteboard, dan PDF.'), h('p', null, h('a', { href: 'editor/SUMBER.html', target: '_blank', rel: 'noopener' }, 'Kode sumber dan daftar perubahan'))), buttons: [{ label: 'Tutup', primary: true }] });

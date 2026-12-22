@@ -1,0 +1,72 @@
+// Pengaturan tampilan, data, dan bantuan membuka di HP.
+import { h, icon, btn, get, post, state, setPrefs, appName, bus, guard, toast, dialog, field, size, when, copyText, changed, confirmBox } from './core.js';
+import { Win, find } from './wm.js';
+import { aiTab } from './ai-settings.js';
+import { fontTab } from './fonts.js';
+import { clearConfig } from './ai.js';
+import { wallDialog, WALLS } from './aksi.js';
+import { baseUrl, qr, sendDialog, moveDialog } from './transfer.js';
+
+/** Latar lama (kawung, parang) diganti songket. */
+export const wall = () => ([...WALLS, ['warna'], ['gambar']].some(([k]) => k === state.prefs.wall) ? state.prefs.wall : 'songket');
+
+export function open(name) {
+  if (name === 'phone') return phone();
+  const ex = find('settings'); if (ex) { ex.focus(); if (name === 'ai') ex.show(1); if (name === 'app') ex.show(4); if (name === 'cloud') ex.show(5); return; }
+  const win = new Win({ title: 'Pengaturan', icon: 'settings', color: '#5c6664', w: 760, h: 560, key: 'settings' });
+  const pane = h('div.span');
+  const TABS = [['Tampilan', 'palette', look], ['AI', 'sparkles', () => aiTab(() => show(1))], ['Font', 'type', () => fontTab(() => show(2))], ['Data', 'hard-drive', data], ['Aplikasi', 'app-window', app], ['Cloud', 'cloud', async () => (await import('./awan.js')).tab()]];
+  const nav = h('nav.fside', null, TABS.map(([l, i, f], k) => h('button', { onclick: () => show(k) }, icon(i), h('span', null, l))));
+  const show = guard(async (k) => { [...nav.children].forEach((b, i) => b.classList.toggle('on', i === k)); pane.replaceChildren(...(await TABS[k][2]())); });
+  win.body.append(h('div.files', null, nav, pane));
+  win.show = show;
+  show(name === 'ai' ? 1 : name === 'app' ? 4 : name === 'cloud' ? 5 : 0);
+
+  async function app() {
+    const inst = matchMedia('(display-mode: standalone)').matches, types = 'Word, Excel, PowerPoint, PDF, EPUB, CSV, teks, dan .aep', li = (...x) => h('li', null, ...x), out = [];
+    if (window.EkoHP) return [h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
+    out.push(h('h3', null, 'Di komputer ini'));
+    if (inst) out.push(h('p', null, 'ekoffice sudah terpasang sebagai aplikasi.'));
+    else if (state.install) out.push(h('p', null, 'Pasang dulu supaya ekoffice muncul di pilihan "Buka dengan".'), h('button.b.pri', { onclick: guard(async () => { const e = state.install; state.install = null; await e.prompt(); await e.userChoice; show(4); }) }, icon('download', 16), 'Pasang ekoffice'));
+    else if (!window.isSecureContext) out.push(h('p', null, 'Alamat ini memakai http biasa, jadi browser tidak mengizinkan pemasangan. Buka lewat localhost atau alamat https.'));
+    else out.push(h('p', null, 'Buka menu browser (Chrome atau Edge), lalu pilih "Instal ekoffice". Firefox dan Safari belum mendukung aplikasi default.'));
+    out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li('Pilih ekoffice, lalu klik Selalu.')),
+      h('p.mut', null, `Berlaku untuk ${types}. Saat file dibuka, klik Izinkan supaya perubahan langsung tersimpan ke file aslinya. Tanpa izin itu, perubahan hanya ada di ekoffice.`));
+    const apk = await fetch('ekoffice.apk', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /android|octet/.test(r.headers.get('Content-Type') || '')).catch(() => false);
+    if (apk) { const b = await baseUrl(), u = b && new URL('ekoffice.apk', b).href; out.push(h('h3', null, 'Di HP Android'), h('p', null, 'Pasang aplikasinya. Pindai kode ini dengan kamera HP yang tersambung ke WiFi yang sama, atau unduh lalu kirim ke HP.'), u && await qr(u), h('p', null, h('a.b', { href: 'ekoffice.apk', download: 'ekoffice.apk' }, icon('download', 16), 'Unduh ekoffice.apk')), h('p.mut', null, 'Android akan meminta izin memasang aplikasi dari luar Play Store. Data di aplikasi terpisah dari data di browser HP.')); }
+    return out;
+  }
+  async function look() {
+    const nm = h('input.f', { value: state.prefs.name || '', placeholder: 'Dipakai di sapaan dan templat', maxLength: 80 }), ap = h('input.f', { value: appName(), maxLength: 40 });
+    const p = state.prefs;
+    const set = guard(async (o) => { await setPrefs(o); bus.dispatchEvent(new Event('prefs')); show(0); });
+    return [h('h3', null, 'Tema'), h('div.seg', null, [['auto', 'Ikut perangkat'], ['light', 'Terang'], ['dark', 'Gelap']].map(([k, l]) => h('button', { class: (p.theme || 'auto') === k ? 'on' : '', onclick: () => set({ theme: k }) }, l))),
+      h('h3', null, 'Latar desktop'), h('div.walls', null, WALLS.map(([k, l]) => h('button', { class: wall() === k ? 'on' : '', onclick: () => set({ wall: k }) }, h('i', { 'data-wall': k }), l))), h('button.b', { onclick: guard(async () => { await wallDialog(); show(0); }) }, icon('image', 16), 'Warna atau gambar sendiri'),
+      h('h3', null, 'Letak bilah tugas'), h('div.seg', null, [['bawah', 'Bawah'], ['kiri', 'Kiri'], ['kanan', 'Kanan']].map(([k, l]) => h('button', { class: (p.bar || 'bawah') === k ? 'on' : '', onclick: () => set({ bar: k }) }, l))),
+      h('h3', null, 'Bahasa menu editor'), h('div.seg', null, [['id', 'Indonesia'], ['en', 'Inggris']].map(([k, l]) => h('button', { class: (localStorage.getItem('eko-bahasa') === 'en' ? 'en' : 'id') === k ? 'on' : '', onclick: () => { localStorage.setItem('eko-bahasa', k); show(0); toast('Berlaku saat editor dibuka lagi'); } }, l))),
+      h('h3', null, 'Nama'), field('Nama Anda', nm), field('Nama aplikasi', ap), h('button.b', { onclick: guard(async () => { await setPrefs({ name: nm.value.trim(), app: ap.value.trim() }); document.title = appName(); changed(); toast('Nama disimpan'); }) }, 'Simpan nama')];
+  }
+  async function data() {
+    const u = await get('usage'), saved = state.prefs.saved;
+    return [h('h3', null, 'Tempat penyimpanan'), h('p', null, 'Semua file tersimpan di browser perangkat ini saja, tanpa akun dan tanpa salinan di server.'),
+      h('p', null, `${size(u.used)} terpakai${u.free ? `, sisa ruang sekitar ${size(u.free)}` : ''}.`),
+      h('p.mut', null, 'Menghapus data situs di browser akan menghapus file ini. Tiap browser dan tiap alamat (misalnya localhost dan alamat IP) punya data sendiri.'),
+      h('h3', null, 'Cadangan dan pindah data'), h('p.mut', null, saved ? 'Terakhir dicadangkan ' + when(saved).toLowerCase() + '.' : 'Belum pernah dicadangkan.'),
+      h('div.srow', null, h('button.b.pri', { onclick: guard(async () => { await sendDialog(); show(3); }) }, icon('upload', 16), 'Kirim atau cadangkan'), h('button.b', { onclick: guard(moveDialog) }, icon('download', 16), 'Terima data')),
+      h('h3', null, 'Mulai dari kosong'), h('p.mut', null, 'Hapus seluruh file dan key AI di perangkat ini, misalnya sebelum perangkat dipakai orang lain.'),
+      h('button.b.dan', { onclick: guard(async () => {
+        if (!await confirmBox('Hapus semua data?', 'Semua file, Sampah, riwayat versi, dan pengaturan AI di perangkat ini akan hilang dan tidak bisa dikembalikan. Buat cadangan dulu bila masih diperlukan.', 'Hapus semua', true)) return;
+        const all = [...(await get('list', { view: 'folder', dot: true })).items, ...(await get('list', { view: 'trash' })).items].map((n) => n.id);
+        await post('trash', { ids: all }); await post('purge', { all: true }); clearConfig(); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
+      }) }, icon('trash-2', 16), 'Hapus semua data')];
+  }
+}
+
+async function phone() {
+  const u = await baseUrl();
+  await dialog({ title: 'Buka di HP', body: h('div.phone', null,
+    !u ? h('p.derr', null, 'Alamat jaringan komputer ini tidak ditemukan. Sambungkan komputer ke WiFi atau LAN dulu.') : await qr(u),
+    u && h('div.srow', null, h('input.f', { value: u, readOnly: true, 'aria-label': 'Alamat' }), btn('copy', 'Salin alamat', () => copyText(u))),
+    h('ol', null, h('li', null, 'Sambungkan HP ke WiFi yang sama dengan komputer ini.'), h('li', null, 'Arahkan kamera HP ke kode di atas. HP mulai dengan ruang kerja kosong.'), h('li', null, 'Di menu browser HP, pilih "Tambahkan ke layar utama" supaya ada ikonnya.'), h('li', null, 'Untuk membawa file Anda ke HP, pakai Pindah data. Di iPhone, lakukan dari ikon di layar utama dan ketik kodenya.')),
+    h('p.mut', null, 'Tidak terbuka? Izinkan Apache HTTP Server di Windows Firewall untuk jaringan pribadi.')), buttons: [{ label: 'Selesai' }] });
+}

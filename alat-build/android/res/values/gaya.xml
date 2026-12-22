@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="hijau">#14432F</color>
+  <style name="Eko" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/hijau</item>
+    <item name="android:statusBarColor">@color/hijau</item>
+    <item name="android:navigationBarColor">@color/hijau</item>
+    <item name="android:colorAccent">#C8921A</item>
+  </style>
+</resources>

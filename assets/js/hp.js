@@ -1,0 +1,79 @@
+// Jembatan ke aplikasi Android ekoffice. Hanya dipakai bila halaman berjalan di dalam aplikasi itu (window.EkoHP ada).
+import { layers, toast, guard, state, promptBox, setPrefs } from './core.js';
+import { active } from './wm.js';
+
+const A = window.EkoHP, PART = 384 * 1024; // kelipatan 3, supaya potongan base64 bisa disambung
+const b64 = async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+let seq = 0; const wait = new Map();
+/** Dipanggil aplikasi Android bila sebuah pekerjaan selesai: id, berhasil, isi (JSON atau pesan). */
+window.__eko = (id, ok, text) => { const w = wait.get(id); if (!w) return; wait.delete(id); if (ok) w[0](text); else w[1](new Error(text || 'Gagal')); };
+const call = (f) => new Promise((ok, no) => { const id = ++seq; wait.set(id, [ok, no]); f(id); });
+
+/** Kirim isi file sepotong-sepotong ke aplikasi. Hasilnya nama titipan. */
+async function lodge(blob) {
+  const t = A.mulai(); try { for (let o = 0; o < blob.size; o += PART) if (!A.isi(t, await b64(blob.slice(o, o + PART)))) throw new Error('Ruang di HP tidak cukup.'); } catch (e) { A.batal(t); throw e; }
+  return t;
+}
+async function send(blob, end) { const t = await lodge(blob); return call((id) => end(id, t)); }
+/** Isi file asli saat ini, atau null bila tidak bisa dibaca. */
+export async function current(uri) { const k = A.kunci(uri); if (!k) return null; const r = await fetch('hp-baca/' + k).catch(() => null); return r?.ok ? r.blob() : null; }
+export const writeBack = (uri, blob) => send(blob, (id, t) => A.timpa(id, t, uri));
+/** Pemilih file Android: Google Drive, OneDrive, dan lainnya ikut tampil. File terpilih masuk lewat eko-masuk. */
+export const pickDoc = () => A.pilih();
+/** Buat file baru di tempat yang dipilih pengguna. Hasilnya { uri, name }, atau null bila dibatalkan. */
+export async function createDoc(blob, name) { const r = await send(blob, (id, t) => A.buat(id, t, name)); return r ? JSON.parse(r) : null; }
+export async function save(blob, name) { const where = await send(blob, (id, t) => A.unduh(id, t, name, blob.type || '')); toast(`Disimpan di ${where}`, { long: true, action: 'Buka', run: () => A.lihat(where) }); }
+
+/** WebView tidak bisa mengunduh blob dan tidak punya window.print, jadi keduanya diganti. Dipasang juga di dalam bingkai editor. */
+export function equip(w) {
+  const take = guard(async (a) => { const r = await w.fetch(a.href), b = await r.blob(); await save(b, a.download || 'file'); }), real = w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) take(this); else real.call(this); };
+  w.document.addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (a) { e.preventDefault(); take(a); } }, true);
+  const print = (x) => guard(async () => { const d = x.document.documentElement.cloneNode(true); d.querySelectorAll('script,link').forEach((s) => s.remove());
+    const css = [...x.document.styleSheets].map((s) => { try { return [...s.cssRules].map((r) => r.cssText).join('\n'); } catch { return ''; } }).join('\n'), src = [...x.document.images], out = [...d.querySelectorAll('img')];
+    for (const [i, m] of out.entries()) if (/^blob:/.test(src[i]?.src || '')) { const b = await (await w.fetch(src[i].src)).blob(); m.src = `data:${b.type};base64,${await b64(b)}`; }
+    const cv = [...x.document.querySelectorAll('canvas')]; [...d.querySelectorAll('canvas')].forEach((c, i) => { const m = x.document.createElement('img'); try { m.src = cv[i].toDataURL(); m.style.cssText = cv[i].style.cssText; c.replaceWith(m); } catch { /* kanvas terkunci */ } });
+    const st = x.document.createElement('style'); st.textContent = css; d.querySelector('head').append(st);
+    await send(new Blob(['<!doctype html>' + d.outerHTML], { type: 'text/html' }), (id, t) => A.cetak(id, t, x.document.title || document.title)); })();
+  w.print = () => print(w);
+  // bingkai cetak yang dibuat editor
+  new w.MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) for (const f of n.localName === 'iframe' ? [n] : n.querySelectorAll?.('iframe') || []) { const put = () => { try { if (f.contentWindow?.document && !f.eko) f.contentWindow.print = () => print(f.contentWindow); } catch { /* asal lain */ } }; put(); f.addEventListener('load', put); } }).observe(w.document, { childList: true, subtree: true });
+}
+/** AI langsung dari HP, tanpa ai.php. Hasilnya berbentuk sama dengan ai.php. */
+export async function ai(e, body, signal) {
+  const head = { 'Content-Type': 'application/json', Accept: 'application/json', ...(e.k ? { Authorization: 'Bearer ' + e.k } : {}), ...(e.p === 'claude' ? { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' } : {}) };
+  let id; const stop = () => A.stop(id);
+  try {
+    const t = await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.http(id, e.url.replace(/\/+$/, '') + (body ? '/chat/completions' : '/models'), JSON.stringify(head), body ? JSON.stringify(body) : ''); });
+    const r = JSON.parse(t); let data = null; try { data = JSON.parse(r.body); } catch { /* bukan JSON */ }
+    return { http: r.http, data, raw: data ? '' : r.body.replace(/<[^>]*>/g, ' ').trim().slice(0, 500), net: '' };
+  } catch (x) { if (signal?.aborted) throw x; return { http: 0, net: x.message === 'timeout' || x.message === 'ssl' ? x.message : 'gagal' }; }
+}
+/** Permintaan ke api.php di alamat lain. WebView melarangnya karena beda asal, jadi lewat Android. */
+export async function request(url, body) {
+  const t = body && (body.size ?? body.length) ? await lodge(body instanceof Blob ? body : new Blob([body])) : '';
+  const r = JSON.parse(await call((id) => A.server(id, url, body !== undefined, t)));
+  try { return new Response(await (await fetch('hp-baca/t-' + r.key)).blob(), { status: r.http, headers: { 'Content-Type': r.type } }); } finally { A.batal(r.key); }
+}
+/** Alamat ekoffice di komputer atau hosting, untuk Kirim langsung. */
+export async function server(ask) {
+  if (state.prefs.srv && !ask) return state.prefs.srv;
+  const v = await promptBox('Alamat ekoffice di komputer atau web', state.prefs.srv || 'http://', 'Pakai'); if (!v) throw Object.assign(new Error('Dibatalkan'), { cancelled: true });
+  if (!/^https?:\/\/[^/\s]+/i.test(v)) throw new Error('Alamat harus diawali http:// atau https://');
+  const u = v.replace(/#.*$/, '').replace(/index\.html$/, '').replace(/\/*$/, '/'); await setPrefs({ srv: u }); return u;
+}
+/** Tombol kembali Android: tutup lapisan teratas, lalu jendela. true bila ada yang ditutup. */
+window.__kembali = () => { const l = layers.at(-1), w = active(); if (l) l.close(); else if (w) w.back(); return !!(l || w); };
+/** Ambil file dan tautan yang dikirim Android ke aplikasi ini. */
+export async function start({ openOuter, receiveCode }) {
+  equip(window);
+  const pull = guard(async () => {
+    for (const f of JSON.parse(A.masuk())) {
+      if (f.code) { await setPrefs({ srv: f.srv }); await receiveCode(f.code); continue; }
+      const r = await fetch('hp-baca/' + f.key); if (!r.ok) throw new Error(`"${f.name}" tidak bisa dibaca. Coba buka lagi dari aplikasi asalnya.`);
+      await openOuter({ name: f.name, blob: await r.blob(), uri: f.uri, write: f.write, keep: f.keep });
+    }
+  });
+  addEventListener('eko-masuk', pull); await pull();
+}
+export const setDefault = () => A.bawaan();
