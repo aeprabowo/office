@@ -3,6 +3,8 @@
 import { appName, h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, splitExt, confirmBox, promptBox, size, when } from './core.js';
 import { KINDS, kindOf, label } from './types.js';
 import { find } from './wm.js';
+import { openWith } from './aksi.js';
+import { jadiEbook, pilihan, ubah } from './buku.js';
 
 const HP = !!window.EkoHP, hp = () => import('./hp.js');
 export const PERANGKAT = HP || /Android|iPhone|iPad/.test(navigator.userAgent) ? 'HP' : 'komputer';
@@ -50,11 +52,11 @@ export async function cari(d, q, henti) {
 }
 const letak = (n) => { const l = []; for (let c = n.induk; c; c = c.induk) l.unshift(c.name); return l.join(' › '); };
 const uri = (path) => 'file://' + path.split('/').map(encodeURIComponent).join('/');
-const ambil = coba(async (n) => { if (!HP) return n.handle.getFile(); const b = await (await hp()).current(uri(n.path)); if (!b) throw new Error('File ini tidak bisa dibaca. Mungkin sudah dipindahkan.'); return b; });
+export const ambil = coba(async (n) => { if (!HP) return n.handle.getFile(); const b = await (await hp()).current(uri(n.path)); if (!b) throw new Error('File ini tidak bisa dibaca. Mungkin sudah dipindahkan.'); return b; });
 
-export async function buka(n) {
+export async function buka(n, app) {
   const f = await ambil(n), A = await import('./asal.js');
-  await A.openOuter(HP ? { name: n.name, blob: f, uri: uri(n.path), write: true, keep: true } : { name: n.name, blob: f, handle: n.handle, at: f.lastModified });
+  await A.openOuter(HP ? { name: n.name, blob: f, uri: uri(n.path), write: true, keep: true } : { name: n.name, blob: f, handle: n.handle, at: f.lastModified }, app);
 }
 async function namaKosong(d, name) {
   const pakai = new Set((await isi(d, true)).items.map((x) => x.name.toLowerCase())), i = name.lastIndexOf('.'), [b, x] = i > 0 ? [name.slice(0, i), name.slice(i)] : [name, ''];
@@ -122,14 +124,17 @@ export const tempel = coba(async (d) => {
   try { for (const n of l) { if (cut && n.induk.id === d.id) continue; const s = cut && await salinan(n); if (s && find('f' + s[0])) throw new Error(`"${n.name}" sedang terbuka. Tutup dulu.`); const f = await ambil(n); const y = await tulis(d, n.name, new Blob([await f.arrayBuffer()])); if (cut) { if ((await ambil(y)).size !== f.size) throw new Error(`"${n.name}" tidak tersalin utuh, jadi yang lama tidak dihapus.`); await buang(n); if (s) await lupakan(s[0]); } } } finally { t.close(); if (cut) papan.l = []; changed(); }
 });
 export const menuItem = (ns) => {
-  const n = ns[0], satu = ns.length === 1, berkas = ns.every((x) => x.kind === 'file');
+  const n = ns[0], satu = ns.length === 1, berkas = ns.every((x) => x.kind === 'file'), w = satu && berkas ? openWith(n, (a) => buka(n, a)) : [];
   if (n.akar) return [
     { label: 'Buka', icon: 'folder', run: () => n.masuk() },
     { label: 'Simpan file baru di sini', icon: 'save', on: state.prefs.utama === n.id, run: async () => { const on = state.prefs.utama !== n.id; await setPrefs({ utama: on ? n.id : null }); toast(on ? `File baru dari menu Dokumen, Spreadsheet, dan lainnya dibuat di folder "${n.name}".` : 'File baru dibuat di Beranda ekoffice.', { long: true }); } },
     !HP && { label: 'Lepas dari daftar ini', icon: 'x', run: async () => { await lepas(n); toast(`Folder "${n.name}" tidak ditampilkan lagi. Folder dan isinya tetap ada di komputer.`); } },
   ];
   return [
-    { label: 'Buka', icon: n.kind === 'folder' ? 'folder' : 'external-link', run: async () => { if (n.kind === 'folder') return n.masuk(); for (const x of ns.slice(0, 8)) if (x.kind === 'file') await buka(x); } }, '-',
+    { label: 'Buka', icon: n.kind === 'folder' ? 'folder' : 'external-link', run: async () => { if (n.kind === 'folder') return n.masuk(); for (const x of ns.slice(0, 8)) if (x.kind === 'file') await buka(x); } },
+    w.length > 0 && { label: 'Buka dengan', icon: 'app-window', sub: w },
+    satu && jadiEbook(n) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await buka(x); } },
+    satu && ['ebook', 'komik', 'djvu'].includes(kindOf(n)) && { label: 'Ubah ebook menjadi', icon: 'file-output', sub: pilihan(n).map(([k, l]) => ({ label: l, icon: 'file-output', run: () => ubah(n, k) })) }, '-',
     berkas && { label: 'Potong', icon: 'scissors', run: () => { papan.l = ns; papan.cut = true; toast('Buka folder tujuan, lalu pilih Tempel.'); changed(); } },
     berkas && { label: 'Salin', icon: 'copy', run: () => { papan.l = ns; papan.cut = false; toast('Buka folder tujuan, lalu pilih Tempel.'); changed(); } },
     berkas && { label: `Salin ke Beranda ${appName()}`, icon: 'house', run: async () => { for (const x of ns) await createFile(null, x.name, new Blob([await (await ambil(x)).arrayBuffer()])); toast(`Disalin ke Beranda ${appName()}. File aslinya tetap di tempatnya.`); } }, '-',

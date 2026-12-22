@@ -91,6 +91,26 @@
    "accept": {
     "application/epub+zip": [
      ".epub"
+    ],
+    "application/x-mobipocket-ebook": [
+     ".mobi",
+     ".prc"
+    ],
+    "application/vnd.amazon.ebook": [
+     ".azw"
+    ],
+    "application/vnd.amazon.mobi8-ebook": [
+     ".azw3"
+    ],
+    "image/vnd.djvu": [
+     ".djvu",
+     ".djv"
+    ],
+    "application/vnd.comicbook+zip": [
+     ".cbz"
+    ],
+    "application/vnd.comicbook-rar": [
+     ".cbr"
     ]
    },
    "launch_type": "single-client"
@@ -113,6 +133,10 @@
     ],
     "text/markdown": [
      ".md"
+    ],
+    "text/html": [
+     ".html",
+     ".htm"
     ]
    },
    "launch_type": "single-client"
@@ -129,21 +153,35 @@
      "name": "file",
      "accept": [
       ".aep",
+      ".azw",
+      ".azw3",
+      ".cbr",
+      ".cbz",
       ".csv",
+      ".djv",
+      ".djvu",
       ".docm",
       ".docx",
       ".dotx",
       ".epub",
+      ".htm",
+      ".html",
       ".md",
+      ".mobi",
       ".papan",
       ".pdf",
       ".ppsx",
       ".pptx",
+      ".prc",
       ".txt",
       ".xlsm",
       ".xlsx",
       "application/epub+zip",
       "application/pdf",
+      "application/vnd.amazon.ebook",
+      "application/vnd.amazon.mobi8-ebook",
+      "application/vnd.comicbook+zip",
+      "application/vnd.comicbook-rar",
       "application/vnd.ms-excel.sheet.macroenabled.12",
       "application/vnd.ms-word.document.macroenabled.12",
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -152,8 +190,11 @@
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
       "application/x-ekoffice",
+      "application/x-mobipocket-ebook",
       "image/*",
+      "image/vnd.djvu",
       "text/csv",
+      "text/html",
       "text/markdown",
       "text/plain"
      ]

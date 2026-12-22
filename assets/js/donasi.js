@@ -5,7 +5,7 @@ import { Win, find } from './wm.js';
 // Bila alamat ini diganti, ganti juga frame-src di index.html
 const URL_DONASI = 'https://duit.andrieko.my.id/donasi.php?p=ekoffice', SITUS = 'https://andrieko.my.id/', KODE = 'https://github.com/aeprabowo/office';
 const GRUP = [
-  ['Membuat dan mengedit', { doc: 'Surat, laporan, dan naskah Word', sheet: 'Tabel, rumus, dan grafik Excel', slide: 'Slide PowerPoint', pdf: 'Isi, tanda tangani, dan baca teks hasil pindaian', board: 'Gambar dan coretan bebas', ebook: 'Baca, tulis, dan ubah file menjadi EPUB', text: 'Catatan teks singkat' }],
+  ['Membuat dan mengedit', { doc: 'Surat, laporan, dan naskah Word', sheet: 'Tabel, rumus, dan grafik Excel', slide: 'Slide PowerPoint', pdf: 'Isi, tanda tangani, dan baca teks hasil pindaian', board: 'Gambar dan coretan bebas', ebook: 'Baca EPUB, Kindle, DJVU, dan komik; tulis dan ubah file menjadi EPUB', text: 'Catatan teks singkat' }],
   ['Bantuan menulis', { ai: 'Menulis dan merapikan isi dengan token Anda sendiri', tpl: 'Surat, laporan, dan tabel siap isi' }],
   ['File dan perangkat', { files: 'Folder, pencarian, dan riwayat versi', cloud: 'Google Drive, OneDrive, dan Dropbox milik Anda', move: 'Pindahkan semua file ke komputer atau HP lain', phone: 'Pindai kode untuk membuka di HP' }],
 ];

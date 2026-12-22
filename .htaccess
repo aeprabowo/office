@@ -22,6 +22,12 @@ RewriteRule ^((?:assets/vendor|editor)/.+)\.(js|mjs|css|json|wasm)$ $1.$2.gz [L]
   AddType application/wasm .wasm
   AddType application/vnd.android.package-archive .apk
   AddType application/epub+zip .epub
+  AddType application/x-mobipocket-ebook .mobi .prc
+  AddType application/vnd.amazon.ebook .azw
+  AddType application/vnd.amazon.mobi8-ebook .azw3
+  AddType image/vnd.djvu .djvu .djv
+  AddType application/vnd.comicbook+zip .cbz
+  AddType application/vnd.comicbook-rar .cbr
   AddType font/woff2 .woff2
 </IfModule>
 <FilesMatch "\.(js|mjs)\.gz$">

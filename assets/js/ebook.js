@@ -1,10 +1,11 @@
-// Pembaca dan editor ebook EPUB.
-import { h, icon, btn, menu, dialog, toast, guard, read, download, promptBox, confirmBox, isPhone, pickFiles, shrinkImage, debounce, bus } from './core.js';
+// Pembaca dan editor ebook. EPUB bisa diedit langsung; Kindle, teks, HTML, dan CSV dibaca di sini tanpa mengubah filenya.
+import { h, icon, btn, menu, dialog, toast, guard, read, download, promptBox, confirmBox, splitExt, isPhone, pickFiles, shrinkImage, debounce, bus } from './core.js';
 import { FileSession } from './session.js';
 import { attach } from './ai-panel.js';
 import { toHtml, plain } from './ai-format.js';
 import * as E from './epub.js';
-import { askMeta, fromEpub, FORMATS } from './ebook-ubah.js';
+import { askMeta, fromEpub, taruh, FORMATS } from './ebook-ubah.js';
+import { buka, asliEpub } from './buku.js';
 
 const LOOK = { fs: 19, theme: 'ikut', font: 'serif', lh: 1.65, w: 42 }, FONT = { serif: 'Georgia,"Noto Serif",serif', sans: '"Alegreya Sans",Arial,sans-serif', asli: '' };
 const COLOR = { terang: ['#fffefa', '#1d1d1b', '#14577a'], sepia: ['#f5ead2', '#43351f', '#7a4a12'], gelap: ['#14181a', '#d5d8d2', '#8fc7e8'] };
@@ -13,18 +14,19 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 export async function open(node, editNow = false) {
   const s = new FileSession(node, { icon: 'book-open', color: '#9a5b13', w: 1040, h: 740 }), win = s.win;
   const spin = h('div.eload', null, h('span.spin'), h('p', null, 'Membuka ebook…')); win.body.append(spin);
+  const asli = asliEpub(node), ext = splitExt(node.name)[1].toUpperCase(); if (!asli) s.readOnly();
   let b, at = 0, edit = false, urls = [], page, changedPage = false, turn = 0, speaking = false, range = null;
   const look = { ...LOOK, ...load('eko-ebook', {}) }, places = load('eko-ebook-letak', {}), mine = places[node.id] || { i: 0, y: 0, marks: [] };
   s.text = async () => { const r = await read(node.id, { open: true }); s.rev = r.node.rev; return r.blob; };
-  s.load = async (blob) => { b = await E.open(blob); at = Math.min(at, b.spine.length - 1); changedPage = false; list(); await show(at); };
+  s.load = async (blob) => { b = await buka(node, blob); at = Math.min(at, b.spine.length - 1); changedPage = false; list(); await show(at); };
   s.read = async () => { await commit(); return E.save(b); };
-  try { b = await E.open(await s.text()); } catch (e) { s.gone = true; win.onclose = null; win.close(); throw e; }
+  try { b = await buka(node, await s.text()); } catch (e) { s.gone = true; win.onclose = null; win.close(); throw e; }
 
   /* ---------- susunan ---------- */
   const frame = h('iframe.ebpage', { title: 'Isi buku' }), side = h('nav.ebside', { 'aria-label': 'Daftar isi' }), bar = h('div.ebtools', { role: 'toolbar', 'aria-label': 'Alat menulis' });
   const where = h('span.ebwhere'), slide = h('input', { type: 'range', min: 0, max: 1000, 'aria-label': 'Letak bacaan', oninput: () => { const v = slide.value / 1000 * b.spine.length, i = Math.min(b.spine.length - 1, Math.floor(v)); jump(i, v - i); } });
   const prev = btn('chevron-left', 'Bab sebelumnya', () => go(at - 1, 'end')), next = btn('chevron-right', 'Bab berikutnya', () => go(at + 1));
-  const modeB = h('button.b.ebmode', { type: 'button', onclick: guard(() => setEdit(!edit)) }), top = h('div.ebtop', null, btn('list', 'Daftar isi', () => { side.hidden = !side.hidden; }), btn('search', 'Cari di buku', guard(find)), btn('case-sensitive', 'Tampilan bacaan', lookBox), btn('star', 'Tandai halaman ini', mark), btn('play', 'Bacakan', speak, 'ebsay'), h('span.sp'), modeB);
+  const modeB = h('button.b.ebmode', { type: 'button', onclick: guard(() => (asli ? setEdit(!edit) : salin())) }), top = h('div.ebtop', null, btn('list', 'Daftar isi', () => { side.hidden = !side.hidden; }), btn('search', 'Cari di buku', guard(find)), btn('case-sensitive', 'Tampilan bacaan', lookBox), btn('star', 'Tandai halaman ini', mark), btn('play', 'Bacakan', speak, 'ebsay'), h('span.sp'), modeB);
   win.body.append(h('div.eb', null, top, bar, h('div.ebmain', null, side, h('div.ebview', null, frame)), h('footer.ebfoot', null, prev, slide, where, next)));
   side.hidden = isPhone(); win.setTitle(b.meta.title);
 
@@ -131,6 +133,11 @@ export async function open(node, editNow = false) {
   bar.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   function tools() { const d = frame.contentDocument; if (!edit) return; T.forEach((t, i) => { if (t && t[3]) try { tb[i].classList.toggle('on', d.queryCommandState(t[2])); } catch { /* tidak didukung */ } }); let v = ''; try { v = d.queryCommandValue('formatBlock').toLowerCase(); } catch { /* tidak didukung */ } style.value = [...style.options].some((o) => o.value === v) ? v : 'p'; }
   function writable() { const y = frame.contentDocument.body; y.contentEditable = edit ? 'true' : 'false'; y.spellcheck = false; if (edit) frame.contentDocument.execCommand('defaultParagraphSeparator', false, 'p'); }
+  /** Format selain EPUB tidak ditulis: buat EPUB-nya, lalu edit yang itu. */
+  async function salin() {
+    if (!await confirmBox('Edit sebagai EPUB?', `Ebook hanya bisa diedit dalam format EPUB. Salinan EPUB dari "${node.name}" akan dibuat dan dibuka. File aslinya tetap seperti semula.`, 'Buat dan edit')) return;
+    const x = await taruh(node, splitExt(node.name)[0] + '.epub', await E.save(b)); toast(`"${x.name}" dibuat${x.letak}`); await win.close(); await open(x, 'edit');
+  }
   async function setEdit(on) { stop(); if (!on) { await commit(); await s.save(); } edit = on; range = null; bar.hidden = !on; win.el.classList.toggle('ebedit', on); modeB.replaceChildren(icon(on ? 'book-open' : 'pencil', 16), on ? 'Baca' : 'Edit'); modeB.classList.toggle('pri', on); writable(); list(); paint(); if (on) { if (!isPhone()) side.hidden = false; frame.contentDocument.body.focus(); } }
 
   /* ---------- alat baca ---------- */
@@ -159,16 +166,16 @@ export async function open(node, editNow = false) {
   }
 
   s.more = () => [
-    { label: edit ? 'Selesai mengedit' : 'Edit buku ini', icon: 'pencil', run: () => setEdit(!edit) },
-    { label: 'Judul, penulis, dan sampul', icon: 'book-open', run: async () => { const a = await askMeta(b.meta.title, { ...b.meta, cover: b.cover }, 'Data buku'); if (!a) return; await commit(); Object.assign(b.meta, a.meta); const cur = b.spine[at].path; if (a.cover) E.setCover(b, a.cover); at = b.spine.findIndex((x) => x.path === cur); page = null; win.setTitle(b.meta.title); s.touch(); await show(at); } },
-    { label: 'Ubah menjadi', icon: 'file-output', sub: FORMATS.map(([k, l, i]) => ({ label: l, icon: i, run: async () => { await commit(); await fromEpub(b, node, k); } })) },
-    { label: 'Unduh EPUB', icon: 'download', run: async () => { await commit(); if (s.dirty !== s.saved) await s.save(); download((await read(node.id)).blob, s.node.name); } }];
+    { label: edit ? 'Selesai mengedit' : 'Edit buku ini', icon: 'pencil', run: () => (asli ? setEdit(!edit) : salin()) },
+    asli && { label: 'Judul, penulis, dan sampul', icon: 'book-open', run: async () => { const a = await askMeta(b.meta.title, { ...b.meta, cover: b.cover }, 'Data buku'); if (!a) return; await commit(); Object.assign(b.meta, a.meta); const cur = b.spine[at].path; if (a.cover) E.setCover(b, a.cover); at = b.spine.findIndex((x) => x.path === cur); page = null; win.setTitle(b.meta.title); s.touch(); await show(at); } },
+    { label: 'Ubah menjadi', icon: 'file-output', sub: FORMATS.filter(([k]) => !(asli && k === 'epub') && k !== ext.toLowerCase()).map(([k, l, i]) => ({ label: l, icon: i, run: async () => { await commit(); await fromEpub(b, node, k); } })) },
+    { label: asli ? 'Unduh EPUB' : `Unduh file asli (${ext})`, icon: 'download', run: async () => { await commit(); if (s.dirty !== s.saved) await s.save(); download((await read(node.id)).blob, s.node.name); } }];
   attach(win, { rules: 'Jawab berdasarkan isi buku. Bila diminta menulis untuk buku ini, tulis hasilnya saja dalam Markdown.', hint: 'Tanyakan isi buku ini…',
     source: async () => { const q = frame.contentDocument.getSelection().toString().trim(); if (q) return { title: 'Teks yang dipilih pengguna', text: q, note: `Membaca pilihan: ${q.length.toLocaleString('id-ID')} huruf` }; const t = frame.contentDocument.body.innerText; return { title: `Buku "${b.meta.title}", bab yang sedang dibuka`, text: t, note: 'Membaca bab ini' }; },
     actions: [['Ringkas bab ini', 'Ringkas bab ini menjadi poin-poin penting.'], ['Perbaiki ejaan', 'Perbaiki ejaan, tanda baca, dan tata bahasa teks ini sesuai EYD tanpa mengubah makna. Tulis hasil lengkapnya saja.'], ['Lanjutkan tulisan', 'Lanjutkan tulisan ini dari bagian terakhir dengan gaya yang sama. Tulis lanjutannya saja.'], ['Terjemahkan', 'Terjemahkan teks ini ke bahasa Indonesia. Bila sudah berbahasa Indonesia, terjemahkan ke bahasa Inggris.'], ['Buat pertanyaan', 'Buat 5 pertanyaan dan jawabannya dari isi bab ini.']],
-    apply: (r) => (edit ? [{ label: 'Sisipkan di kursor', icon: 'plus', run: () => cmd('insertHTML', toHtml(r)) }] : []).concat({ label: 'Jadikan bab baru', icon: 'file-plus', run: async () => { await commit(); const x = h('div'); x.innerHTML = toHtml(r); if (!x.querySelector('h1,h2')) x.prepend(h('h1', null, 'Hasil AI')); E.addChapter(b, x.querySelector('h1,h2').textContent || plain(r).slice(0, 40), x, at + 1); dirty(); await show(at + 1); } }) });
+    apply: (r) => (edit ? [{ label: 'Sisipkan di kursor', icon: 'plus', run: () => cmd('insertHTML', toHtml(r)) }] : []).concat(!asli ? [] : { label: 'Jadikan bab baru', icon: 'file-plus', run: async () => { await commit(); const x = h('div'); x.innerHTML = toHtml(r); if (!x.querySelector('h1,h2')) x.prepend(h('h1', null, 'Hasil AI')); E.addChapter(b, x.querySelector('h1,h2').textContent || plain(r).slice(0, 40), x, at + 1); dirty(); await show(at + 1); } }) });
   const theme = () => frame.contentDocument?.body && dress(); bus.addEventListener('prefs', theme);
   s.destroy = () => { bus.removeEventListener('prefs', theme); if (frame.contentDocument?.body) { const l = load('eko-ebook-letak', {}); l[node.id] = { ...mine, i: at, y: spotNow() }; keep('eko-ebook-letak', l); } speechSynthesis?.cancel(); urls.forEach(URL.revokeObjectURL); };
   bar.hidden = true; modeB.append(icon('pencil', 16), 'Edit'); list();
-  await show(editNow ? b.spine.length - 1 : mine.i, editNow ? 0 : mine.y); spin.remove(); if (editNow) { await setEdit(true); caret(); }
+  await show(editNow === true ? b.spine.length - 1 : mine.i, editNow === true ? 0 : mine.y); spin.remove(); if (editNow) { await setEdit(true); if (editNow === true) caret(); }
 }

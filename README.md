@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.9-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.10-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -82,9 +82,20 @@ Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https
 
 ## Ebook
 
-- Membaca, mengedit, dan membuat **EPUB**: daftar isi, cari, penanda, ukuran huruf, bacakan, bab, gambar, sampul, info buku.
-- Menjadi ebook: Word, PDF, PowerPoint, Excel, CSV, teks, Markdown, HTML. Dari ebook: Word, PDF (lewat cetak), HTML, teks.
-- PDF hasil pindaian tidak punya teks, jadi perlu OCR dulu di editor PDF. Buku berpengaman (DRM) dan format Kindle (.mobi, .azw3) tidak didukung.
+| Format | Baca | Edit | Ubah menjadi |
+|---|---|---|---|
+| EPUB | ya | ya, langsung | Word, PDF (cetak), HTML, teks |
+| MOBI, AZW, AZW3 (KF8) | ya | lewat salinan EPUB | EPUB, Word, PDF (cetak), HTML, teks |
+| DJVU | ya, bisa dicari bila ada lapisan teks | tidak | PDF; EPUB, Word, dan teks bila ada lapisan teks |
+| CBZ | ya | atur, tambah, hapus halaman | PDF, EPUB |
+| CBR, CB7, CBT | ya | lewat salinan CBZ | CBZ, PDF, EPUB |
+| TXT, HTML, CSV | ya (Buka dengan > Baca sebagai ebook) | ya, di Catatan, Dokumen, atau Spreadsheet | EPUB |
+
+- Word, PDF, PowerPoint, Excel, dan Markdown juga bisa dijadikan EPUB.
+- Format yang tidak bisa ditulis dibuka hanya untuk dibaca. File aslinya tidak pernah diubah.
+- Buku berpengaman (DRM), format KFX dan Topaz milik Kindle, dan arsip berkata sandi tidak bisa dibuka. DjVu yang halamannya terpisah di banyak file juga belum bisa.
+- PDF dan DJVU hasil pindaian tanpa teks perlu OCR dulu di editor PDF.
+- Pustaka: `alat-build/mobi.js` (foliate-js, MIT), `alat-build/djvu` (DjVu.js, GPL-2.0 atau lebih baru, berjalan sebagai worker terpisah), libarchive.js (MIT) dengan libarchive (BSD).
 
 ## Donasi
 

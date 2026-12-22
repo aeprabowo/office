@@ -7,6 +7,7 @@ import * as A from './aksi.js';
 import { zip } from './store.js';
 import { sendDialog, receiveFile } from './transfer.js';
 import * as F from './folder.js';
+import { jadiEbook, pilihan, ubah } from './buku.js';
 
 export const clip = { ids: [], cut: false };
 const VIEWS = [['folder', 'Beranda', 'house'], ['recent', 'Terbaru', 'clock'], ['starred', 'Berbintang', 'star'], ['trash', 'Sampah', 'trash-2']];
@@ -41,7 +42,6 @@ function thumb(n) {
   thumbs.get(k).then((u) => { img.src = u; }, () => thumbs.delete(k));
   return img;
 }
-const EPUB = (n) => n.kind === 'file' && !n.to && (['doc', 'docx', 'pptx', 'xlsx', 'pdf'].includes(kindOf(n)) || /\.(txt|md|html?)$/i.test(n.name));
 /** Menu untuk satu atau beberapa file terpilih. */
 export function nodeMenu(ns, view) {
   const n = ns[0], one = ns.length === 1;
@@ -53,8 +53,8 @@ export function nodeMenu(ns, view) {
   return [
     { label: 'Buka', icon: n.kind === 'folder' ? 'folder' : 'external-link', run: async () => { for (const x of ns.slice(0, 8)) await openNode(x); } },
     w.length > 0 && { label: 'Buka dengan', icon: 'app-window', sub: w },
-    one && EPUB(n) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); } },
-    one && kindOf(n) === 'ebook' && !n.to && { label: 'Ubah ebook menjadi', icon: 'file-output', sub: [['docx', 'Dokumen Word'], ['pdf', 'Cetak atau simpan PDF'], ['html', 'Halaman web'], ['txt', 'Teks biasa']].map(([k, l]) => ({ label: l, icon: 'file-output', run: async () => { const [U, E] = await Promise.all([import('./ebook-ubah.js'), import('./epub.js')]); await U.fromEpub(await E.open((await read(n.id)).blob), n, k); } })) },
+    one && jadiEbook(n) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); } },
+    one && ['ebook', 'komik', 'djvu'].includes(kindOf(n)) && !n.to && { label: 'Ubah ebook menjadi', icon: 'file-output', sub: pilihan(n).map(([k, l]) => ({ label: l, icon: 'file-output', run: () => ubah(n, k) })) },
     old && { label: one ? 'Ubah ke ' + A.OLD[kindOf(n)] : 'Ubah ke format Office', icon: 'file-output', run: async () => { const l = await A.convertOld(ns); if (one) await openNode(l[0]); } },
     one && !n.to && kindOf(n) === 'image' && { label: 'Jadikan latar desktop', icon: 'monitor', run: async () => { await A.wallFrom((await read(n.id)).blob); toast('Latar desktop diganti'); } },
     '-',

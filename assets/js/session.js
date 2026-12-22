@@ -6,7 +6,7 @@ import { sendDialog } from './transfer.js';
 
 export class FileSession {
   /** app: {icon, color, w, h}. Pemanggil mengisi: read() -> teks isi, load(teks), dan more() -> isi menu. */
-  constructor(node, app) {
+  constructor(node, app) { // ro: hanya dibaca, tidak pernah ditulis. tunda: disimpan saat diminta atau saat ditutup
     this.node = node; this.rev = node.rev; this.dirty = 0; this.saved = 0;
     this.win = new Win({ title: splitExt(node.name)[0], icon: app.icon, color: app.color, w: app.w || 1040, h: app.h || 680, key: 'f' + node.id });
     this.stat = h('span.stat', { role: 'status' });
@@ -24,16 +24,21 @@ export class FileSession {
     this.status('Tersimpan', 'check');
   }
   status(t, ic, cls = '') { this.stat.className = 'stat ' + cls; this.stat.title = t; this.stat.replaceChildren(icon(ic, 15), h('span', null, t)); }
+  /** Buka hanya untuk dibaca. File aslinya tidak akan ditulis. */
+  readOnly() { this.ro = true; this.status('Hanya dibaca', 'eye'); }
   async text() { const r = await read(this.node.id, { open: true }); this.rev = r.node.rev; return r.blob.text(); }
   touch() {
+    if (this.ro) return;
     this.dirty++;
     if (this.conflict) return;
     this.status('Belum disimpan', 'pencil');
     clearTimeout(this.t);
+    if (this.tunda) return;
     this.t = setTimeout(() => this.save().catch(() => {}), 1500);
   }
   async save(force = false) {
     clearTimeout(this.t);
+    if (this.ro) return;
     if (this.busy) { await this.busy.catch(() => {}); }
     if (this.dirty === this.saved && !force) return;
     const mark = this.dirty;
@@ -81,7 +86,7 @@ export class FileSession {
     this.conflict = false; this.loading = true;
     await this.load(t);
     this.loading = false; this.last = null; this.saved = this.dirty;
-    this.status('Tersimpan', 'check');
+    if (!this.ro) this.status('Tersimpan', 'check');
   }
   async check() {
     if (this.gone || this.busy) return;
@@ -97,11 +102,11 @@ export class FileSession {
     const n = this.node;
     return [
       ...(this.more?.() || []), '-',
-      { label: 'Simpan sekarang', icon: 'save', key: 'Ctrl+S', run: async () => { this.touch(); await this.save(); toast('Tersimpan'); } },
+      !this.ro && { label: 'Simpan sekarang', icon: 'save', key: 'Ctrl+S', run: async () => { this.touch(); await this.save(); toast('Tersimpan'); } },
       { label: 'Ganti nama', icon: 'pencil', run: () => this.rename() },
       { label: 'Buat salinan', icon: 'copy', run: async () => { await this.save(); await post('copy', { ids: [n.id], parent: n.parent }); changed(); toast('Salinan dibuat'); } },
       { label: 'Kirim ke perangkat lain', icon: 'share-2', run: async () => { await this.save(); await sendDialog([n]); } },
-      { label: 'Riwayat versi', icon: 'history', run: async () => { await this.save(); await versionsDialog(n, () => this.reload()); } },
+      !this.ro && { label: 'Riwayat versi', icon: 'history', run: async () => { await this.save(); await versionsDialog(n, () => this.reload()); } },
     ];
   }
   async rename() {

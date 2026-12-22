@@ -49,7 +49,11 @@ async function contents(b, text) {
     const walk = (e, lv) => { for (const p of e.children) if (p.localName === 'navPoint') { add(kid(p, 'navLabel')?.textContent || '', kid(p, 'content')?.getAttribute('src'), b.old.ncx, lv); walk(p, lv + 1); } };
     const map = d && local(d, 'navMap')[0]; if (map) walk(map, 0);
   }
-  if (out.length) return out;
+  return out.length ? out : titles(b);
+}
+/** Daftar isi dari judul tiap bab, untuk buku yang tidak punya daftar isi. */
+export async function titles(b) {
+  const out = [], text = (p) => b.files.get(p).text();
   for (const [i, s] of b.spine.entries()) { const d = parsePage(await text(s.path)); out.push({ title: (d.querySelector('h1,h2,h3')?.textContent || d.title || `Bagian ${i + 1}`).trim(), path: s.path, frag: '', level: 0 }); }
   return out;
 }

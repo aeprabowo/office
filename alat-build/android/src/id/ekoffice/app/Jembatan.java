@@ -407,6 +407,15 @@ public class Jembatan {
         synchronized (antre) { antre.add(o); }
     }
 
+    /** Akhiran untuk jenis ebook yang belum dikenal Android lama. */
+    private static String buku(String t) {
+        if (t.equals("application/x-mobipocket-ebook")) return "mobi";
+        if (t.equals("application/vnd.amazon.ebook")) return "azw";
+        if (t.equals("application/vnd.amazon.mobi8-ebook") || t.equals("application/x-mobi8-ebook")) return "azw3";
+        if (t.equals("application/vnd.comicbook+zip") || t.equals("application/x-cbz")) return "cbz";
+        if (t.equals("application/vnd.comicbook-rar") || t.equals("application/x-cbr")) return "cbr";
+        return t.contains("djvu") ? "djvu" : t.equals("application/epub+zip") ? "epub" : null;
+    }
     private String nama(Uri u, String tipe) {
         String n = null;
         ContentResolver r = a.getContentResolver();
@@ -418,7 +427,8 @@ public class Jembatan {
         if (n == null || n.isEmpty()) n = "File";
         n = n.substring(n.lastIndexOf('/') + 1);
         if (n.lastIndexOf('.') <= 0) {
-            String t = tipe != null && tipe.indexOf('*') < 0 ? tipe : r.getType(u), x = t == null ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(t);
+            String t = tipe != null && tipe.indexOf('*') < 0 ? tipe : r.getType(u), x = t == null ? null : buku(t);
+            if (x == null && t != null) x = MimeTypeMap.getSingleton().getExtensionFromMimeType(t);
             if (x != null) n += "." + x;
         }
         return n;

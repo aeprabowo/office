@@ -1,13 +1,21 @@
 // Mengubah dokumen menjadi ebook EPUB, dan ebook menjadi dokumen, HTML, atau teks.
-import { h, dialog, field, read, createFile, splitExt, toast, state, script, pickFiles, shrinkImage, download, changed, printHTML } from './core.js';
+import { h, get, appName, dialog, field, read, createFile, splitExt, toast, state, script, pickFiles, shrinkImage, download, changed, printHTML } from './core.js';
 import { kindOf } from './types.js';
 import * as E from './epub.js';
+import { isiFile, bukaHasil } from './buku.js';
 
 const NS = (d, n) => [...d.getElementsByTagNameNS('*', n)], P = (t, tag = 'p') => h(tag, null, t);
 
 /* ---------- isi file menjadi HTML ---------- */
-async function bodyOf(n) {
-  const { blob } = await read(n.id), k = kindOf(n), box = h('div'), ext = splitExt(n.name)[1];
+/** Teks lama sering bukan UTF-8. */
+export async function teks(blob) {
+  const u = new Uint8Array(await blob.arrayBuffer()), D = (k, o) => new TextDecoder(k, o).decode(u);
+  if (u[0] === 0xff && u[1] === 0xfe) return D('utf-16le'); if (u[0] === 0xfe && u[1] === 0xff) return D('utf-16be');
+  try { return D('utf-8', { fatal: true }); } catch { const m = /charset=["']?([\w-]+)/i.exec(D('windows-1252').slice(0, 2000)); try { return D(m?.[1] || 'windows-1252'); } catch { return D('windows-1252'); } }
+}
+const BAB = /^((bab|bagian|chapter|part|buku|book)\s+([\divxlc]+|(ke)?(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas)|one|two|three|four|five|six|seven|eight|nine|ten)\b.{0,80}|prolog(ue)?|epilog(ue)?|pendahuluan|kata pengantar|daftar pustaka|penutup|preface|introduction)[.:]?$/i;
+async function bodyOf(n, b0) {
+  const blob = b0 || (await read(n.id)).blob, k = kindOf(n), box = h('div'), ext = splitExt(n.name)[1];
   const html = (t) => { box.append(...new DOMParser().parseFromString(t, 'text/html').body.childNodes); return box; };
   if (k === 'docx') {
     await script('mammoth.js');
@@ -18,10 +26,14 @@ async function bodyOf(n) {
   if (k === 'pdf') return pdf(blob, box);
   if (k === 'pptx') return pptx(blob, box);
   if (k === 'xlsx') return xlsx(blob, box, ext);
-  const t = await blob.text();
+  const t = await teks(blob);
   if (/^html?$/.test(ext)) return html(t);
   if (ext === 'md') return html((await import('./ai-format.js')).toHtml(t));
-  for (const p of t.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) { const s = p.trim(); if (s) box.append(/^(bab|bagian|chapter)\s+[\divxlc]+\b.{0,80}$/i.test(s) ? P(s, 'h1') : h('p', null, ...s.split('\n').flatMap((x, i) => (i ? [h('br'), x] : [x])))); }
+  for (const p of t.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
+    const s = p.trim(), l = s.split('\n').map((x) => x.trim()); if (!s) continue;
+    // baris yang dipotong di lebar tetap (banyak buku .txt) disambung lagi menjadi satu paragraf
+    box.append(BAB.test(s) ? P(s, 'h1') : l.length > 1 && l.slice(0, -1).every((x) => x.length > 44) ? P(l.join(' ')) : h('p', null, ...l.flatMap((x, i) => (i ? [h('br'), x] : [x]))));
+  }
   return box;
 }
 async function pdf(blob, box) {
@@ -68,13 +80,19 @@ async function pptx(blob, box) {
 }
 async function xlsx(blob, box, ext) {
   let sheets;
-  if (/^[ct]sv$/.test(ext)) { const t = await blob.text(), sep = ext === 'tsv' ? '\t' : (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',', rows = [[]]; let q = false, c = ''; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"' && t[i + 1] === '"') { c += '"'; i++; } else if (x === '"') q = false; else c += x; } else if (x === '"') q = true; else if (x === sep) { rows.at(-1).push(c); c = ''; } else if (x === '\n') { rows.at(-1).push(c.replace(/\r$/, '')); c = ''; rows.push([]); } else c += x; } if (c) rows.at(-1).push(c); sheets = [['Data', rows]]; } else {
+  if (/^[ct]sv$/.test(ext)) { const t = await teks(blob), sep = ext === 'tsv' ? '\t' : (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',', rows = [[]]; let q = false, c = ''; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"' && t[i + 1] === '"') { c += '"'; i++; } else if (x === '"') q = false; else c += x; } else if (x === '"') q = true; else if (x === sep) { rows.at(-1).push(c); c = ''; } else if (x === '\n') { rows.at(-1).push(c.replace(/\r$/, '')); c = ''; rows.push([]); } else c += x; } if (c) rows.at(-1).push(c); sheets = potong(rows.filter((r) => r.some((c) => c.trim()))); } else {
     await script('exceljs.js'); const w = new window.ExcelJS.Workbook(); await w.xlsx.load(await blob.arrayBuffer()); sheets = [];
     w.eachSheet((s) => { const rows = []; s.eachRow((r) => { const l = []; r.eachCell({ includeEmpty: true }, (c) => { let v; try { v = c.value instanceof Date ? c.value.toLocaleDateString('id-ID') : typeof (c.value?.result ?? c.value) === 'number' ? (c.value.result ?? c.value).toLocaleString('id-ID') : c.text; } catch { v = ''; } l.push(v ?? ''); }); rows.push(l); }); if (rows.length) sheets.push([s.name, rows]); });
   }
   if (!sheets.length) throw new Error('Spreadsheet ini kosong.');
-  for (const [name, rows] of sheets) { box.append(P(name, 'h1'), h('table', null, h('tbody', null, rows.filter((r) => r.some((c) => String(c).trim())).map((r) => h('tr', null, r.map((c) => P(String(c), 'td'))))))); }
+  for (const [name, rows] of sheets) { box.append(P(name, 'h1'), h('table', null, h('tbody', null, rows.filter((r) => r.some((c) => String(c).trim())).map((r) => h('tr', null, r.map((c) => P(String(c), r === rows.judul ? 'th' : 'td'))))))); }
   return box;
+}
+/** CSV panjang dibagi per 300 baris supaya ringan dibaca. Baris judul diulang di tiap bagian. */
+function potong(rows) {
+  if (!rows.length) return []; const [judul, ...isi] = rows, out = []; let i = 0;
+  do { const l = isi.slice(i, i + 300), x = [judul, ...l]; x.judul = judul; out.push([isi.length > 300 ? `Baris ${i + 1} sampai ${i + l.length}` : 'Data', x]); i += 300; } while (i < isi.length);
+  return out;
 }
 export const dataUrl = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 
@@ -105,24 +123,37 @@ export async function askMeta(title, m = {}, ok = 'Buat ebook') {
 
 /** Bagi isi per judul besar menjadi bab. */
 function split(box, title) {
-  const tops = (t) => [...box.children].filter((x) => x.localName === t).length, tag = tops('h1') > 1 ? 'h1' : tops('h2') > 1 ? 'h2' : tops('h1') ? 'h1' : tops('h3') > 1 ? 'h3' : null, out = []; let cur = null;
+  const tops = (t) => [...box.children].filter((x) => x.localName === t).length, tag = tops('h1') > 1 ? 'h1' : tops('h2') > 1 ? 'h2' : tops('h1') ? 'h1' : tops('h3') > 1 ? 'h3' : null, out = []; let cur = null, len = 0, k = 1;
   for (const n of [...box.childNodes]) {
     if (n.nodeType !== 1 && !n.textContent.trim()) continue;
-    if (!cur || (n.localName === tag && !(cur.only && n.localName !== 'h1'))) { cur = { title: n.localName === tag ? n.textContent.trim().slice(0, 200) : title, box: h('div') }; out.push(cur); }
-    cur.box.append(n);
+    if (!cur || (n.localName === tag && !(cur.only && n.localName !== 'h1'))) { cur = { title: n.localName === tag ? n.textContent.trim().slice(0, 200) : title, box: h('div') }; out.push(cur); len = 0; k = 1; }
+    else if (len > 150000) { cur = { title: `${cur.title.replace(/ \(lanjutan \d+\)$/, '')} (lanjutan ${k++})`, box: h('div') }; out.push(cur); len = 0; } // bab yang sangat panjang berat dibuka di HP
+    len += n.textContent.length; cur.box.append(n);
   }
   return out.filter((c) => c.box.textContent.trim() || c.box.querySelector('img'));
+}
+/** Susun file teks, HTML, CSV, dan sejenisnya menjadi buku untuk dibaca, tanpa membuat file baru. */
+export async function susun(n, blob) {
+  const box = await bodyOf(n, blob); E.tidy(box); if (!box.textContent.trim() && !box.querySelector('img')) throw new Error('File ini kosong, jadi belum ada yang bisa dibaca.');
+  const b = E.blank({ title: splitExt(n.name)[0] }); for (const c of split(box, b.meta.title)) { await E.images(b, c.box); E.addChapter(b, c.title || 'Tanpa judul', c.box); }
+  return b;
+}
+/** Simpan hasil ubahan di folder yang sama. File dari folder asli perangkat hasilnya di Beranda, karena salinan kerjanya tersembunyi. */
+export async function taruh(n, name, blob) {
+  if (n.dev) { const x = await (await import('./folder.js')).tulis(n.induk, name, blob); changed(); return { ...x, letak: ` di folder ${n.induk.name}` }; }
+  const l = (await get('asal'))[n.id], luar = !!(l && (l.handle || l.uri)), x = await createFile(luar ? null : n.parent, name, blob); changed();
+  return { ...x, letak: luar ? ` di Beranda ${appName()}` : '' };
 }
 export async function toEpub(n) {
   const name = splitExt(n.name)[0], a = await askMeta(name); if (!a) return null;
   const t = toast('Membuat ebook…', { sticky: true });
   try {
-    const box = await bodyOf(n); E.tidy(box); if (!box.textContent.trim() && !box.querySelector('img')) throw new Error('File ini kosong, jadi belum ada yang bisa dijadikan ebook.');
+    const box = await bodyOf(n, n.dev && await isiFile(n)); E.tidy(box); if (!box.textContent.trim() && !box.querySelector('img')) throw new Error('File ini kosong, jadi belum ada yang bisa dijadikan ebook.');
     const b = E.blank(a.meta), parts = split(box, a.meta.title);
     for (const c of parts) { await E.images(b, c.box); E.addChapter(b, c.title || 'Tanpa judul', c.box); }
     if (a.cover) E.setCover(b, a.cover);
-    const x = await createFile(n.parent, name + '.epub', await E.save(b)); changed();
-    toast(`Ebook "${x.name}" dibuat, ${parts.length} bab`); return x;
+    const x = await taruh(n, name + '.epub', await E.save(b));
+    toast(`Ebook "${x.name}" dibuat${x.letak}, ${parts.length} bab`); return x;
   } finally { t.close(); }
 }
 export async function newBook(parent) {
@@ -145,16 +176,17 @@ async function whole(b, pics = true) {
   }
   return out;
 }
-export const FORMATS = [['docx', 'Dokumen Word (.docx)', 'file-text'], ['pdf', 'Cetak atau simpan PDF', 'printer'], ['html', 'Halaman web (.html)', 'file'], ['txt', 'Teks biasa (.txt)', 'sticky-note']];
+export const FORMATS = [['epub', 'Ebook EPUB (.epub)', 'book-open'], ['docx', 'Dokumen Word (.docx)', 'file-text'], ['pdf', 'Cetak atau simpan PDF', 'printer'], ['html', 'Halaman web (.html)', 'file'], ['txt', 'Teks biasa (.txt)', 'sticky-note']];
 export async function fromEpub(b, node, to) {
   const name = splitExt(node.name)[0], t = toast('Mengubah ebook…', { sticky: true });
   try {
+    if (to === 'epub') { const x = await taruh(node, name + '.epub', await E.save(b)); toast(`"${x.name}" dibuat${x.letak}`, { action: 'Buka', run: () => bukaHasil(x) }); return x; }
     const w = await whole(b, to !== 'txt');
     if (to === 'pdf') return printHTML(b.meta.title, E.CSS + '@page{size:A5;margin:16mm}body{font:11pt/1.55 Georgia,serif;margin:0}', w);
     let blob;
     if (to === 'docx') { w.querySelectorAll('section').forEach((s, i) => s.replaceWith(...(i ? [h('div', { 'data-pb': '1' })] : []), ...s.childNodes)); const [{ fromHtml }, { toOffice }] = await Promise.all([import('./doc.js'), import('./convert.js')]); blob = (await toOffice('doc', fromHtml(w.innerHTML), name)).blob; }
     if (to === 'html') blob = new Blob([`<!doctype html><html lang="${b.meta.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${b.meta.title.replace(/[<&]/g, ' ')}</title><style>${E.CSS}body{max-width:42em;margin:2em auto;padding:0 1em}</style>${w.innerHTML}</html>`], { type: 'text/html' });
     if (to === 'txt') { w.querySelectorAll('br').forEach((x) => x.replaceWith('\n')); w.querySelectorAll('p,h1,h2,h3,h4,li,tr,blockquote,div,section').forEach((x) => x.append('\n')); w.querySelectorAll('td').forEach((x) => x.append('\t')); blob = new Blob([w.textContent.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n']); }
-    const x = await createFile(node.parent, name + '.' + to, blob); changed(); toast(`"${x.name}" dibuat`, { action: 'Unduh', run: () => download(blob, x.name) }); return x;
+    const x = await taruh(node, name + '.' + to, blob); toast(`"${x.name}" dibuat${x.letak}`, { action: 'Unduh', run: () => download(blob, x.name) }); return x;
   } finally { t.close(); }
 }

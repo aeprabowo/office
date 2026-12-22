@@ -24,7 +24,7 @@ export async function pasteInto(clip, parent) {
 export async function moveNodes(ids, parent) { const r = await post('move', { ids, parent }); if (r.from?.length) pushUndo('memindahkan', async () => { for (const [id, p] of r.from) await post('move', { ids: [id], parent: p }); }); }
 
 /* ---------- arsip ---------- */
-export const isArchive = (n) => n.kind === 'file' && /\.(zip|tar|tar\.gz|tgz)$/i.test(n.name);
+export const isArchive = (n) => n.kind === 'file' && /\.(zip|tar|tar\.gz|tgz|rar|7z)$/i.test(n.name);
 export async function pack(ns, tar) {
   const { zip, tarball } = await import('./store.js'), ids = ns.map((n) => n.id), name = (ns.length === 1 ? (ns[0].kind === 'folder' ? ns[0].name : splitExt(ns[0].name)[0]) : 'Arsip') + (tar ? '.tar' : '.zip'), t = toast('Membuat arsip…', { sticky: true });
   try { const n = await createFile(ns[0].parent, name, await (tar ? tarball : zip)(ids)); pushUndo('membuat arsip', trashAll([n.id])); toast(`"${n.name}" dibuat`); } finally { t.close(); }
@@ -34,7 +34,7 @@ export async function unpack(n) {
   try {
     const files = await entries((await read(n.id)).blob, n.name); if (!files.length) throw new Error('Arsip ini kosong.');
     if (files.length > 5000) throw new Error('Arsip berisi lebih dari 5.000 file.');
-    const { node: root } = await post('mkdir', { parent: n.parent, name: n.name.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '') }), dirs = new Map([['', root.id]]);
+    const { node: root } = await post('mkdir', { parent: n.parent, name: n.name.replace(/\.(zip|tar|tar\.gz|tgz|rar|7z)$/i, '') }), dirs = new Map([['', root.id]]);
     const dirOf = async (l) => { let k = ''; for (const x of l) { const p = k; k += '/' + x; if (!dirs.has(k)) dirs.set(k, (await post('mkdir', { parent: dirs.get(p), name: x })).node.id); } return dirs.get(k); };
     let done = 0;
     for (const f of files) {
@@ -46,9 +46,30 @@ export async function unpack(n) {
   } finally { t.close(); }
 }
 const through = (blob, kind) => new Response(blob.stream().pipeThrough(new DecompressionStream(kind))).blob();
+/** RAR dan 7z dibuka dengan libarchive di latar belakang. */
+async function lewatLibarchive(blob, name) {
+  const { Archive } = await import('../vendor/libarchive.js'), w = new Worker(new URL('../vendor/libarchive.worker.js', import.meta.url), { type: 'module' });
+  const gagal = new Promise((_, no) => { w.onerror = (e) => { e.preventDefault(); no(new Error('Pembaca arsip gagal dimuat. Periksa koneksi.')); }; });
+  Archive.init({ getWorker: () => w });
+  try {
+    const main = async () => {
+      const a = await Archive.open(new File([blob], name)); let kunci = false; try { kunci = await a.hasEncryptedData(); } catch { /* isinya tidak terbaca: pesan di bawah */ }
+      if (kunci) throw new Error('Arsip ini dikunci kata sandi, belum bisa dibuka di sini.');
+      const out = [], jalan = (o, p) => { for (const [k, v] of Object.entries(o)) if (v instanceof File) out.push({ name: p + k, data: async () => v }); else if (v) jalan(v, p + k + '/'); };
+      let o; try { o = await a.extractFiles(); } catch (e) { console.error(e); throw new Error('Arsip ini rusak, dikunci kata sandi, atau memakai kompresi yang belum didukung.'); }
+      jalan(o, ''); if (!out.length) throw new Error('Arsip ini kosong, rusak, atau dikunci kata sandi.');
+      // RAR 5 selalu punya penutup. Bila tidak ada, filenya terpotong saat diunduh
+      const u = new Uint8Array(await blob.arrayBuffer()), ekor = String.fromCharCode(...u.slice(-4096)); if (u[6] === 1 && u[0] === 0x52 && !ekor.includes('\x1d\x77\x56\x51')) out.kurang = true;
+      return out;
+    };
+    return await Promise.race([main(), gagal]);
+  } finally { w.terminate(); }
+}
 export async function entries(blob, name) {
-  if (/\.(tar|tgz|tar\.gz)$/i.test(name)) {
-    if (!/\.tar$/i.test(name)) blob = await through(blob, 'gzip');
+  // jenis arsip dilihat dari isinya: banyak file .cbr yang sebenarnya ZIP, dan sebaliknya
+  const awal = String.fromCharCode(...new Uint8Array(await blob.slice(0, 6).arrayBuffer())); if (awal.startsWith('Rar!') || awal.startsWith('7z\xbc\xaf')) return lewatLibarchive(blob, name);
+  if (/\.(tar|tgz|tar\.gz|cbt)$/i.test(name) || String.fromCharCode(...new Uint8Array(await blob.slice(257, 262).arrayBuffer())) === 'ustar') {
+    if (awal.startsWith('\x1f\x8b')) blob = await through(blob, 'gzip');
     const out = [], dec = new TextDecoder(); let at = 0, long = '';
     while (at + 512 <= blob.size) {
       const b = new Uint8Array(await blob.slice(at, at + 512).arrayBuffer()), str = (o, n) => dec.decode(b.subarray(o, o + n)).replace(/\0[\s\S]*$/, ''); if (!b[0]) break;
@@ -77,11 +98,11 @@ export async function entries(blob, name) {
 }
 
 /* ---------- buka dengan ---------- */
-const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Catatan', 'sticky-note'], view: ['Penampil', 'eye'] };
-export function openWith(n) {
+const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Catatan', 'sticky-note'], view: ['Penampil', 'eye'], ebook: ['Baca sebagai ebook', 'book-open'], halaman: ['Pembaca halaman', 'book-open'] };
+export function openWith(n, run = async (a) => (await import('./apps.js')).openNode(n, a)) {
   const x = splitExt(n.name)[1], k = kindOf(n);
-  const l = k === 'pdf' ? ['pdf', 'pdflama'] : k === 'docx' ? ['documents'] : k === 'xlsx' ? (/csv|tsv/.test(x) ? ['spreadsheet', 'text'] : ['spreadsheet']) : k === 'pptx' ? ['presentation'] : k === 'text' ? ['text', ...(/^(txt|md|html?)$/.test(x) ? ['documents'] : [])] : ['image', 'video', 'audio'].includes(k) ? ['view'] : k === 'other' ? ['text'] : [];
-  return l.map((a) => ({ label: WITH[a][0], icon: WITH[a][1], run: async () => (await import('./apps.js')).openNode(n, a) }));
+  const l = k === 'pdf' ? ['pdf', 'pdflama'] : k === 'docx' ? ['documents'] : k === 'xlsx' ? (/csv|tsv/.test(x) ? ['spreadsheet', 'text', 'ebook'] : ['spreadsheet']) : k === 'pptx' ? ['presentation'] : k === 'text' ? ['text', ...(/^(txt|md|html?)$/.test(x) ? ['documents', 'ebook'] : [])] : ['image', 'video', 'audio'].includes(k) ? ['view'] : k === 'ebook' ? ['ebook'] : k === 'komik' || k === 'djvu' ? ['halaman'] : k === 'other' ? ['text'] : [];
+  return l.map((a) => ({ label: WITH[a][0], icon: WITH[a][1], run: () => run(a) }));
 }
 export const OLD = { doc: 'Word (.docx)', sheet: 'Excel (.xlsx)', slide: 'PowerPoint (.pptx)', board: 'papan tulis baru (.papan)' };
 export async function convertOld(ns) {

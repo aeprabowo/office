@@ -14,6 +14,8 @@ export const KINDS = {
   pdf: { label: 'PDF', icon: 'file-type', color: '#c23b3b', app: 'pdf' },
   board: { label: 'Papan tulis', icon: 'pen-tool', color: '#0f7c8a', app: 'board' },
   ebook: { label: 'Ebook', icon: 'book-open', color: '#9a5b13', app: 'ebook' },
+  komik: { label: 'Komik', icon: 'book-open', color: '#b5427e', app: 'halaman' },
+  djvu: { label: 'DjVu', icon: 'scan', color: '#5b6b2f', app: 'halaman' },
   image: { label: 'Gambar', icon: 'image', color: '#7a4fc4', app: 'view' },
   video: { label: 'Video', icon: 'film', color: '#b5427e', app: 'view' },
   audio: { label: 'Audio', icon: 'music', color: '#b5427e', app: 'view' },
@@ -22,8 +24,8 @@ export const KINDS = {
   other: { label: 'File', icon: 'file', color: '#6b7472' },
 };
 const EXT = {
-  doc: 'mdoc', sheet: 'msheet', slide: 'mslide', board: 'mboard', docx: 'docx docm dotx', xlsx: 'xlsx xlsm xltx csv tsv', pptx: 'pptx ppsx potx pptm', papan: 'papan', text: 'txt md json log xml html css js ini sql',
-  pdf: 'pdf', ebook: 'epub', image: 'png jpg jpeg gif webp bmp avif', video: 'mp4 webm mov', audio: 'mp3 wav ogg m4a', zip: 'zip rar 7z tar gz tgz',
+  doc: 'mdoc', sheet: 'msheet', slide: 'mslide', board: 'mboard', docx: 'docx docm dotx', xlsx: 'xlsx xlsm xltx csv tsv', pptx: 'pptx ppsx potx pptm', papan: 'papan', text: 'txt md json log xml html htm css js ini sql',
+  pdf: 'pdf', ebook: 'epub mobi azw azw3 kf8 prc', komik: 'cbz cbr cb7 cbt', djvu: 'djvu djv', image: 'png jpg jpeg gif webp bmp avif', video: 'mp4 webm mov', audio: 'mp3 wav ogg m4a', zip: 'zip rar 7z tar gz tgz',
 };
 const map = {};
 for (const [k, v] of Object.entries(EXT)) v.split(' ').forEach((e) => { map[e] = k; });

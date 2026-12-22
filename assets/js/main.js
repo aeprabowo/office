@@ -32,12 +32,14 @@ export const APPS = [
   { id: 'gaya', name: 'Personalisasi', icon: 'palette', color: '#a4508b', run: () => openTool('gaya') },
   { id: 'set', name: 'Pengaturan', icon: 'settings', color: '#5c6664', run: () => openTool('settings') },
 ];
+/** Di Android, jenis file ebook sering tidak dikenal pemilih file, jadi semua file ditampilkan. */
+const BUKU = /Android/.test(navigator.userAgent) ? '' : '.epub,.mobi,.azw,.azw3,.prc,.djvu,.djv,.cbz,.cbr,.cb7,.cbt,.txt,.md,.html,.htm,.csv';
 /** Pilih ebook yang ada, buat baru, atau ambil dari perangkat. */
 async function ebooks() {
-  const l = (await get('list', { view: 'all' })).items.filter((n) => n.kind === 'file' && kindOf(n) === 'ebook');
+  const l = (await get('list', { view: 'all' })).items.filter((n) => n.kind === 'file' && ['ebook', 'komik', 'djvu'].includes(kindOf(n)));
   const U = () => import('./ebook-ubah.js'); let form;
   const row = (i, t, s, f) => h('button', { type: 'button', onclick: () => { form.closest('form').done(); guard(f)(); } }, h('i', { style: '--c:#9a5b13' }, icon(i, 20)), h('span', null, h('b', null, t), h('small', null, s)));
-  form = h('div.ways', null, row('pencil', 'Tulis ebook baru', 'Mulai dari halaman kosong.', async () => (await U()).newBook(null)), row('file-output', 'Ubah file menjadi ebook', 'Word, PDF, PowerPoint, Excel, teks, atau halaman web.', convertPick), row('upload', 'Buka dari perangkat ini', 'File .epub.', async () => { const [f] = await pickFiles('.epub,application/epub+zip'); if (f) await openNode(await createFile(null, f.name, f)); }), l.map((n) => row('book-open', label(n).replace(/\.epub$/i, ''), when(n.opened || n.updated), () => openNode(n))));
+  form = h('div.ways', null, row('pencil', 'Tulis ebook baru', 'Mulai dari halaman kosong.', async () => (await U()).newBook(null)), row('file-output', 'Ubah file menjadi ebook', 'Word, PDF, PowerPoint, Excel, teks, atau halaman web.', convertPick), row('upload', 'Buka dari perangkat ini', 'EPUB, MOBI, AZW, AZW3, DJVU, komik CBR/CBZ, TXT, HTML, atau CSV.', async () => { const [f] = await pickFiles(BUKU); if (!f) return; const n = await createFile(null, f.name, f); await openNode(n, /\.(txt|md|html?|csv|tsv)$/i.test(n.name) ? 'ebook' : undefined); }), l.map((n) => row('book-open', label(n), when(n.opened || n.updated), () => openNode(n))));
   await dialog({ title: 'Ebook', body: form });
 }
 async function convertPick() { const [f] = await pickFiles('.docx,.pdf,.pptx,.xlsx,.csv,.txt,.md,.html,.htm'); if (!f) return; const n = await createFile(null, f.name, f), x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); }

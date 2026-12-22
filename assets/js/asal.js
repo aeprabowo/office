@@ -12,7 +12,7 @@ export const mark = async (b) => (crypto.subtle ? Array.from(new Uint8Array(awai
 const keep = (id, l) => post('asal', { id, link: Object.fromEntries(FIELDS.map((k) => [k, l[k]])) });
 
 /** src: { name, blob, handle } di komputer atau { name, blob, uri, write, keep } di HP. */
-export async function openOuter(src) {
+export async function openOuter(src, app) {
   if (/\.(gdoc|gsheet|gslides)$/i.test(src.name)) throw new Error(`"${src.name}" hanya tautan ke Google. Unduh dulu dari Google Drive sebagai Word, Excel, atau PowerPoint, lalu buka hasilnya.`);
   src.blob = new Blob([await src.blob.arrayBuffer()]); // salinan lepas: tetap terbaca walau file aslinya berubah atau dihapus
   if (/\.(aep|meja)$/i.test(src.name)) return receiveFile(src.blob);
@@ -31,7 +31,7 @@ export async function openOuter(src) {
     node = await createFile(pinjam ? (await post('mkdir', { parent: dir.id, name: Date.now().toString(36) })).node.id : dir.id, src.name, src.blob);
   }
   const l = await link(node, { handle: src.handle, uri: src.uri, name: src.name, at: src.at, write: src.write, keep: src.keep, sum: await mark(src.blob) });
-  await openNode(node);
+  await openNode(node, app);
   if (src.handle && await src.handle.queryPermission({ mode: 'readwrite' }) !== 'granted') ask(node.id, l);
 }
 /** Hubungkan file di ekoffice dengan file aslinya, supaya setiap simpanan ditulis ke sana juga. */

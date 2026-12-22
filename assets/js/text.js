@@ -1,5 +1,5 @@
 // Editor teks sederhana untuk catatan, .txt, .md, .csv, dan sejenisnya.
-import { h, printHTML } from './core.js';
+import { h, btn, guard, printHTML } from './core.js';
 import { FileSession, original } from './session.js';
 import { attach } from './ai-panel.js';
 import { plain } from './ai-format.js';
@@ -9,7 +9,9 @@ export async function open(node) {
   const t = h('textarea.plain', { spellcheck: false, 'aria-label': 'Isi teks', placeholder: 'Tulis di sini…', oninput: () => s.touch() });
   s.read = () => t.value;
   s.load = (x) => { t.value = x; };
-  s.more = () => [original(node), { label: 'Cetak atau simpan PDF', icon: 'printer', run: () => printHTML(node.name, 'pre{font:11pt/1.5 Consolas,monospace;white-space:pre-wrap}', h('pre', null, t.value)) }];
+  const buku = /\.(txt|md|html?|csv|tsv)$/i.test(node.name), baca = guard(async () => { await s.save(); await s.win.close(); await (await import('./apps.js')).openNode(s.node, 'ebook'); });
+  if (buku) s.win.extra.prepend(btn('book-open', 'Baca sebagai ebook', baca));
+  s.more = () => [buku && { label: 'Baca sebagai ebook', icon: 'book-open', run: baca }, original(node), { label: 'Cetak atau simpan PDF', icon: 'printer', run: () => printHTML(node.name, 'pre{font:11pt/1.5 Consolas,monospace;white-space:pre-wrap}', h('pre', null, t.value)) }];
   t.value = await s.text(); s.last = t.value;
   s.win.body.append(t);
   const put = (x, a, b) => { t.focus(); t.setSelectionRange(a, b); if (!document.execCommand('insertText', false, x)) { t.setRangeText(x, a, b, 'end'); s.touch(); } };
