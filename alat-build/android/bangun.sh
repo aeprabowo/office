@@ -6,7 +6,9 @@ set -e
 cd "$(dirname "$0")"; SINI=$PWD; APP=$(cd ../..; pwd); K=$(mktemp -d); trap 'rm -rf "$K"' EXIT
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 mkdir -p "$K/aset/www" "$K/kelas" "$K/stub" "$K/gen"
-tar -C "$APP" --exclude='*.gz' --exclude='./alat-build' --exclude='./data' --exclude='*.php' --exclude='*.apk' --exclude='./sw.js' --exclude='.htaccess' --exclude='./README.md' -cf - . | tar -C "$K/aset/www" -xf -
+tar -C "$APP" --exclude='*.gz' --exclude='./alat-build' --exclude='./data' --exclude='*.php' --exclude='*.apk' --exclude='./sw.js' --exclude='.htaccess' --exclude='./README.md' --exclude='./versi.json' -cf - . | tar -C "$K/aset/www" -xf -
+# halaman donasi dibuka di layar sendiri (Laman.java), jadi tidak ada situs lain yang boleh dibingkai
+sed -i "s# https://duit.andrieko.my.id##" "$K/aset/www/index.html"
 aapt package -f -m -J "$K/gen" -M AndroidManifest.xml -S res -I "$JAR"
 J8=$(ls -d /usr/lib/jvm/java-8-openjdk-*/bin | head -1)
 "$J8/javac" -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$K/stub" $(find stub -name '*.java')
@@ -17,3 +19,6 @@ aapt package -f -M AndroidManifest.xml -S res -A "$K/aset" -I "$JAR" --ignore-as
 zipalign -f -p 4 "$K/a.apk" "$K/b.apk"
 apksigner sign --ks "$KUNCI" --ks-pass "file:$SANDI" --min-sdk-version 24 --out "$APP/ekoffice.apk" "$K/b.apk"
 rm -f "$APP/ekoffice.apk.idsig"; ls -l "$APP/ekoffice.apk"
+# Keterangan untuk pembaruan otomatis di HP. Harus diunggah bersama ekoffice.apk.
+V() { sed -n "s/.*android:$1=\"\([^\"]*\)\".*/\1/p" AndroidManifest.xml | head -1; }
+printf '{"code":%s,"name":"%s","size":%s,"sha256":"%s"}\n' "$(V versionCode)" "$(V versionName)" "$(stat -c %s "$APP/ekoffice.apk")" "$(sha256sum "$APP/ekoffice.apk" | cut -d' ' -f1)" > "$APP/versi.json"; cat "$APP/versi.json"

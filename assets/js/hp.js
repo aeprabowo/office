@@ -76,4 +76,11 @@ export async function start({ openOuter, receiveCode }) {
   });
   addEventListener('eko-masuk', pull); await pull();
 }
+/* ---------- pembaruan aplikasi, dipakai perbarui.js ---------- */
+export const version = () => JSON.parse(A.versi());
+export const unmetered = () => A.hemat();
+export async function getJson(url) { const r = JSON.parse(await call((id) => A.http(id, url, '{"Cache-Control":"no-cache"}', ''))); if (r.http !== 200) throw new Error('Keterangan versi tidak ditemukan di server.'); return JSON.parse(r.body); }
+export async function fetchUpdate(url, v, step) { window.__maju = step; try { await call((id) => A.ambil(id, url, v.code, v.size, v.sha256)); } finally { delete window.__maju; } }
+/** true bila terpasang, false bila dibatalkan pengguna. Biasanya Android menutup aplikasi sebelum ini selesai. */
+export const install = async (v) => (await call((id) => A.perbarui(id, v.code, v.sha256))) === 'ok';
 export const setDefault = () => A.bawaan();

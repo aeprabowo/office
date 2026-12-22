@@ -59,6 +59,7 @@ public class Jembatan {
 
     Jembatan(Utama a) {
         this.a = a;
+        Pembaruan.rapikan(a);
         File[] sisa = a.getCacheDir().listFiles();
         if (sisa != null) for (File f : sisa) if (f.getName().startsWith("eko-")) f.delete();
     }
@@ -281,7 +282,7 @@ public class Jembatan {
         });
     }
 
-    private void balas(int id, boolean ok, String isi) { a.js("window.__eko(" + id + "," + ok + "," + JSONObject.quote(isi) + ")"); }
+    void balas(int id, boolean ok, String isi) { a.js("window.__eko(" + id + "," + ok + "," + JSONObject.quote(isi) + ")"); }
 
     private static void salin(InputStream i, OutputStream o) throws IOException {
         byte[] b = new byte[65536];
@@ -479,6 +480,47 @@ public class Jembatan {
     public void stop(int id) {
         final HttpURLConnection c = sambungan.remove(id);
         if (c != null) kerja.execute(new Runnable() { @Override public void run() { c.disconnect(); } });
+    }
+
+    /* ---------- pembaruan aplikasi dan halaman dari internet ---------- */
+
+    @JavascriptInterface
+    public String versi() throws JSONException {
+        android.content.pm.PackageInfo p = Pembaruan.ini(a);
+        return new JSONObject().put("code", p.versionCode).put("name", p.versionName).toString();
+    }
+
+    /** true bila internet yang dipakai tidak berbayar per data, biasanya WiFi. */
+    @JavascriptInterface
+    public boolean hemat() { return !((android.net.ConnectivityManager) a.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered(); }
+
+    @JavascriptInterface
+    public void ambil(final int id, final String alamat, final int kode, final int besar, final String sha) {
+        kerja.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    Pembaruan.ambil(a, alamat, kode, besar, sha, new Pembaruan.Maju() { @Override public void persen(int n) { a.js("window.__maju&&window.__maju(" + n + ")"); } });
+                    balas(id, true, "");
+                } catch (Exception e) { balas(id, false, e.getClass() == IOException.class ? e.getMessage() : "Unduhan pembaruan terputus. Coba lagi."); }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void perbarui(final int id, final int kode, final String sha) {
+        final Jembatan j = this;
+        kerja.execute(new Runnable() {
+            @Override public void run() {
+                try { Pembaruan.pasang(a.getApplicationContext(), kode, sha, j, id); }
+                catch (Exception e) { balas(id, false, e.getClass() == IOException.class ? e.getMessage() : "Android tidak bisa memasang pembaruan ini."); }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void laman(final String alamat, final String judul) {
+        if (alamat == null || !alamat.startsWith("https://")) return;
+        a.runOnUiThread(new Runnable() { @Override public void run() { a.laman(alamat, judul); } });
     }
 
     @JavascriptInterface

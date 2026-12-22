@@ -24,7 +24,7 @@ export function open(name) {
 
   async function app() {
     const inst = matchMedia('(display-mode: standalone)').matches, types = 'Word, Excel, PowerPoint, PDF, EPUB, CSV, teks, dan .aep', li = (...x) => h('li', null, ...x), out = [];
-    if (window.EkoHP) return [h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
+    if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
     out.push(h('h3', null, 'Di komputer ini'));
     if (inst) out.push(h('p', null, 'ekoffice sudah terpasang sebagai aplikasi.'));
     else if (state.install) out.push(h('p', null, 'Pasang dulu supaya ekoffice muncul di pilihan "Buka dengan".'), h('button.b.pri', { onclick: guard(async () => { const e = state.install; state.install = null; await e.prompt(); await e.userChoice; show(4); }) }, icon('download', 16), 'Pasang ekoffice'));

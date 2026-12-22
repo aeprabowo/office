@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.2.1-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.4-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -50,11 +50,21 @@ Tanpa pendaftaran dan tanpa kunci API. Pengiriman ke cloud dikerjakan aplikasi c
 
 `alat-build/android/bangun.sh` (Ubuntu, paket yang dibutuhkan tertulis di dalamnya). Naikkan `versionCode` di `AndroidManifest.xml` setiap versi. Kunci tanda tangan **tidak** ada di folder ini dan tidak boleh ikut ke GitHub. Simpan baik-baik: tanpa kunci yang sama, HP menolak pembaruan aplikasi.
 
+### Pembaruan otomatis di HP
+
+Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `assets/js/perbarui.js`, bisa diganti pengguna di Pengaturan > Aplikasi). Bila `code` di sana lebih besar, `ekoffice.apk` dari alamat yang sama diunduh, dicocokkan dengan `sha256`, lalu dipasang. `versi.json` dibuat oleh `bangun.sh`, jadi **selalu unggah `ekoffice.apk` dan `versi.json` bersamaan**.
+
+Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https://alamat-baru/"}` supaya HP yang sudah terpasang mengikuti ke alamat baru.
+
 ## Ebook
 
 - Membaca, mengedit, dan membuat **EPUB**: daftar isi, cari, penanda, ukuran huruf, bacakan, bab, gambar, sampul, info buku.
 - Menjadi ebook: Word, PDF, PowerPoint, Excel, CSV, teks, Markdown, HTML. Dari ebook: Word, PDF (lewat cetak), HTML, teks.
 - PDF hasil pindaian tidak punya teks, jadi perlu OCR dulu di editor PDF. Buku berpengaman (DRM) dan format Kindle (.mobi, .azw3) tidak didukung.
+
+## Donasi
+
+Menu Donasi membuka `duit.andrieko.my.id/donasi.php?p=ekoffice` di jendela ekoffice. Alamatnya ada di `assets/js/donasi.js` dan di `frame-src` pada `index.html` (dan `sed` di `alat-build/android/bangun.sh`); ganti semuanya bila berubah. Bila Anda memakai kode ini untuk situs sendiri, ganti dengan halaman donasi Anda.
 
 ## Data
 
@@ -96,7 +106,7 @@ Lewat http biasa, isi kiriman tidak dienkripsi di jaringan. Pakai HTTPS bila apl
 
 - `index.html` halaman utama, `api.php` titipan sementara untuk Kirim langsung dan `ai.php` penerus Expert AI (hanya dua ini yang butuh PHP), `sw.js` agar tetap terbuka saat server mati (hanya di localhost atau https)
 - `assets/js/` tampilan, tanpa proses build: `store.js` penyimpanan lokal dan paket pindahan, `transfer.js` pindah data, `main.js` desktop dan beranda HP, `wm.js` jendela, `files.js` pengelola file, `session.js` simpan otomatis, `doc.js`, `sheet.js`, `slide.js`, `pdf-edit.js`, `board.js`, `templates.js`, `ribbon.js` pita alat, `fonts.js` font, `ai.js` dan `ai-panel.js` asisten AI
-- `epub.js`, `ebook.js`, `ebook-ubah.js` ebook; `asal.js` file yang dibuka dari perangkat dan disimpan kembali; `awan.js` folder cloud; `hp.js` penghubung ke aplikasi Android
+- `epub.js`, `ebook.js`, `ebook-ubah.js` ebook; `asal.js` file yang dibuka dari perangkat dan disimpan kembali; `awan.js` folder cloud; `hp.js` penghubung ke aplikasi Android; `perbarui.js` pembaruan aplikasi Android
 - Nama lama "meja" sengaja dipertahankan pada basis data, header, dan beberapa nama berkas supaya data pengguna versi 2 tetap terbaca
 - `assets/vendor/` pustaka pihak ketiga (lihat `LISENSI.txt`), dibuat dari `alat-build/`
 

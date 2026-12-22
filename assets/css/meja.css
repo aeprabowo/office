@@ -134,6 +134,7 @@ body.dragging{user-select:none}body.dragging iframe{pointer-events:none}
 .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .tpls button{border:1px solid var(--ln);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:3px}.tpls button:hover{border-color:var(--c);background:var(--sf2)}.tpls .ic{color:var(--c);margin-bottom:6px}.tpls small{color:var(--mut)}
 .sw{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}.sw button{aspect-ratio:1;border-radius:9px;border:1px solid var(--ln);display:flex;align-items:center;justify-content:center}
+.donasi{position:relative;flex:1;height:100%;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--sf,#fff)}.donasi iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ways{display:grid;gap:10px;margin-top:12px}.ways button{display:flex;gap:14px;align-items:center;border:1px solid var(--ln);border-radius:12px;padding:14px}.ways button:hover{border-color:var(--pri);background:var(--sf2)}.ways .ic{color:var(--pri)}.ways b,.ways small{display:block}.ways small{color:var(--mut)}
 .code{display:flex;align-items:center;justify-content:center;gap:6px;font-size:23px;font-weight:700;letter-spacing:.05em;margin:12px 0;white-space:nowrap}
 .phone{text-align:center}.phone img{width:220px;max-width:100%;border-radius:10px;image-rendering:pixelated}.phone ol{text-align:left;padding-left:20px;margin:12px 0}.phone li{margin:5px 0}

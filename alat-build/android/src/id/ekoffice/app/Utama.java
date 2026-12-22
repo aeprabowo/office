@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.webkit.DownloadListener;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -37,6 +38,7 @@ public class Utama extends Activity {
     WebView web;
     Jembatan jembatan;
     private ValueCallback<Uri[]> pilih;
+    private Laman laman;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -60,6 +62,7 @@ public class Utama extends Activity {
         web.addJavascriptInterface(jembatan, "EkoHP");
         web.setWebViewClient(new Klien());
         web.setWebChromeClient(new Krom());
+        web.setDownloadListener(unduhan());
         setContentView(web);
         web.loadUrl(AWAL);
     }
@@ -69,6 +72,26 @@ public class Utama extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (jembatan.terima(i)) js("window.dispatchEvent(new Event('eko-masuk'))");
+    }
+
+    DownloadListener unduhan() {
+        return new DownloadListener() {
+            @Override public void onDownloadStart(String u, String agen, String sikap, String tipe, long besar) { if (u.startsWith("https://")) luar(Uri.parse(u)); }
+        };
+    }
+
+    WebChromeClient krom() { return new Krom(); }
+
+    /** Buka tautan dengan aplikasi lain. */
+    void luar(Uri u) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
+        catch (ActivityNotFoundException e) { pesan("Tidak ada aplikasi untuk membuka tautan ini."); }
+    }
+
+    void laman(String alamat, String judul) {
+        if (isFinishing() || laman != null && laman.isShowing()) return;
+        laman = new Laman(this, alamat, judul);
+        laman.show();
     }
 
     void js(final String kode) {
@@ -94,6 +117,7 @@ public class Utama extends Activity {
     @Override
     protected void onDestroy() {
         jembatan.tutup();
+        if (laman != null && laman.isShowing()) laman.dismiss();
         if (web != null) { ((ViewGroup) web.getParent()).removeView(web); web.destroy(); web = null; }
         super.onDestroy();
     }
@@ -138,7 +162,11 @@ public class Utama extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            if (!HOST.equals(u.getHost())) return null;
+            if (!HOST.equals(u.getHost())) {
+                // EkoHP terlihat dari semua bingkai, jadi situs lain tidak boleh dimuat sebagai bingkai di sini
+                String t = r.getRequestHeaders().get("Accept");
+                return !r.isForMainFrame() && t != null && t.contains("text/html") ? tidakAda() : null;
+            }
             String p = u.getPath();
             if (p == null || !p.startsWith("/office/") || p.contains("..")) return tidakAda();
             p = p.substring(8);
@@ -155,10 +183,7 @@ public class Utama extends Activity {
             Uri u = r.getUrl();
             String s = u.getScheme();
             if (HOST.equals(u.getHost()) || "about".equals(s) || "blob".equals(s) || "data".equals(s)) return false;
-            if ("http".equals(s) || "https".equals(s) || "mailto".equals(s) || "tel".equals(s)) {
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
-                catch (ActivityNotFoundException e) { pesan("Tidak ada aplikasi untuk membuka tautan ini."); }
-            }
+            if ("http".equals(s) || "https".equals(s) || "mailto".equals(s) || "tel".equals(s)) luar(u);
             return true;
         }
 
