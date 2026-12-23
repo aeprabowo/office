@@ -29,7 +29,7 @@
     [/^(.+?) \(((?:Ctrl|Alt|Shift|Cmd|F\d+|Esc|Tab|Enter|[A-Z])(?:[/+ ].*)?)\)$/, (m) => sub(m[1], (x) => `${x} (${m[2]})`)],
     [/^(.+?)(…|\.\.\.|:)$/, (m) => sub(m[1], (x) => x + m[2])],
     [/^Page (\d+) of (\d+)$/, (m) => `Halaman ${m[1]} dari ${m[2]}`], [/^Slide (\d+) of (\d+)$/, (m) => `Slide ${m[1]} dari ${m[2]}`],
-    [/^([\d.,]+) words?$/, (m) => `${m[1]} kata`], [/^([\d.,]+) characters?$/, (m) => `${m[1]} karakter`],
+    [/^([\d.,]+) of ([\d.,]+) (words?|characters?)$/, (m) => `${m[1]} dari ${m[2]} ${m[3][0] === 'w' ? 'kata' : 'karakter'}`], [/^([\d.,]+) words?$/, (m) => `${m[1]} kata`], [/^([\d.,]+) characters?$/, (m) => `${m[1]} karakter`],
     [/^Sends the whole document \((.+) words?\)\.$/, (m) => `Mengirim seluruh dokumen (${m[1]} kata).`],
     [/^(\d+) columns?, (\d+) rows?$/, (m) => `${m[1]} kolom, ${m[2]} baris`],
     [/^(\d+) × (\d+) table$/, (m) => `Tabel ${m[1]} × ${m[2]}`],

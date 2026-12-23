@@ -9,6 +9,15 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 3. Buka <http://localhost/office/>.
 4. Klik ikon HP di bilah atas untuk mendapatkan kode QR yang dibuka dari HP (WiFi yang sama).
 
+## Asisten AI di editor
+
+Asisten di Dokumen, Spreadsheet, dan Presentasi mengubah file yang sedang dibuka sesuai permintaan, dengan AI pilihan pengguna (Pengaturan > AI).
+
+- Dokumen: perubahan ditandai sebagai Lacak Perubahan atas nama "Asisten AI", lalu bisa diterima atau diurungkan sekaligus. Penghapusan besar ditanyakan dulu.
+- **Tambah file** di atas kotak pesan: AI membaca Word, Excel, PowerPoint, PDF (termasuk hasil pindai), teks, dan CSV. File dibaca di perangkat (`assets/js/berkas-teks.js`), hanya bagian yang diperlukan dikirim ke AI, dan file itu tidak diubah.
+- Asisten bisa membuat presentasi, dokumen, atau spreadsheet baru setelah kerangkanya disetujui (`assets/js/ai-berkas.js`).
+- `assets/js/ai-alat.js` menjalankan perintah AI dengan dua cara: fitur tools bila didukung, atau perintah tertulis di jawaban untuk Expert, model kecil, dan Mode Chat.
+
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).

@@ -1,6 +1,7 @@
 // Pengaturan AI: token Expert, daftar AI lain, uji sambungan.
 import { h, icon, btn, guard, toast, dialog, confirmBox, field } from './core.js';
 import { PROVIDERS, MAX, BUY, DONATE, config, saveConfig, listModels, test, expertEntry, nameOf } from './ai.js';
+import { ujiAlat } from './ai-alat.js';
 
 const secret = (v, ph) => { const i = h('input.f', { type: 'password', value: v || '', placeholder: ph, autocomplete: 'off', spellcheck: false }); return [i, btn('eye', 'Lihat atau sembunyikan', () => { i.type = i.type === 'password' ? 'text' : 'password'; })]; };
 const out = (url, label) => h('a.b', { href: url, target: '_blank', rel: 'noopener' }, icon('external-link', 15), label);
@@ -8,7 +9,7 @@ const out = (url, label) => h('a.b', { href: url, target: '_blank', rel: 'noopen
 /** Isi tab AI. redraw dipanggil setelah pengaturan berubah. */
 export function aiTab(redraw) {
   const c = config(), chatOn = c.list.some((e) => e.p === 'chat' && e.on !== false);
-  const [tok, eye] = secret(c.expert, 'eak_…'), say = h('p.aisay', { role: 'status' });
+  const [tok, eye] = secret(c.expert, 'eak_…'), say = h('p.aisay', { role: 'status' }), bisa = h('p.aisay', { role: 'status' });
   const model = h('select.f', { 'aria-label': 'Model Expert', onchange: () => saveConfig({ model: model.value }) }, h('option', { value: '' }, 'Model: otomatis'), c.model && h('option', { value: c.model, selected: true }, c.model));
   const fillModels = async () => { const l = await listModels(expertEntry(config().expert)); model.replaceChildren(h('option', { value: '' }, 'Model: otomatis'), ...l.map((m) => h('option', { value: m, selected: m === config().model }, m))); };
   const run = (el, f) => async (e) => { const b = e.currentTarget; b.disabled = true; el.className = 'aisay'; el.textContent = 'Menghubungi…'; try { el.textContent = await f(); el.classList.add('ok'); } catch (x) { el.textContent = x.message; el.classList.add('bad'); } finally { b.disabled = false; } };
@@ -27,6 +28,8 @@ export function aiTab(redraw) {
     h('h3', null, 'AI lain'), h('p.mut', null, chatOn ? 'Mode Chat sedang aktif, jadi Expert dan AI lain dilewati.' : c.expert && !c.skip ? 'Dipakai berurutan bila Expert gagal atau tokennya habis.' : 'Dipakai berurutan dari atas sampai ada yang menjawab.'),
     h('div.ailist', null, c.list.map(row)),
     h('button.b', { disabled: c.list.length >= MAX, onclick: guard(async () => { if (await edit(-1)) redraw(); }) }, icon('plus', 16), 'Tambah AI lain'),
+    h('h3', null, 'Asisten di editor'), h('p.mut', null, 'Asisten di Dokumen, Spreadsheet, dan Presentasi mengubah file yang sedang dibuka sesuai permintaan Anda. Uji ini memastikan AI yang aktif bisa melakukannya.'),
+    h('div.srow', null, h('button.b', { type: 'button', onclick: run(bisa, async () => { saveTok(); return ujiAlat(); }) }, 'Uji kemampuan mengubah file')), bisa,
     h('h3', null, 'Privasi'), h('p.mut', null, 'Token dan key disimpan di browser ini saja dan tidak ikut dalam file .aep maupun kirim langsung. Saat AI dipakai, permintaan dan isi file yang dibaca dikirim ke penyedia AI yang Anda pilih. Untuk isi yang rahasia, pakai AI lokal.'),
   ];
 }

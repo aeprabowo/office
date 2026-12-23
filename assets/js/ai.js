@@ -48,7 +48,7 @@ export const ready = () => chain().length > 0;
 const here = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const abort = () => Object.assign(new Error('Dibatalkan'), { cancelled: true });
 /** Satu permintaan. Hasil: {http, data, raw, net}. Gagal sambung tidak dilempar sebagai galat. */
-async function send(e, body, signal) {
+export async function send(e, body, signal) {
   if (window.EkoHP) try { return await (await import('./hp.js')).ai(e, body, signal); } catch (x) { if (signal?.aborted) throw abort(); throw x; }
   // Di localhost, server dan perangkat adalah komputer yang sama, jadi lewat PHP dan tidak perlu izin CORS.
   if (e.p === 'lokal' && !here()) {
@@ -66,11 +66,11 @@ async function send(e, body, signal) {
     return j.error ? { http: 0, own: j.error } : j;
   } catch (x) { if (signal?.aborted) throw abort(); return { http: 0, own: r ? `Server ${appName()} tidak bisa menjalankan ai.php. Fitur AI selain Mode Chat butuh PHP.` : `Server ${appName()} tidak bisa dihubungi. Periksa sambungan.` }; }
 }
-function detail(r) {
+export function detail(r) {
   const d = r.data, x = Array.isArray(d) ? d[0]?.error : d?.error;
   return String((typeof x === 'string' ? x : x?.message) || d?.message || d?.detail || r.raw || '');
 }
-function explain(e, r) {
+export function explain(e, r) {
   if (r.own) return r.own;
   const n = nameOf(e), ex = e.p === 'expert', local = ['lokal', 'server', 'custom'].includes(e.p);
   let m = detail(r);
@@ -92,7 +92,7 @@ function explain(e, r) {
   if (r.http === 200) return `🧭 ${n} membalas dengan data yang tidak dikenal. Periksa alamat AI di pengaturan.`;
   return `⚠️ ${n} menolak permintaan (kode ${r.http}).${t}`;
 }
-const tooBig = (r, m) => r.http === 413 || (r.http >= 400 && /too large|too long|reduce|context.?(length|size|window)|maximum context|too many tokens|max_(completion_)?tokens/i.test(m));
+export const tooBig = (r, m) => r.http === 413 || (r.http >= 400 && /too large|too long|reduce|context.?(length|size|window)|maximum context|too many tokens|max_(completion_)?tokens/i.test(m));
 
 /* ---------- model ---------- */
 const models = new Map(), sig = (e) => e.p + e.url + e.k;
@@ -110,33 +110,43 @@ export async function listModels(e, signal) {
   models.set(s, ids);
   return ids;
 }
-const pick = async (e, signal) => { if (e.m) return e.m; const l = await listModels(e, signal), f = PROVIDERS[e.p]?.prefer; return (f && l.find((x) => f.test(x))) || l[0]; };
+export const pick = async (e, signal) => { if (e.m) return e.m; const l = await listModels(e, signal), f = PROVIDERS[e.p]?.prefer; return (f && l.find((x) => f.test(x))) || l[0]; };
 
 /* ---------- percakapan ---------- */
-const sleep = (s, signal) => new Promise((ok, no) => { const t = setTimeout(ok, s * 1000); signal?.addEventListener('abort', () => { clearTimeout(t); no(abort()); }, { once: true }); });
-const clean = (s) => s.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
+export const sleep = (s, signal) => new Promise((ok, no) => { const t = setTimeout(ok, s * 1000); signal?.addEventListener('abort', () => { clearTimeout(t); no(abort()); }, { once: true }); });
+export const clean = (s) => s.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
 const join = (a, b) => (!a ? b.trimStart() : /^\s|^[.,;:!?)\]]/.test(b) || /\s$/.test(a) ? a + b : a + ' ' + b);
-function waitFor(m, n) {
+/** Sambung potongan jawaban apa adanya. Bagian yang diulang AI di awal sambungan dibuang. */
+export function sambung(a, b) {
+  if (!a) return b;
+  b = b.replace(/^\s*```[a-z]*\s*\n/i, '');
+  for (let n = Math.min(200, a.length, b.length); n > 7; n--) if (a.endsWith(b.slice(0, n))) return a + b.slice(n);
+  return a + b;
+}
+export function waitFor(m, n) {
   const x = /try again in\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i.exec(m), s = x && (+(x[1] || 0) * 60 + +(x[2] || 0));
   return s ? Math.ceil(s) + 1 : 3 * n;
 }
 /** Potong pesan terpanjang selain instruksi, untuk model dengan batas kecil. */
 function shrink(msgs, k) {
-  let at = -1; msgs.forEach((m, i) => { if (m.content.length > (msgs[at]?.content.length || 2000)) at = i; });
+  let at = -1; msgs.forEach((m, i) => { if (m.role !== 'system' && m.content.length > (msgs[at]?.content.length || 2000)) at = i; });
+  if (at < 0) msgs.forEach((m, i) => { if (m.content.length > (msgs[at]?.content.length || 2000)) at = i; });
   return at < 0 ? null : msgs.map((m, i) => (i === at ? { ...m, content: m.content.slice(0, Math.max(1500, Math.floor(m.content.length * k))) + '\n\n[sebagian isi dipotong agar muat]' } : m));
 }
-const caps = new Map(), noTemp = new Set();
-async function one(e, input, { signal, onstatus, max = 6000, tries = 3, more = 8, patient }) {
+const caps = new Map(), noTemp = new Set(), noEffort = new Set();
+/** mentah: jawaban berisi blok JSON, jadi sambungannya tidak boleh ditambahi spasi. */
+export async function one(e, input, { signal, onstatus, max = 6000, tries = 3, more = 8, patient, mentah }) {
   const model = await pick(e, signal), id = e.url + model;
-  let base = input, msgs = input, out = '', left = more, fails = 0, limit = Math.min(max, PROVIDERS[e.p]?.max || max, caps.get(id) || (e.p === 'expert' ? 900 : max)), cut = false;
+  let base = input, msgs = input, out = '', left = more, fails = 0, limit = Math.min(max, PROVIDERS[e.p]?.max || max, caps.get(id) || (e.p === 'expert' ? (/gpt-oss/i.test(model) ? 2000 : 900) : max)), cut = false;
   for (let guard = 0; guard < 40; guard++) {
     onstatus?.(out ? `${nameOf(e)} melanjutkan tulisan…` : `${nameOf(e)} sedang menulis…`, clean(out));
     const body = { model, messages: msgs, [e.p === 'openai' ? 'max_completion_tokens' : 'max_tokens']: limit };
     if (!noTemp.has(id) && e.p !== 'claude' && !/^(o\d|gpt-5)/i.test(model)) body.temperature = 0.4;
+    if (/gpt-oss/i.test(model) && !noEffort.has(id)) body.reasoning_effort = 'low'; // tanpa ini sebagian besar jatah kata habis untuk berpikir
     const r = await send(e, body, signal), ch = r.data?.choices?.[0], m = detail(r);
     if (r.http === 200 && ch) {
       let t = ch.message?.content ?? ch.text ?? ''; if (Array.isArray(t)) t = t.map((x) => x.text || '').join('');
-      out = join(out, t);
+      out = mentah ? sambung(out, t) : join(out, t);
       if (ch.finish_reason !== 'length') { if (!clean(out)) throw new Error(`📭 ${nameOf(e)} mengirim jawaban kosong. Coba lagi, atau pilih model lain.`); return { text: clean(out), by: nameOf(e), model, cut }; }
       if (!clean(out) || !t.trim()) { if (limit < max) { limit = Math.min(max, limit * 2); out = ''; if (--left > 0) continue; } throw new Error(`📏 Jatah token ${nameOf(e)} habis sebelum sempat menulis. Pilih model lain.`); }
       if (left-- <= 0) return { text: clean(out), by: nameOf(e), model, cut: true };
@@ -144,6 +154,7 @@ async function one(e, input, { signal, onstatus, max = 6000, tries = 3, more = 8
       fails = 0; continue;
     }
     if (/temperature/i.test(m) && !noTemp.has(id)) { noTemp.add(id); continue; }
+    if (r.http >= 400 && r.http < 500 && /reasoning/i.test(m) && !noEffort.has(id)) { noEffort.add(id); continue; }
     if (tooBig(r, m) && fails++ < 6) {
       const lim = +(/Limit\s*:?\s*(\d+)/i.exec(m)?.[1] || 0), want = +(/Requested\s*:?\s*(\d+)/i.exec(m)?.[1] || 0);
       if (/output tokens? (per minute|limit|exceed)|\bOTPM\b/i.test(m) && lim && limit > lim - 24) { limit = Math.max(64, lim - 24); caps.set(id, limit); continue; }
@@ -170,30 +181,6 @@ export async function ask(messages, opt = {}) {
   for (const e of list) { try { return await one(e, messages, { ...opt, patient: list.length === 1 }); } catch (x) { if (x.cancelled) throw x; notes.push(x.message); } }
   throw new Error(notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0]);
 }
-/** Percakapan dari editor Office: boleh berisi gambar dan alat (tools) berformat OpenAI. Hasil: {text, calls, cut}. */
-export async function chat(messages, { tools, max = 4096, signal } = {}) {
-  const plain = !tools?.length && messages.every((m) => typeof m.content === 'string');
-  if (plain) return ask(messages, { signal, max: Math.min(max || 6000, 8000) });
-  const list = chain();
-  if (!list.length) throw new Error('AI belum diatur. Isi token Expert atau pilih AI lain di Pengaturan ekoffice, bagian AI.');
-  if (list[0].p === 'chat') throw new Error('Asisten di editor ini tidak bisa memakai Mode Chat. Isi token Expert atau API key di Pengaturan ekoffice, bagian AI.');
-  // cache_control dan sejenisnya hanya dikenal layanan Puter
-  const msgs = messages.map((m) => ({ role: m.role, content: Array.isArray(m.content) ? (m.content.every((c) => c.type === 'text') ? m.content.map((c) => c.text).join('\n') : m.content.map((c) => (c.type === 'text' ? { type: 'text', text: c.text } : c.type === 'image' && c.source ? { type: 'image_url', image_url: { url: `data:${c.source.media_type};base64,${c.source.data}` } } : c))) : m.content ?? null, ...(m.tool_calls && { tool_calls: m.tool_calls }), ...(m.tool_call_id && { tool_call_id: m.tool_call_id }) }));
-  const defs = tools?.map((t) => ({ type: 'function', function: { name: t.function?.name || t.name, description: t.function?.description || t.description, parameters: t.function?.parameters || t.input_schema || { type: 'object', properties: {} } } })), notes = [];
-  for (const e of list) try {
-    const model = await pick(e, signal); let limit = Math.min(max || 4096, PROVIDERS[e.p]?.max || 16000), fails = 0;
-    for (let guard = 0; guard < 10; guard++) {
-      const r = await send(e, { model, messages: msgs, [e.p === 'openai' ? 'max_completion_tokens' : 'max_tokens']: limit, ...(defs?.length && { tools: defs }) }, signal), ch = r.data?.choices?.[0], m = detail(r);
-      if (r.http === 200 && ch) { const c = ch.message?.content; return { text: clean(Array.isArray(c) ? c.map((x) => x.text || '').join('') : c || ''), calls: ch.message?.tool_calls || [], cut: ch.finish_reason === 'length' }; }
-      if (tooBig(r, m) && limit > 900) { limit = Math.max(900, limit >> 1); continue; }
-      if ((r.http === 429 || r.http >= 500) && fails++ < 2) { const s = waitFor(m, fails); if (s <= 30) { await sleep(s, signal); continue; } }
-      if (defs?.length && r.http === 400 && /tool|function/i.test(m)) throw new Error(`🧩 Model ${model} dari ${nameOf(e)} tidak mendukung asisten yang bisa mengubah file. Pilih model lain di Pengaturan ekoffice, bagian AI.`);
-      throw new Error(explain(e, r));
-    }
-    throw new Error(`⚠️ ${nameOf(e)} tidak selesai menjawab.`);
-  } catch (x) { if (x.cancelled) throw x; notes.push(x.message); }
-  throw new Error(notes.join('\n'));
-}
 /** Uji satu penyedia. */
 export async function test(e) {
   const x = { ...e, url: e.url || PROVIDERS[e.p]?.url || EXPERT.url }, t = Date.now();
@@ -208,7 +195,7 @@ function oneText(msgs) {
   const sys = msgs.filter((m) => m.role === 'system'), rest = msgs.filter((m) => m.role !== 'system'), last = rest.pop();
   return [sys.length && '### INSTRUKSI\n' + sys.map((m) => m.content).join('\n\n'), rest.length && '### PERCAKAPAN SEBELUMNYA\n' + rest.map((m) => (m.role === 'assistant' ? 'AI:\n' : 'PENGGUNA:\n') + m.content).join('\n\n'), '### TUGAS\n' + last.content, '### CATATAN\nTulis jawabannya saja, tanpa kalimat pembuka atau penutup. Ikuti format yang diminta.'].filter(Boolean).join('\n\n');
 }
-async function manual(msgs, { signal }) {
+export async function manual(msgs, { signal }) {
   const prompt = oneText(msgs), ans = h('textarea.f.ta', { rows: 7, placeholder: 'Tempel seluruh jawaban AI di sini', 'aria-label': 'Jawaban AI' });
   const go = ([, url, q]) => { window.open(q && prompt.length < 5000 ? q + encodeURIComponent(prompt) : url, '_blank', 'noopener'); copyText(prompt); };
   const body = h('div.mchat', null,

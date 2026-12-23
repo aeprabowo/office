@@ -4,6 +4,7 @@ import { Win, windows } from './wm.js';
 import { pickFolder, fileIcon, versionsDialog } from './files.js';
 import { sendDialog } from './transfer.js';
 import { KINDS, kindOf, label } from './types.js';
+import { chain } from './ai.js';
 
 export const APPS = {
   documents: { kind: 'docx', name: 'Dokumen', ext: '.docx' }, spreadsheet: { kind: 'xlsx', name: 'Spreadsheet', ext: '.xlsx' },
@@ -18,12 +19,12 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   if (tamu) win.setTitle(tamu.nama);
   let real = false, cur = node?.id;
   const load = h('div.eload', null, h('span.spin'), h('p', null, 'Membuka ' + a.name + '…')), frame = h('iframe.oframe', { title: a.name, allow: 'clipboard-read; clipboard-write; fullscreen; microphone; camera; local-fonts; display-capture' });
-  const host = {
+  const host = { app,
     user: state.prefs.name || 'Pengguna', tamu: !!tamu, net: () => import('./sambung.js'), changed, items: null, theme: { light: 'light', dark: 'dark' }[state.prefs.theme] || 'system', parent: node?.parent ?? parent, error: (e) => toast(e.message || 'Gagal menyimpan', { kind: 'err' }),
     title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
     focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
     pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
-    ai: async (m, o) => (await import('./ai.js')).chat(m, o), about,
+    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
   };
   const items = async (n) => { host.items = [{ path: await pathOf(n), name: n.name, size: n.size, uid: n.id, is_dir: false }]; };
   if (node) await items(node);
@@ -54,6 +55,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   };
   const t0 = Date.now(), tick = setInterval(() => { if (Date.now() - t0 > 15000 || frame.contentDocument?.querySelector('[role=toolbar], [role=tablist], [role=menubar], main, nav')) { clearInterval(tick); load.remove(); } }, 150);
   win.el.classList.add('owin');
+  if (['documents', 'spreadsheet', 'presentation'].includes(app)) frame.addEventListener('load', guard(async () => { if (/\/editor\//.test(frame.contentWindow?.location.pathname || '')) (await import('./ai-berkas.js')).pasang(host, frame, (accept) => pickOpen({ accept, tanpaAmbil: true })); }));
   frame.src = url;
   win.body.append(frame, load);
   if (app === 'pdf' && node && !tamu) CT = await (await import('./catatan-pdf.js')).pasang(win, node, frame).catch((e) => { console.error(e); return null; });
@@ -63,7 +65,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
 async function pathOf(n) { const { path } = await get('list', { view: 'folder', id: n.parent || 0 }); return '/' + [...path.map((p) => p.name), n.name].join('/'); }
 
 /** Pilih file yang ada, atau ambil dari perangkat. accept: '.docx' atau ['.png', 'image/*']. */
-async function pickOpen({ accept } = {}) {
+async function pickOpen({ accept, tanpaAmbil } = {}) {
   const want = [accept].flat(2).filter(Boolean).flatMap((x) => String(x).split(',')).map((x) => x.trim().toLowerCase()), fits = (n) => !want.length || want.some((x) => (x.startsWith('.') ? n.name.toLowerCase().endsWith(x) : x.startsWith('image') ? kindOf(n) === 'image' : true));
   let at = null, form;
   const path = h('div.crumbs'), box = h('div.pick');
@@ -74,8 +76,8 @@ async function pickOpen({ accept } = {}) {
     box.replaceChildren(...(l.length ? l.map((n) => h('button', { type: 'button', onclick: () => { if (n.kind === 'folder') { at = n.id; load(); } else form.closest('form').done(n.id); } }, fileIcon(n, 18), n.name)) : [h('p.mut', null, 'Tidak ada file yang cocok di folder ini.')]));
   });
   const dev = h('button.b', { type: 'button', onclick: guard(async () => { const [f] = await pickFiles(want.join(',')); if (f) { const n = await createFile(at, f.name, f); form.closest('form').done(n.id); } }) }, icon('upload', 16), 'Ambil dari perangkat');
-  form = h('div', null, path, box, dev); load();
-  return (await dialog({ title: 'Buka file', body: form, buttons: [{ label: 'Batal' }] })) || null;
+  form = h('div', null, path, box, !tanpaAmbil && dev); load();
+  return (await dialog({ title: tanpaAmbil ? 'Pilih file' : 'Buka file', body: form, buttons: [{ label: 'Batal' }] })) || null;
 }
 async function pickSave(name, parent) {
   let at = parent; if (at && (await get('list', { view: 'folder', id: at })).path[0]?.name === '.perangkat') at = null;

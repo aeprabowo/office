@@ -1,0 +1,25 @@
+/* Baris "Tambah file" dan kemajuan di panel asisten editor. Warnanya mengikuti tema editor. */
+.eko-berkas { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; font-size: 12.5px; line-height: 1.4; color: inherit; min-width: 0; }
+.eko-berkas p { margin: 0; }
+.eko-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.eko-chip, .eko-tambah { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 28px; box-sizing: border-box; padding: 2px 9px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.eko-chip { background: color-mix(in srgb, currentColor 6%, transparent); padding-right: 3px; }
+.eko-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.eko-chip small { opacity: .7; white-space: nowrap; }
+.eko-chip svg, .eko-tambah svg { flex: none; }
+.eko-chip button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; flex: none; }
+.eko-tambah { cursor: pointer; }
+.eko-tambah:hover, .eko-chip button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.eko-saran { display: flex; flex-wrap: wrap; gap: 6px; }
+.eko-saran:empty { display: none; }
+.eko-saran button { min-height: 28px; padding: 2px 10px; border: 1px dashed color-mix(in srgb, currentColor 32%, transparent); border-radius: 999px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.eko-saran button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.eko-siapa { opacity: .72; font-size: 11.5px; }
+.eko-status { display: flex; align-items: center; gap: 7px; }
+.eko-status[hidden], .eko-siapa[hidden] { display: none; }
+.eko-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; animation: eko-denyut 1.2s ease-in-out infinite alternate; }
+@keyframes eko-denyut { from { opacity: .25 } to { opacity: .9 } }
+@media (pointer: coarse) { .eko-chip, .eko-tambah, .eko-saran button { min-height: 38px; } .eko-chip button { width: 34px; height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .eko-status::before { animation: none; } }
+.eko-fab { display: none; }
+@media (max-width: 700px) { .eko-fab:not([hidden]) { position: fixed; right: 14px; bottom: 112px; z-index: 30; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid #0f6b3f55; border-radius: 50%; background: #fff; color: #0f6b3f; box-shadow: 0 4px 14px rgb(0 0 0 / .22); } }

@@ -29,7 +29,7 @@ if (!process.argv[3] || process.argv[3] === 'pdf') {
   if (js.split('gzip:!0').length !== 2) throw new Error('Pengaturan gzip OCR berubah');
   writeFileSync(eng, js.replace('gzip:!0', 'gzip:!1')); for (const f of readdirSync(lang)) { writeFileSync(join(lang, f.replace(/\.gz$/, '')), gunzipSync(readFileSync(join(lang, f)))); rmSync(join(lang, f)); }
 }
-let total = 0; const daftar = ['sdk.js', 'kamus.js', 'bahasa.js', 'tema.css', 'kosong/kosong.docx', 'kosong/kosong.xlsx', 'kosong/kosong.pptx'];
+let total = 0; const daftar = ['sdk.js', 'kamus.js', 'bahasa.js', 'tema.css', 'asisten.css', 'kosong/kosong.docx', 'kosong/kosong.xlsx', 'kosong/kosong.pptx'];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else { total += statSync(p).size; if (/\.(js|mjs|css|html)$/.test(f) && !/ocr|openjpeg|quickjs|zh-Hans/.test(p) || /(Carlito-(Regular|Bold)|NotoSans(-Regular)?|NotoSans-Bold)\.ttf$/.test(f)) daftar.push(p.slice(out.length).replace(/\\/g, '/')); if (/\.(js|mjs|css|json|wasm)$/.test(f) && statSync(p).size > 20000) writeFileSync(p + '.gz', gzipSync(readFileSync(p), { level: 9 })); } } };
 for (const a of Object.keys(NAMA)) walk(join(out, a));
 writeFileSync(join(out, 'daftar.json'), JSON.stringify(daftar));
