@@ -9,8 +9,11 @@ const JENIS = [
     'logo' => ['Logo aplikasi', 'Logo ekoffice diganti sementara, lalu kembali sendiri. Hanya satu logo dalam satu waktu.'],
     'nama' => ['Nama aplikasi', 'Nama ekoffice diganti sementara, lalu kembali sendiri. Hanya satu nama dalam satu waktu.'],
     'tulisan' => ['Tulisan berjalan', 'Tampil di bilah atas pada komputer, dan di bawah nama aplikasi pada HP. Misalnya: Aplikasi ini disponsori oleh ...'],
-    'kartu' => ['Kartu iklan', 'Kartu bergambar di layar utama. Tidak menutupi dokumen.'],
+    'kartu' => ['Kartu iklan', 'Kartu berisi gambar, GIF, atau video singkat di layar utama. Tidak menutupi dokumen.'],
 ];
+const MAKS_VIDEO = 5 * 1048576;
+const MAKS_GERAK = 3 * 1048576; // GIF dan WebP bergerak
+const DETIK_VIDEO = 30;
 const LAMA_MASUK = 4 * 3600;
 const MAKS_GAGAL = 8; // per alamat internet, dalam 15 menit
 $lokal = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
@@ -22,7 +25,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: same-origin');
-header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function teks($s, int $n): string { return mb_substr(trim(preg_replace('/[\p{C}<>\s]+/u', ' ', is_string($s) ? $s : '') ?? ''), 0, $n); }
@@ -64,7 +67,7 @@ function gambar(string $kolom, bool $persegi): string
 {
     $u = $_FILES[$kolom] ?? null;
     if (!$u || ($u['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return '';
-    if ($u['error'] !== UPLOAD_ERR_OK || $u['size'] > 8 * 1048576) throw new InvalidArgumentException('Gambar gagal diunggah. Paling besar 8 MB.');
+    if ($u['error'] !== UPLOAD_ERR_OK || $u['size'] > 8 * 1048576) throw new InvalidArgumentException('Gambar gagal diunggah. Paling besar ' . round(min(8 * 1048576, batasUnggah()) / 1048576, 1) . ' MB.');
     if (!function_exists('imagecreatefromstring')) throw new RuntimeException('Server belum mengaktifkan GD untuk mengolah gambar.');
     [$w, $h, $jenis] = @getimagesize($u['tmp_name']) ?: [0, 0, 0];
     if (!in_array($jenis, [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) throw new InvalidArgumentException('Gambar harus PNG, JPG, atau WebP.');
@@ -100,6 +103,50 @@ function gambar(string $kolom, bool $persegi): string
     if ($x === '' || strlen($x) > 700000) throw new InvalidArgumentException('Gambar ini terlalu besar. Pakai gambar yang lebih sederhana.');
     return "data:image/$m;base64," . base64_encode($x);
 }
+/** Batas unggah dari pengaturan PHP di server, dalam byte. */
+function batasUnggah(): int
+{
+    $l = [];
+    foreach (['upload_max_filesize', 'post_max_size'] as $k) {
+        $v = trim((string)ini_get($k));
+        $n = (float)$v * (['K' => 1024, 'M' => 1048576, 'G' => 1073741824][strtoupper(substr($v, -1))] ?? 1);
+        if ($n > 0) $l[] = (int)$n;
+    }
+    return $l ? min($l) : PHP_INT_MAX;
+}
+/** Simpan video, GIF, atau WebP bergerak apa adanya setelah jenisnya dikenali dari isinya. null bila unggahannya gambar diam atau kosong. */
+function media(string $kolom): ?array
+{
+    $u = $_FILES[$kolom] ?? null;
+    if (!$u || $u['error'] === UPLOAD_ERR_NO_FILE) return null;
+    if ($u['error'] === UPLOAD_ERR_INI_SIZE) throw new InvalidArgumentException('Berkas melebihi batas unggah server (' . round(batasUnggah() / 1048576, 1) . ' MB).');
+    if ($u['error'] !== UPLOAD_ERR_OK) throw new InvalidArgumentException('Berkas gagal diunggah. Coba sekali lagi.');
+    $isi = (string)file_get_contents($u['tmp_name'], false, null, 0, MAKS_VIDEO + 1);
+    $e = '';
+    if (substr($isi, 4, 4) === 'ftyp') $e = substr($isi, 8, 4) === 'qt  ' ? 'mov' : 'mp4';
+    elseif (str_starts_with($isi, "\x1A\x45\xDF\xA3")) $e = str_contains(substr($isi, 0, 64), 'webm') ? 'webm' : 'mkv';
+    elseif (preg_match('/^GIF8[79]a/', $isi) && preg_match_all('/\x21\xF9\x04.{4}\x00/s', $isi) > 1) $e = 'gif';
+    elseif (str_starts_with($isi, 'RIFF') && substr($isi, 8, 4) === 'WEBP' && str_contains(substr($isi, 12, 64), 'ANIM')) $e = 'webp';
+    if ($e === '') {
+        if (str_starts_with((string)$u['type'], 'video/')) throw new InvalidArgumentException('Video harus MP4 atau WebM.');
+        return null;
+    }
+    if (!isset(MEDIA[$e])) throw new InvalidArgumentException('Video harus MP4 atau WebM. Ubah dulu videonya, misalnya dengan aplikasi pengedit video di HP.');
+    $video = str_starts_with(MEDIA[$e], 'video/');
+    $maks = $video ? MAKS_VIDEO : MAKS_GERAK;
+    if ($u['size'] > $maks) throw new InvalidArgumentException(($video ? 'Video' : 'Gambar bergerak') . ' paling besar ' . $maks / 1048576 . ' MB.');
+    $f = substr(hash('sha256', $isi), 0, 32) . '.' . $e;
+    $d = KAMPANYE . '/media';
+    if (!is_dir($d)) @mkdir($d, 0770, true);
+    if (@file_put_contents("$d/$f", $isi, LOCK_EX) === false) throw new RuntimeException('Folder data di server tidak bisa ditulis.');
+    return ['f' => $f, 'j' => $video ? 'video' : 'gerak', 'b' => (int)$u['size']];
+}
+/** Hapus berkas media yang tidak dipakai iklan mana pun. */
+function rapikanMedia(): void
+{
+    $pakai = array_column(array_column(kampanye(), 'media'), 'f');
+    foreach ((array)glob(KAMPANYE . '/media/*') as $f) if (!in_array(basename($f), $pakai, true)) @unlink($f);
+}
 function waktu(string $kolom): int
 {
     $d = DateTime::createFromFormat('!Y-m-d\TH:i', substr((string)($_POST[$kolom] ?? ''), 0, 16));
@@ -112,12 +159,26 @@ function bacaForm(string $jenis, ?array $lama): array
     $x = ['id' => $lama['id'] ?? bin2hex(random_bytes(6)), 'mulai' => waktu('mulai'), 'selesai' => waktu('selesai')];
     if ($x['selesai'] <= $x['mulai']) throw new InvalidArgumentException('Tanggal selesai harus sesudah tanggal mulai.');
     if ($x['selesai'] <= time()) throw new InvalidArgumentException('Tanggal selesai sudah lewat.');
-    $gbr = $jenis === 'nama' ? '' : (gambar('gambar', $jenis === 'logo') ?: (empty($_POST['tanpa_gambar']) ? (string)($lama['gambar'] ?? '') : ''));
+    $lamaGbr = empty($_POST['tanpa_gambar']) ? (string)($lama['gambar'] ?? '') : '';
+    $med = null;
+    if ($jenis === 'kartu' && ($med = media('gambar'))) {
+        $gbr = gambar('sampul', false) ?: ($med['j'] === 'gerak' && str_ends_with($med['f'], '.gif') ? gambar('gambar', false) : '');
+        if ($gbr === '') throw new InvalidArgumentException('Gambar diam dari video belum terbaca. Pilih gambar diamnya sendiri, lalu simpan lagi.');
+    } elseif ($jenis === 'nama') $gbr = '';
+    else {
+        $baru = gambar('gambar', $jenis === 'logo');
+        $gbr = $baru ?: $lamaGbr;
+        if ($jenis === 'kartu' && !$baru && $lamaGbr !== '' && !empty($lama['media'])) {
+            $med = $lama['media'];
+            $gbr = gambar('sampul', false) ?: $lamaGbr;
+        }
+    }
     $url = trim((string)($_POST['tautan'] ?? ''));
     if ($url !== '' && (!preg_match('~^https://[^\s/]+\.[^\s/]+~i', $url) || !filter_var($url, FILTER_VALIDATE_URL) || strlen($url) > 500)) throw new InvalidArgumentException('Tautan harus alamat lengkap yang diawali https://');
     $x += ['jenis' => $jenis, 'pengiklan' => teks($_POST['pengiklan'] ?? '', 40), 'judul' => teks($_POST['judul'] ?? '', $jenis === 'nama' ? 30 : 60), 'teks' => teks($_POST['teks'] ?? '', 140), 'tautan' => $url, 'gambar' => $gbr];
     $wajib = ['logo' => ['gambar', 'Pilih gambar logonya dulu.'], 'nama' => ['judul', 'Nama aplikasi harus diisi.'], 'tulisan' => ['teks', 'Tulisannya harus diisi.'], 'kartu' => ['judul', 'Judul iklan harus diisi.']][$jenis];
     if ($x[$wajib[0]] === '') throw new InvalidArgumentException($wajib[1]);
+    if ($med) $x['media'] = $med;
     return $x;
 }
 
@@ -170,6 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $siap && ($aman || $lokal)) {
                     usort($l, fn($a, $b) => $b['mulai'] <=> $a['mulai']);
                     return $l;
                 });
+                rapikanMedia();
                 pindah('?ok=simpan&dari=' . $x['id']);
             }
             if ($aksi === 'henti' || $aksi === 'hapus') {
@@ -180,9 +242,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $siap && ($aman || $lokal)) {
                     return array_values($d);
                 });
                 if ($aksi === 'hapus' && preg_match('/^[0-9a-f]{12}$/D', $id)) @unlink(KAMPANYE . "/statistik/$id.json");
+                rapikanMedia();
                 pindah('?ok=' . $aksi);
             }
-        } catch (InvalidArgumentException | RuntimeException $x) { $salah = $x->getMessage(); }
+        } catch (InvalidArgumentException | RuntimeException $x) { $salah = $x->getMessage(); if ($masuk) rapikanMedia(); }
     }
 }
 if (!$form && $masuk && $jenis !== '') {
@@ -259,7 +322,7 @@ function daftar(string $jenis, array $l, string $kunci): void
     foreach ($l as $x) {
         $t = time();
         [$st, $c] = $x['selesai'] <= $t ? ['Selesai', ''] : ($x['mulai'] > $t ? ['Terjadwal', 'nanti'] : ['Sedang tayang', 'on']);
-        echo '<article>', $x['gambar'] !== '' ? '<img src="' . e($x['gambar']) . '" alt="">' : '<i></i>', '<div><b>', e(judul($x)), '</b> <span class="st ', $c, '">', $st, '</span>';
+        echo '<article>', $x['gambar'] !== '' ? '<img src="' . e($x['gambar']) . '" alt="">' : '<i></i>', '<div><b>', e(judul($x)), '</b> <span class="st ', $c, '">', $st, '</span>', isset($x['media']) ? ' <span class="st">' . ($x['media']['j'] === 'video' ? 'Video' : 'Gambar bergerak') . '</span>' : '';
         [$tayang, $klik] = jumlah(statistik($x['id']));
         echo '<p>', e(implode(' · ', array_filter([$x['pengiklan'], $jenis === 'tulisan' ? '' : $x['teks'], $x['tautan']]))), '</p>';
         if ($x['mulai'] <= $t) echo '<p><b>', angka($tayang), '</b> tayang, <b>', angka($klik), '</b> klik</p>';
@@ -283,7 +346,7 @@ section{background:#fff;border:1px solid #cbd3c4;border-radius:14px;padding:18px
 .b{display:inline-block;font:inherit;font-weight:600;padding:8px 14px;margin:8px 8px 0 0;border:1px solid #cbd3c4;border-radius:9px;background:#fff;color:#14432f;text-decoration:none;cursor:pointer}.pri{background:#14432f;color:#f4ecd2;border-color:#14432f}
 .st{font-size:13px;padding:2px 9px;border-radius:99px;background:#eceee8;margin-left:4px}.st.on{background:#14432f;color:#fff}.st.nanti{background:#f3e8c6}
 label{display:block;font-weight:600;margin-top:14px}label small{display:block;font-weight:400;color:#4d5e55}label.ck{font-weight:400}input:not([type=checkbox]):not([type=hidden]),textarea{display:block;width:100%;font:inherit;padding:10px;margin-top:4px;border:1px solid #9fab9b;border-radius:9px;background:#fff;color:inherit}.dua{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.dua{grid-template-columns:1fr}}
-.salah,.kabar{padding:11px 14px;border-radius:10px;margin:16px 0 0}.salah{background:#fbe6e3;color:#7a1c1c}.kabar{background:#dff0e4}.kabar a{color:#14432f;font-weight:600;margin-left:10px;display:inline-block}code{background:#eceee8;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}.kini{display:block;max-width:180px;max-height:110px;margin-top:8px;border-radius:8px}
+.salah,.kabar{padding:11px 14px;border-radius:10px;margin:16px 0 0}.salah{background:#fbe6e3;color:#7a1c1c}.kabar{background:#dff0e4}.kabar a{color:#14432f;font-weight:600;margin-left:10px;display:inline-block}code{background:#eceee8;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}[hidden]{display:none!important}.kini{display:block;max-width:180px;max-height:110px;margin-top:8px;border-radius:8px}
 table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid #e4e8df}th:first-child,td:first-child{text-align:left;white-space:nowrap}tfoot td{font-weight:700;border-top:2px solid #14432f}.angka{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0}.angka div{background:#f2f4ec;border-radius:10px;padding:10px 12px}.angka b{display:block;font-size:24px;line-height:1.3}.angka span{font-size:14px;color:#4d5e55}.sub{margin:26px 0 0;font-size:16px}.lebar{overflow-x:auto}.gbr{display:block;max-width:260px;max-height:150px;border-radius:8px;margin:12px 0}
 @media print{body{background:#fff}header,.takcetak{display:none}main{padding:0;max-width:none}section{border:0;padding:0}thead{display:table-header-group}tr{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
@@ -333,12 +396,45 @@ table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:t
 <?php elseif ($jenis === 'tulisan'): ?>
 <label>Tulisan<small>Paling panjang 140 huruf. Misalnya: Aplikasi ini disponsori oleh Toko Buku Ceria</small><input name="teks" maxlength="140" required value="<?= e($form['teks'] ?? '') ?>"></label>
 <?php endif ?>
-<?php if ($jenis !== 'nama'): ?><label><?= $jenis === 'kartu' ? 'Gambar' : 'Logo' ?><small>PNG, JPG, atau WebP<?= ['logo' => '. Paling bagus berbentuk persegi.', 'tulisan' => ', boleh kosong. Tampil kecil di depan tulisan.', 'kartu' => ', boleh kosong. Paling bagus mendatar, misalnya 1200 x 628 piksel.'][$jenis] ?></small><input type="file" name="gambar" accept="image/png,image/jpeg,image/webp"<?= $jenis === 'logo' && empty($form['gambar']) ? ' required' : '' ?>></label><?php endif ?>
-<?php if (!empty($form['gambar'])): ?><img class="kini" src="<?= e($form['gambar']) ?>" alt="Gambar yang dipakai sekarang"><?php if ($jenis !== 'logo'): ?><label class="ck"><input type="checkbox" name="tanpa_gambar" value="1"> Hapus gambar ini</label><?php endif; endif ?>
+<?php if ($jenis === 'kartu'): $mb = fn($n) => round(min($n, batasUnggah()) / 1048576, 1) . ' MB'; ?>
+<label>Gambar, GIF, atau video<small>Boleh kosong. Paling bagus mendatar, misalnya 1200 x 628 piksel. Video MP4 (H.264) atau WebM paling lama <?= DETIK_VIDEO ?> detik dan <?= $mb(MAKS_VIDEO) ?>. GIF atau WebP bergerak paling besar <?= $mb(MAKS_GERAK) ?>. Makin kecil makin baik, karena tiap perangkat mengunduhnya sekali.</small><input type="file" name="gambar" id="berkas" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" data-video="<?= min(MAKS_VIDEO, batasUnggah()) ?>" data-gerak="<?= min(MAKS_GERAK, batasUnggah()) ?>" data-detik="<?= DETIK_VIDEO ?>"></label>
+<p class="mut" id="ket" role="status"></p><div id="pratinjau"></div>
+<label id="lsampul"<?= empty($form['media']) ? ' hidden' : '' ?>>Gambar diam<small>Tampil sebelum video diputar, saat perangkat menghemat data, dan saat tanpa internet. Bila dikosongkan, diambil otomatis dari video.</small><input type="file" name="sampul" id="sampul" accept="image/png,image/jpeg,image/webp"></label>
+<?php elseif ($jenis !== 'nama'): ?><label>Logo<small>PNG, JPG, atau WebP<?= $jenis === 'logo' ? '. Paling bagus berbentuk persegi.' : ', boleh kosong. Tampil kecil di depan tulisan.' ?></small><input type="file" name="gambar" accept="image/png,image/jpeg,image/webp"<?= $jenis === 'logo' && empty($form['gambar']) ? ' required' : '' ?>></label><?php endif ?>
+<?php if (($form['media']['j'] ?? '') === 'video'): ?><video class="kini" controls muted playsinline preload="none" poster="<?= e($form['gambar']) ?>" src="kampanye.php?a=media&amp;f=<?= e($form['media']['f']) ?>"></video><?php endif ?>
+<?php if (!empty($form['gambar'])): ?><img class="kini" src="<?= e($form['gambar']) ?>" alt="Gambar yang dipakai sekarang"><?php if ($jenis !== 'logo'): ?><label class="ck"><input type="checkbox" name="tanpa_gambar" value="1"> Hapus <?= empty($form['media']) ? 'gambar' : 'gambar dan video' ?> ini</label><?php endif; endif ?>
 <label>Nama pemasang iklan<small>Bila diisi, tanda "Iklan" ditampilkan supaya pengguna tahu ini berbayar. Kosongkan hanya bila ini bukan iklan, misalnya pengumuman Anda sendiri.</small><input name="pengiklan" maxlength="40" value="<?= e($form['pengiklan'] ?? '') ?>"></label>
 <label>Tautan<small>Dibuka di browser saat diklik. Harus diawali https://, boleh kosong. Tanpa tautan, klik tidak dihitung.</small><input type="url" name="tautan" maxlength="500" placeholder="https://" value="<?= e($form['tautan'] ?? '') ?>"></label>
 <div class="dua"><label>Mulai (WIB)<input type="datetime-local" name="mulai" required value="<?= date('Y-m-d\TH:i', $form['mulai']) ?>"></label><label>Selesai (WIB)<input type="datetime-local" name="selesai" required value="<?= date('Y-m-d\TH:i', $form['selesai']) ?>"></label></div>
 <button class="b pri" name="aksi" value="simpan">Simpan</button><a class="b" href="kelola.php">Batal</a></form></section>
+<?php if ($jenis === 'kartu'): ?><script nonce="<?= $nonce ?>">
+// Memeriksa video sebelum diunggah dan mengambil gambar diamnya. Semuanya di browser ini.
+const $ = (i) => document.getElementById(i), B = $('berkas'), S = $('sampul'), K = $('ket'), P = $('pratinjau'), MB = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+let sendiri = false, urut = 0;
+S.onchange = () => { sendiri = S.files.length > 0; if (sendiri) B.setCustomValidity(''); };
+const taruh = (sumber, w, h) => new Promise((ok, no) => {
+  const s = Math.min(1, 1000 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  c.getContext('2d').drawImage(sumber, 0, 0, c.width, c.height);
+  c.toBlob((b) => { if (!b) return no(new Error()); if (!sendiri) { const d = new DataTransfer(); d.items.add(new File([b], 'sampul.jpg', { type: 'image/jpeg' })); S.files = d.files; } ok(); }, 'image/jpeg', 0.88);
+});
+const tunggu = (v, n) => new Promise((ok, no) => { v.addEventListener(n, ok, { once: true }); v.addEventListener('error', () => no(new Error('Video ini tidak bisa diputar di browser ini. Simpan ulang sebagai MP4 (H.264).')), { once: true }); setTimeout(() => no(new Error('Video ini terlalu lama dibaca. Simpan ulang sebagai MP4 (H.264).')), 20000); });
+B.onchange = async () => {
+  const n = ++urut, f = B.files[0]; P.replaceChildren(); K.textContent = ''; B.setCustomValidity(''); if (!sendiri) S.value = ''; $('lsampul').hidden = !f || !/^video|gif|webp/.test(f.type); if (!f) return;
+  const video = f.type.startsWith('video/'), maks = video ? +B.dataset.video : /gif|webp/.test(f.type) ? +B.dataset.gerak : Infinity;
+  try {
+    if (f.size > maks) throw new Error(`Berkas ini ${MB(f.size)}. Paling besar ${MB(maks)}.`);
+    if (!/^video|gif|webp/.test(f.type)) return;
+    B.setCustomValidity('Berkas masih dibaca. Tunggu sebentar.'); K.textContent = 'Membaca berkas…';
+    if (video) {
+      const v = document.createElement('video'); v.className = 'kini'; v.muted = true; v.playsInline = true; v.controls = true; v.preload = 'auto'; const siap = tunggu(v, 'loadeddata'); v.src = URL.createObjectURL(f); P.append(v); await siap;
+      if (!(v.duration <= +B.dataset.detik + 0.5)) throw new Error(`Lama video ${Number.isFinite(v.duration) ? Math.round(v.duration) + ' detik' : 'tidak diketahui'}. Paling lama ${B.dataset.detik} detik.`);
+      const pindah = tunggu(v, 'seeked'); v.currentTime = Math.min(1, v.duration / 2); await pindah; await taruh(v, v.videoWidth, v.videoHeight); if (n !== urut) return;
+      K.textContent = `Siap: ${Math.round(v.duration)} detik, ${MB(f.size)}. Gambar diam sudah diambil dari video.`;
+    } else { const b = await createImageBitmap(f); await taruh(b, b.width, b.height); if (n !== urut) return; const i = document.createElement('img'); i.className = 'kini'; i.src = URL.createObjectURL(f); P.append(i); K.textContent = `Siap: ${MB(f.size)}.`; }
+    B.setCustomValidity('');
+  } catch (e) { if (n !== urut) return; const m = e.message || 'Berkas ini tidak bisa dibaca.'; B.setCustomValidity(m); K.textContent = m; }
+};
+</script><?php endif ?>
 <?php else: $d = kampanye(); ?>
 <section><h2>Pengguna</h2><p class="mut">Jumlah perangkat yang membuka ekoffice, tanpa identitas.</p><?= kotak(ringkasPakai()) ?><a class="b" href="?laporan=pengguna">Laporan pengguna</a></section>
 <?php foreach (JENIS as $j => [$n, $ket]): ?>

@@ -3,12 +3,13 @@
 // Yang dikirim hanya angka: tayang dan klik tiap iklan, dan bahwa satu perangkat aktif hari ini. Tidak ada identitas pengguna atau
 // nomor perangkat, dan pengguna bisa mematikannya di Pengaturan > Penyimpanan (prefs.hitung).
 // Isinya hanya teks, gambar, dan tautan https: ekoffice memegang file pengguna, jadi kode dari luar tidak pernah dijalankan.
-import { h, btn, state, bus, guard, SITUS, setPrefs } from './core.js';
+import { h, icon, btn, size, isPhone, state, bus, guard, SITUS, setPrefs } from './core.js';
 import { titipan, titip, titipUbah } from './store.js';
 
 const HP = window.EkoHP, KUNCI = 'kampanye', JEDA = 30 * 6e4, GANTI = 15000, JENIS = ['logo', 'nama', 'tulisan', 'kartu'];
 const lokal = /^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 const alamat = () => (HP ? state.prefs.upd || SITUS : lokal ? SITUS : new URL('./', location.href).href);
+const POLA = /^[\da-f]{32}\.(mp4|webm|gif|webp)$/;
 let data = { item: [], v: '', geser: 0, jumpa: 0 }, terakhir = 0;
 
 /** Waktu sekarang menurut server. Jam perangkat yang dimundurkan tidak memperpanjang jadwal. */
@@ -36,9 +37,9 @@ async function ambil() {
     if (HP) j = await (await import('./hp.js')).getJson(u); else { const r = await fetch(u, { cache: 'no-store', credentials: 'omit' }); if (!r.ok) return; j = await r.json(); }
     if (!Number.isInteger(j.waktu)) return;
     data.geser = j.waktu - Date.now() / 1000; data.jumpa = j.waktu;
-    if (!j.sama) Object.assign(data, { v: teks(j.v, 16), item: saring(j.item, (x) => ({ jenis: JENIS.includes(x.jenis) ? x.jenis : '', pengiklan: teks(x.pengiklan, 40), judul: teks(x.judul, 60), teks: teks(x.teks, 140), tautan: tautan(x.tautan) })) });
+    if (!j.sama) Object.assign(data, { v: teks(j.v, 16), item: saring(j.item, (x) => ({ jenis: JENIS.includes(x.jenis) ? x.jenis : '', pengiklan: teks(x.pengiklan, 40), judul: teks(x.judul, 60), teks: teks(x.teks, 140), tautan: tautan(x.tautan), media: x.jenis === 'kartu' && POLA.test(x.media?.f) ? { f: x.media.f, b: Number(x.media.b) || 0 } : null })) });
     await simpan(); terapkan();
-    aktif().catch(console.error); kirim();
+    aktif().catch(console.error); kirim(); setTimeout(() => siapkan().catch((e) => console.info('media', e.message)), 4000);
   } catch (e) { console.info('kampanye', e.message); } // tanpa internet atau server belum punya kampanye.php: jadwal tersimpan tetap dipakai
 }
 /** Baca jadwal tersimpan sebelum layar pertama digambar. */
@@ -47,7 +48,7 @@ export function mulai() {
   aktif().catch(console.error); ambil(); let n = 0;
   setInterval(() => { data.jumpa &&= Math.max(data.jumpa, kini()); terapkan(); aktif().catch(console.error); if (++n % 20 === 0 && data.v) simpan().catch(console.error); if (Date.now() - terakhir > JEDA) ambil(); }, 15000);
   setInterval(() => { if (!document.hidden) { dengar(document); for (const s of [...slots]) s.lihat(); } }, 1000);
-  const lihat = () => { if (!document.hidden) { terapkan(); if (Date.now() - terakhir > 6e5) ambil(); } }; document.addEventListener('visibilitychange', lihat); addEventListener('online', ambil);
+  const lihat = () => { if (document.hidden) for (const s of slots) s.sembunyi?.(); else { terapkan(); if (Date.now() - terakhir > 6e5) ambil(); } }; document.addEventListener('visibilitychange', lihat); addEventListener('online', ambil);
 }
 
 /* ---------- hitungan tayang, klik, dan pemakaian ---------- */
@@ -105,10 +106,10 @@ const tutup = (x) => btn('x', 'Tutup iklan ini sampai besok', guard(async () => 
 function pengamat(el, ini) {
   let detik = 0, id;
   return () => {
-    const x = ini(); if (!x || !el.isConnected) return; if (x.id !== id) { id = x.id; detik = 0; }
+    const x = ini(); if (!x || !el.isConnected) return false; if (x.id !== id) { id = x.id; detik = 0; }
     const r = el.getBoundingClientRect(), t = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0), y = Math.max(r.top, 0) + t / 2;
     const tampak = r.height > 0 && (x.jenis !== 'tulisan' || r.width > 120) && t >= r.height / 2 && [0.15, 0.5, 0.85].filter((f) => el.contains(document.elementFromPoint(r.left + r.width * f, y))).length >= 2;
-    if (!tampak) { detik = 0; return; } if (++detik === (x.jenis === 'tulisan' ? 4 : 2)) hitung(id, 't').catch(console.error); else if (detik > 60) detik = 0;
+    if (!tampak) { detik = 0; return false; } if (++detik === (x.jenis === 'tulisan' ? 4 : 2)) hitung(id, 't').catch(console.error); else if (detik > 60) detik = 0; return true;
   };
 }
 /** Logo dan nama aplikasi untuk bilah atas dan beranda HP. Selama disewa, masing-masing dihitung sebagai iklan sendiri. */
@@ -118,26 +119,68 @@ export function merk(gbr, nama) {
   const sewa = [logo, n].filter((x) => x?.pengiklan);
   return [satu(gbr, logo), satu(h('span.mn', null, nama), n), sewa.length > 0 && h('small.tg', { title: [...new Set(sewa.map(tanda))].join(', ') }, 'Iklan')].filter(Boolean);
 }
+/* ---------- video dan gambar bergerak ---------- */
+const GUDANG = 'eko-iklan', TIPE = { mp4: 'video/mp4', webm: 'video/webm', gif: 'image/gif', webp: 'image/webp' }, alamatMedia = (f) => `${alamat()}kampanye.php?a=media&f=${f}`;
+const gudang = () => (window.caches ? caches.open(GUDANG).catch(() => null) : null), diamSaja = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** true bila perangkat memakai data seluler atau mode hemat data. Browser HP yang tidak memberi tahu dianggap memakai data seluler. */
+async function hemat() { if (HP) return !(await import('./hp.js')).unmetered(); const c = navigator.connection; return !!c?.saveData || c?.type === 'cellular' || (isPhone() && (!c?.type || c.type === 'unknown')); }
+/** Isi media sebagai Blob, dari simpanan perangkat bila ada. jaring: boleh mengunduh. */
+async function ambilMedia(f, jaring) {
+  const u = alamatMedia(f), c = await gudang(); let r = await c?.match(u);
+  if (!r) { if (!jaring) return null; r = await fetch(u, { credentials: 'omit' }); if (!r.ok) throw new Error('media ' + r.status); if (c) await c.put(u, r.clone()).catch(() => {}); }
+  return new Blob([await r.arrayBuffer()], { type: TIPE[f.split('.')[1]] });
+}
+/** Unduh media iklan lebih dulu lewat WiFi supaya bisa tampil tanpa internet, dan buang yang sudah tidak dipakai. */
+async function siapkan() {
+  const c = await gudang(); if (!c) return; const pakai = new Map(data.item.filter((x) => x.media && x.selesai > kini()).map((x) => [alamatMedia(x.media.f), x.media.f]));
+  for (const q of await c.keys()) if (!pakai.has(q.url)) await c.delete(q);
+  if (navigator.onLine && !diamSaja() && !await hemat()) for (const f of pakai.values()) await ambilMedia(f, true);
+}
+/** Pemutar di dalam kartu: gambar diam dulu, lalu bergerak tanpa suara. Video berhenti setelah tiga putaran, gambar bergerak setelah 30 detik. */
+function pemutar(x, P) {
+  const video = /\.(mp4|webm)$/.test(x.media.f), foto = h('img', { src: x.gambar, alt: '' }), wadah = h('span.med', null, foto);
+  let v, url, jalan = false, lanjut = false, dicoba = false, tampak = false, kali = 0, jam, sibuk = false, tamat = false;
+  const ganti = (b, i, t) => { b.replaceChildren(icon(i, 15)); b.title = t; b.setAttribute('aria-label', t); };
+  const T = h('button.pil', { type: 'button', onclick: () => { if (jalan) padam(); else { kali = 0; nyala(true).catch(() => { T.replaceChildren('Belum bisa diputar'); }); } } }), S = h('button.pil', { type: 'button', hidden: true, onclick: () => { v.muted = !v.muted; kali = 0; suara(); if (!jalan) nyala(true).catch(console.error); } });
+  const suara = () => ganti(S, v.muted ? 'volume-x' : 'volume-2', v.muted ? 'Nyalakan suara' : 'Matikan suara'), tanda = () => ganti(T, jalan ? 'pause' : 'play', jalan ? 'Jeda' : 'Putar');
+  async function nyala(jaring) {
+    if (sibuk || tamat) return; sibuk = true;
+    try {
+      if (!url) { const b = await ambilMedia(x.media.f, jaring); if (!b || tamat) return; url = URL.createObjectURL(b); }
+      if (video) {
+        if (!v) { v = h('video', { muted: true, playsInline: true, src: url, poster: x.gambar, disablePictureInPicture: true }); v.onended = () => { if (!v.muted || ++kali < 3) v.play().catch(() => padam()); else padam(); }; v.onloadedmetadata = () => { if (v.duration < 60) P.lama = Math.max(GANTI, v.duration * 1000); }; }
+        if (!v.isConnected) foto.replaceWith(v); await v.play(); if (tamat) return v.pause(); S.hidden = false; suara();
+      } else { foto.src = url; clearTimeout(jam); jam = setTimeout(() => padam(), 30000); }
+      jalan = true; lanjut = false; tanda(); if (!tampak || document.hidden) istirahat();
+    } catch (e) { if (v?.isConnected) v.replaceWith(foto); v = null; S.hidden = true; throw e; } finally { sibuk = false; }
+  }
+  function padam() { jalan = lanjut = false; clearTimeout(jam); if (v) v.pause(); else foto.src = x.gambar; tanda(); }
+  function istirahat() { if (!jalan) return; padam(); lanjut = true; }
+  async function mulai() { if (dicoba) return; dicoba = true; if (diamSaja()) return; await nyala(!await hemat()); }
+  tanda(); if (x.media.b) T.append(' ' + size(x.media.b));
+  return { wadah, tombol: h('div.pils', null, T, S), bersuara: () => jalan && !!v && !v.muted, istirahat, lihat: (y) => { tampak = y; if (!y) istirahat(); else if (lanjut) nyala(false).catch(() => {}); else mulai().catch((e) => console.info('media', e.message)); }, buang: () => { tamat = true; clearTimeout(jam); v?.pause(); if (url) URL.revokeObjectURL(url); } };
+}
 const ISI = {
-  kartu: (x) => [h('div.ikh', null, h('small', null, x.pengiklan ? tanda(x) : 'Info'), tutup(x)), pembuka(x, 'iki', x.gambar && h('img', { src: x.gambar, alt: '' }), h('span', null, h('b', null, x.judul), x.teks && h('small', null, x.teks)))],
+  kartu: (x, m) => [h('div.ikh', null, h('small', null, x.pengiklan ? tanda(x) : 'Info'), tutup(x)), h('div.ikw', null, pembuka(x, 'iki', m ? m.wadah : x.gambar && h('img', { src: x.gambar, alt: '' }), h('span', null, h('b', null, x.judul), x.teks && h('small', null, x.teks))), m?.tombol)],
   tulisan: (x) => [x.pengiklan && h('small.tg', { title: tanda(x) }, 'Iklan'), pembuka(x, 'jalur', h('span.jl', null, x.gambar && h('img', { src: x.gambar, alt: '' }), x.teks)), tutup(x)].filter(Boolean),
 };
 /** Tempat kartu atau tulisan berjalan. Tidak terlihat selama tidak ada iklan. Beberapa iklan ditampilkan bergantian. */
 export function slot(cls, jenis = 'kartu') {
-  const el = h('aside.iklan.' + cls, { 'aria-label': 'Iklan', hidden: true }), lahir = Date.now(), P = (putar[jenis] ||= { n: 0, at: 0, lama: GANTI }); let kini_ = '', ini = null;
+  const el = h('aside.iklan.' + cls, { 'aria-label': 'Iklan', hidden: true }), lahir = Date.now(), P = (putar[jenis] ||= { n: 0, at: 0, lama: GANTI }); let kini_ = '', ini = null, main = null;
   // Kecepatan tulisan tetap, berapa pun panjangnya dan selebar apa pun tempatnya
   const ukur = () => { const a = el.querySelector('.jalur'), b = a?.firstChild; if (!a?.clientWidth) return; const t = (a.clientWidth + b.offsetWidth) / 45; b.style.setProperty('--w', a.clientWidth + 'px'); b.style.setProperty('--t', t + 's'); P.lama = Math.max(GANTI, t * 1000); };
   if (jenis === 'tulisan') new ResizeObserver(ukur).observe(el);
   const gambarUlang = () => {
-    if (!el.isConnected && Date.now() - lahir > 5000) { slots.delete(gambarUlang); return; }
+    if (!el.isConnected && Date.now() - lahir > 5000) { slots.delete(gambarUlang); main?.buang(); return; }
     const t = state.prefs.iklanTutup || {}, l = ada(jenis).filter((x) => !(t[x.id] > Date.now()));
-    if (!l.length) { el.hidden = true; el.replaceChildren(); kini_ = ''; ini = null; return; }
-    if (Date.now() - P.at >= P.lama - 500 && !el.matches(':hover,:focus-within')) { if (P.at) P.n++; P.at = Date.now(); }
-    const x = l[P.n % l.length], k = data.v + x.id; if (k === kini_) return; kini_ = k; ini = x; el.hidden = false; el.replaceChildren(...ISI[jenis](x)); if (jenis === 'tulisan') ukur();
+    if (!l.length) { el.hidden = true; el.replaceChildren(); kini_ = ''; ini = null; main?.buang(); main = null; return; }
+    if (Date.now() - P.at >= P.lama - 500 && !main?.bersuara() && !el.matches(':hover,:focus-within')) { if (P.at) P.n++; P.at = Date.now(); }
+    const x = l[P.n % l.length], k = data.v + x.id; if (k === kini_) return; kini_ = k; ini = x; el.hidden = false; main?.buang(); P.lama = GANTI; main = x.media && x.gambar ? pemutar(x, P) : null; el.replaceChildren(...ISI[jenis](x, main)); if (jenis === 'tulisan') ukur();
   };
   const amati = pengamat(el, () => ini); 
   if (jenis === 'tulisan') gambarUlang.tenang = () => el.classList.toggle('diam', Date.now() - ketik < 30000);
-  gambarUlang.lihat = () => { gambarUlang.tenang?.(); amati(); };
+  gambarUlang.lihat = () => { gambarUlang.tenang?.(); const y = amati(); main?.lihat(y); };
+  gambarUlang.sembunyi = () => main?.istirahat();
   slots.add(gambarUlang); gambarUlang(); return el;
 }
 /* Tulisan berhenti bergerak selama pengguna mengetik, juga di dalam bingkai editor, dan jalan lagi 30 detik setelah ketikan terakhir. */

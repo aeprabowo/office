@@ -1,12 +1,12 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 57, name: '4.15' };
+const VERSI = { code: 58, name: '4.16' };
 const ISI = {
   '.': '20daaa26c1df922a',
   'lembar.html': 'd333f04619ec8fae',
   'manifest.webmanifest': '7532a7a900718c85',
-  'assets/css/meja.css': '9052ba4b68e5bda5',
+  'assets/css/meja.css': '51d54626a8c5ba05',
   'assets/img/ikon.svg': '7ddddb474e5f12e0',
   'assets/img/ikon-192.png': 'b41f3baa334fa982',
   'assets/js/ai-format.js': 'b469024fba057868',
@@ -25,7 +25,7 @@ const ISI = {
   'assets/js/buku.js': 'fc678732534c3f4b',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': '935efc92243c6a26',
+  'assets/js/core.js': '54781cc575757cf2',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
   'assets/js/donasi.js': 'c6ec300d91e99e08',
@@ -40,7 +40,7 @@ const ISI = {
   'assets/js/halaman-isi.js': 'b8d080b239505196',
   'assets/js/halaman.js': '90d28b4cc8e32175',
   'assets/js/hp.js': '89e42166c6b4e7c7',
-  'assets/js/kampanye.js': 'f9e62c590dd5f9a1',
+  'assets/js/kampanye.js': '6a1b62e206a25a29',
   'assets/js/kenali.js': '1164a7e0497a3534',
   'assets/js/kindle.js': '3cc95e0fda814760',
   'assets/js/main.js': '305aafbb58691e95',
@@ -66,7 +66,7 @@ const ISI = {
   'assets/js/view.js': 'ed80ea67afb04724',
   'assets/js/wm.js': 'f3d7ddbf389f2014',
   'assets/js/xlsx.js': '19b441ec11187d95',
-  'assets/vendor/icons.js': '0a37b099b4ed2b88',
+  'assets/vendor/icons.js': '84802bfe3c895a4a',
   'assets/vendor/google-fonts.json': 'f5f3c604caab85d0',
   'assets/vendor/alegreya-800.woff2': '6017cab559acc723',
   'assets/vendor/alegreya-sans-400.woff2': 'b2a5a35a2563a2f9',
@@ -90,7 +90,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = 'f1f98f2d94fea061', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = '7703b44c1beb01b6', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 

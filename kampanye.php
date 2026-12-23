@@ -1,6 +1,7 @@
 <?php
 // Iklan yang sedang atau segera tayang: logo sementara, nama sementara, tulisan berjalan, dan kartu. Diisi lewat kelola.php.
-//   GET ?v=TANDA  ->  {waktu, v, item: [{id, jenis, mulai, selesai, pengiklan, judul, teks, tautan, gambar}]}, atau {waktu, v, sama: true} bila belum ada yang berubah
+//   GET ?v=TANDA  ->  {waktu, v, item: [{id, jenis, mulai, selesai, pengiklan, judul, teks, tautan, gambar, media?}]}, atau {waktu, v, sama: true} bila belum ada yang berubah
+//   GET ?a=media&f=NAMA  ->  video atau gambar bergerak milik kartu iklan. gambar tetap berisi gambar diam sebagai cadangan
 //   POST ?a=catat {n, isi: [{id, tgl, t, k, p}], pakai: [{tgl, j, b, n}]}  ->  {ok: true}
 //     isi: tambahan tayang, klik, dan perangkat tiap iklan per hari. pakai: perangkat ini aktif pada tgl, dengan jenis j,
 //     b = 1 bila pertama kali di bulan itu, n = 1 bila pertama kali sama sekali. Perangkat sendiri yang tahu, jadi tidak perlu nomor pengenal.
@@ -11,6 +12,9 @@ date_default_timezone_set('Asia/Jakarta');
 
 define('KAMPANYE', __DIR__ . '/data/kampanye'); // folder data tidak bisa dibuka dari browser dan tidak ikut ke GitHub
 const LEBIH_AWAL = 2 * 86400; // jadwal dikirim dua hari sebelumnya, supaya mulai tepat waktu walaupun perangkat sedang tanpa internet
+const MEDIA = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+const POLA_MEDIA = '/^[0-9a-f]{32}\.(mp4|webm|gif|webp)$/D';
+
 // Batas statistik, supaya angka tidak mudah digelembungkan: satu kiriman, dan satu alamat internet per iklan per hari
 const MAKS_KIRIM = ['t' => 48, 'k' => 20, 'p' => 1];
 const MAKS_ALAMAT = ['t' => 400, 'k' => 40, 'p' => 100];
@@ -123,6 +127,18 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *'); // dibaca juga oleh ekoffice di localhost
+if (($_GET['a'] ?? '') === 'media') {
+    $f = $_GET['f'] ?? '';
+    $p = KAMPANYE . '/media/' . (is_string($f) ? $f : '');
+    if (!is_string($f) || !preg_match(POLA_MEDIA, $f, $m) || !is_file($p)) { http_response_code(404); exit('{"ok":false}'); }
+    ini_set('zlib.output_compression', '0');
+    header('Content-Type: ' . MEDIA[$m[1]]);
+    header('Content-Length: ' . filesize($p));
+    header('Cache-Control: public, max-age=31536000, immutable'); // nama berkas berasal dari isinya
+    header("Content-Security-Policy: default-src 'none'; sandbox");
+    readfile($p);
+    exit;
+}
 if (($_GET['a'] ?? '') === 'catat') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('{"ok":false}'); }
     try { catat(); } catch (RuntimeException $x) { http_response_code(500); echo '{"ok":false}'; }

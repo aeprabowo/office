@@ -51,7 +51,7 @@ Pemilik situs bisa memasang empat jenis iklan di semua perangkat, diatur di `htt
 
 - **Logo aplikasi** dan **nama aplikasi** diganti sementara, lalu kembali sendiri.
 - **Tulisan berjalan** di bilah atas (di HP: di beranda, di bawah nama aplikasi). Berhenti bergerak selama pengguna mengetik, dan tidak bergerak bila perangkat diatur untuk mengurangi gerakan.
-- **Kartu iklan** di layar utama.
+- **Kartu iklan** di layar utama, berisi gambar, GIF, WebP bergerak (paling besar 3 MB), atau video MP4/WebM (paling lama 30 detik dan 5 MB). Video diputar tanpa suara paling banyak tiga kali, dan berhenti saat tidak terlihat. Saat perangkat memakai data seluler, yang tampil gambar diam sampai tombol putar ditekan. Berkasnya ada di `data/kampanye/media` di server.
 
 Mengaktifkan, sekali saja: di File Manager hPanel, buka folder `data`, buat file `kelola.config.php` dengan isi seperti `kelola.config.contoh.php`, lalu isi kata sandi (paling sedikit 12 huruf). Folder `data` tidak bisa dibuka dari browser dan tidak ikut ke GitHub.
 
