@@ -91,13 +91,22 @@ const GET = {
   folder: () => tx('readonly', async (s) => (await req(s.kv.get('folder'))) || {}),
   asal: () => tx('readonly', async (s) => { const o = {}, g = IDBKeyRange.bound('asal:', 'asal:\uffff'), k = await req(s.kv.getAllKeys(g)), v = await req(s.kv.getAll(g)); k.forEach((x, i) => { o[x.slice(5)] = v[i]; }); return o; }),
   wall: () => tx('readonly', (s) => req(s.kv.get('latar'))),
+  /** Catatan bacaan satu file: { judul, item: { id: catatan }, hapus: { id: waktu } }. */
+  catatan: ({ id }) => tx('readonly', (s) => req(s.kv.get('catatan:' + id))),
+  catatanSemua: () => tx('readonly', (s) => catatanKv(s)),
   async usage() {
     const used = await tx('readonly', async (s) => [...await req(s.nodes.getAll()), ...await req(s.versions.getAll())].reduce((a, n) => a + n.size, 0));
     let e = {}; try { e = await navigator.storage.estimate(); } catch { /* hanya tersedia di https atau localhost */ }
     return { used, free: e.quota ? e.quota - e.usage : null };
   },
 };
+const catatanKv = async (s) => { const g = IDBKeyRange.bound('catatan:', 'catatan:\uffff'), k = await req(s.kv.getAllKeys(g)), v = await req(s.kv.getAll(g)); return k.map((x, i) => ({ id: x.slice(8), ...v[i] })); };
 const POST = {
+  /** Simpan satu catatan. Digabung di dalam transaksi supaya tab lain tidak saling menimpa. */
+  catat: ({ id, judul, x }) => tx('readwrite', async (s) => {
+    if (!await req(s.nodes.get(id))) throw new Error('File ini sudah dihapus, jadi catatannya tidak bisa disimpan.');
+    const c = (await req(s.kv.get('catatan:' + id))) || { item: {}, hapus: {} }; c.judul = judul; if (x.hapus) { delete c.item[x.id]; c.hapus[x.id] = x.diubah; } else { c.item[x.id] = x; delete c.hapus[x.id]; } s.kv.put(c, 'catatan:' + id);
+  }),
   /** Hubungan node dengan file asli di luar ekoffice. */
   asal: ({ id, link }) => tx('readwrite', async (s) => { if (link) s.kv.put(link, 'asal:' + id); else s.kv.delete('asal:' + id); }),
   folder: ({ id, x }) => tx('readwrite', async (s) => { const o = { ...await req(s.kv.get('folder')), [id]: x }; if (!x) delete o[id]; s.kv.put(o, 'folder'); }),
@@ -132,7 +141,7 @@ const POST = {
   purge: ({ ids, all }) => write(async (s, t) => {
     const gone = new Set();
     for (const id of all ? [...t.m.values()].filter((n) => n.trashed).map((n) => n.id) : ids) { if (!t.get(id).trashed) throw new Error('Pindahkan ke Sampah dulu.'); for (const n of t.under(id)) gone.add(n); }
-    for (const n of gone) { s.nodes.delete(n.id); if (n.blob) s.blobs.delete(n.blob); for (const v of await req(s.versions.index('node').getAll(n.id))) { s.versions.delete(v.id); s.blobs.delete(v.blob); } }
+    for (const n of gone) { s.nodes.delete(n.id); s.kv.delete('catatan:' + n.id); if (n.blob) s.blobs.delete(n.blob); for (const v of await req(s.versions.index('node').getAll(n.id))) { s.versions.delete(v.id); s.blobs.delete(v.blob); } }
   }),
   version_restore: ({ id, version }) => write(async (s, t) => { const v = await req(s.versions.get(version)); if (!v || v.node !== id) throw new Error('Versi tidak ditemukan.'); return { rev: (await replace(s, t, t.get(id), await req(s.blobs.get(v.blob)), true)).rev }; }),
   prefs: (o) => tx('readwrite', async (s) => { s.kv.put({ ...await req(s.kv.get('prefs')), ...o }, 'prefs'); }),
@@ -157,12 +166,17 @@ export async function pack(ids) {
     const t = await tree(s), nodes = ids ? [...new Map(ids.flatMap((i) => t.under(i)).map((n) => [n.id, n])).values()].filter((n) => !n.trashed || ids.includes(n.id)) : [...t.m.values()];
     const vers = ids ? [] : await req(s.versions.getAll()), blobs = [], parts = [];
     for (const x of [...nodes.filter((n) => n.blob), ...vers]) { const b = await req(s.blobs.get(x.blob)); if (!b) continue; blobs.push([x.blob, b.size]); parts.push(b); }
-    const head = new TextEncoder().encode(JSON.stringify({ v: 1, made: now(), full: !ids, nodes, versions: vers, blobs }));
+    const ikut = new Set(nodes.map((n) => n.id)), catatan = (await catatanKv(s)).filter((c) => ikut.has(c.id));
+    const head = new TextEncoder().encode(JSON.stringify({ v: 1, made: now(), full: !ids, nodes, versions: vers, blobs, catatan }));
     const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
-    return { blob: new Blob([MAGIC, len, head, ...parts], { type: 'application/octet-stream' }), count: nodes.filter((n) => n.kind === 'file').length };
+    return { blob: new Blob([MAGIC, len, head, ...parts], { type: 'application/octet-stream' }), count: nodes.filter((n) => n.kind === 'file').length, catatan: catatan.reduce((a, c) => a + Object.keys(c.item).length, 0) };
   });
 }
 const num = (x, d = 0) => (Number.isFinite(x) && x >= 0 ? x : d), okId = (x) => typeof x === 'string' && /^[a-z0-9]{8,40}$/.test(x);
+const str = (x, m) => (typeof x === 'string' ? x.slice(0, m) : ''), angka = (x) => (Number.isFinite(x) ? x : 0);
+/** Catatan dari paket: hanya bidang yang dikenal, dengan jenis dan panjang yang benar. */
+const catatanSah = (l) => (Array.isArray(l) ? l : []).filter((c) => okId(c?.id) && c.item && typeof c.item === 'object').map((c) => ({ id: c.id, judul: str(c.judul, 300), hapus: Object.fromEntries(Object.entries(c.hapus || {}).filter(([k, v]) => okId(k) && Number.isFinite(v))),
+  item: Object.fromEntries(Object.values(c.item).filter((x) => okId(x?.id) && x.pos && typeof x.pos === 'object').map((x) => [x.id, { id: x.id, warna: str(x.warna, 12), kutip: str(x.kutip, 5000), isi: str(x.isi, 50000), label: str(x.label, 300), dibuat: num(x.dibuat), diubah: num(x.diubah), pos: { i: num(x.pos.i), u: num(x.pos.u), y: num(x.pos.y), ...(x.pos.asli ? { asli: str(x.pos.asli, 5000) } : {}), ...(x.pos.path ? { path: str(x.pos.path, 500) } : {}), ...(Array.isArray(x.pos.r) ? { r: x.pos.r.filter(Array.isArray).slice(0, 400).map((r) => r.slice(0, 5).map(angka)) } : {}) } }])) }));
 /** Baca dan periksa paket sebelum apa pun ditulis. */
 export async function inspect(file) {
   const bad = () => new Error('Ini bukan paket ekoffice, atau filenya rusak.');
@@ -176,7 +190,7 @@ export async function inspect(file) {
   for (const [id, size] of d.blobs) { blobs.set(id, file.slice(at, at + num(size))); at += num(size); }
   if (at !== file.size) throw new Error('Paket tidak lengkap. Pindahkan sekali lagi.');
   const nodes = d.nodes.filter((n) => okId(n?.id) && (n.kind === 'folder' || (n.kind === 'file' && blobs.has(n.blob)))).map((n) => ({ id: n.id, kind: n.kind, name: cleanName(n.name || 'Tanpa nama'), parent: okId(n.parent) ? n.parent : null, ...(okId(n.to) ? { to: n.to, toKind: n.toKind === 'folder' ? 'folder' : 'file' } : {}), blob: n.kind === 'file' ? n.blob : undefined, size: n.kind === 'file' ? blobs.get(n.blob).size : 0, rev: 1, trashed: n.trashed ? num(n.trashed) : null, star: !!n.star, opened: num(n.opened), created: num(n.created), updated: num(n.updated), mt: num(n.mt) }));
-  return { nodes, versions: (d.versions || []).filter((v) => okId(v?.id) && blobs.has(v.blob)), blobs, files: nodes.filter((n) => n.kind === 'file').length };
+  return { nodes, versions: (d.versions || []).filter((v) => okId(v?.id) && blobs.has(v.blob)), blobs, catatan: catatanSah(d.catatan), files: nodes.filter((n) => n.kind === 'file').length };
 }
 const same = async (a, b) => { if (a.size !== b.size) return false; const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]), p = new Uint8Array(x), q = new Uint8Array(y); return p.every((v, i) => v === q[i]); };
 /** Gabungkan paket ke data perangkat ini. Bila satu file berubah di dua tempat, yang terbaru dipakai dan yang lain masuk Riwayat versi. */
@@ -189,10 +203,10 @@ export async function merge(p) {
   for (const n of p.nodes) { const l = local.get(n.id); if (n.blob) { await load(n.blob); if (l?.b && await same(l.b, mem.get(n.blob))) eq.add(n.id + l.n.blob); } }
   for (const v of p.versions) await load(v.blob);
   await write(async (s, t) => {
-    const todo = [];
+    const todo = [], jadi = new Map();
     for (const n of p.nodes) {
       const l = t.m.get(n.id);
-      if (!l || l.kind !== n.kind) { const x = { ...n, id: l ? uid() : n.id }; if (n.blob) { x.blob = uid(); s.blobs.put(mem.get(n.blob), x.blob); if (n.kind === 'file') r.added++; } todo.push(x); t.m.set(x.id, x); continue; }
+      if (!l || l.kind !== n.kind) { const x = { ...n, id: l ? uid() : n.id }; if (n.blob) { x.blob = uid(); s.blobs.put(mem.get(n.blob), x.blob); if (n.kind === 'file') r.added++; } todo.push(x); jadi.set(n.id, x.id); t.m.set(x.id, x); continue; }
       const x = { ...l, star: l.star || n.star, opened: Math.max(l.opened, n.opened) };
       if (n.mt > l.mt) Object.assign(x, { name: n.name, parent: n.parent, trashed: n.trashed, mt: n.mt });
       if (n.blob && !eq.has(n.id + l.blob)) {
@@ -200,6 +214,12 @@ export async function merge(p) {
         if (n.updated >= l.updated) { await toHistory(s, l); Object.assign(x, { blob: id, size: n.size, updated: n.updated, rev: l.rev + 1 }); r.updated++; } else { await toHistory(s, { id: l.id, blob: id, size: n.size, updated: n.updated }); r.kept++; }
       }
       todo.push(x); t.m.set(x.id, x);
+    }
+    for (const { id, judul, item, hapus } of p.catatan || []) { // per catatan, yang terakhir diubah yang dipakai
+      const ke = jadi.get(id) || id; if (t.m.get(ke)?.kind !== 'file') continue; const c = (await req(s.kv.get('catatan:' + ke))) || { judul, item: {}, hapus: {} };
+      for (const x of Object.values(item)) if (x.diubah > Math.max(c.item[x.id]?.diubah || 0, c.hapus[x.id] || 0)) { c.item[x.id] = x; delete c.hapus[x.id]; }
+      for (const [k, w] of Object.entries(hapus)) if (w >= (c.item[k]?.diubah || 0) && w > (c.hapus[k] || 0)) { delete c.item[k]; c.hapus[k] = w; }
+      s.kv.put(c, 'catatan:' + ke);
     }
     // folder induk yang tidak ikut dipindahkan, atau yang jadi melingkar, diganti Beranda
     for (const x of todo) { if (x.parent && t.m.get(x.parent)?.kind !== 'folder') x.parent = null; const seen = new Set([x.id]); for (let c = t.m.get(x.parent); c; c = t.m.get(c.parent)) { if (seen.has(c.id)) { x.parent = null; break; } seen.add(c.id); } }

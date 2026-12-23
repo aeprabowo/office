@@ -35,9 +35,11 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   const url = `editor/${app}/index.html${tamu ? tamu.hash : start ? '#/home' : ''}`;
   /** Muat ulang isi jendela, misalnya setelah filenya diubah dari perangkat lain. */
   win.muat = async () => { if (!node) return; await items((await get('info', { id: node.id })).node); host.onclose = null; await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.src = 'about:blank'; }); frame.src = url; };
+  let CT = null; // catatan bacaan, hanya untuk PDF
   if (node) win.extra.append(btn('ellipsis-vertical', 'Menu file', (e) => menu([
     { label: 'Riwayat versi', icon: 'history', run: () => versionsDialog(node) },
     { label: 'Kirim ke perangkat lain', icon: 'share-2', run: () => sendDialog([node]) },
+    CT && { label: 'Unduh catatan', icon: 'notebook-pen', off: !CT.item.length, run: CT.unduh },
     ['docx', 'xlsx', 'pptx', 'pdf'].includes(a.kind) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(node); if (x) await (await import('./apps.js')).openNode(x); } },
     { label: 'Tentang editor ini', icon: 'info', run: about },
   ], e.currentTarget)));
@@ -54,6 +56,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   win.el.classList.add('owin');
   frame.src = url;
   win.body.append(frame, load);
+  if (app === 'pdf' && node && !tamu) CT = await (await import('./catatan-pdf.js')).pasang(win, node, frame).catch((e) => { console.error(e); return null; });
   if (tamu?.papan) (async () => { for (let i = 0; i < 200 && !frame.contentWindow?.ekoBersama; i++) await new Promise((ok) => setTimeout(ok, 150)); await frame.contentWindow.ekoBersama.gabung(tamu.papan); })().catch((e) => toast(e.message, { error: true }));
   return win;
 }

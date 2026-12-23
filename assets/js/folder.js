@@ -31,8 +31,12 @@ export async function izin(d, tanya = true) {
   if (await d.handle.queryPermission({ mode: 'readwrite' }) === 'granted') return true;
   return tanya && await d.handle.requestPermission({ mode: 'readwrite' }) === 'granted';
 }
+/** Browser menolak folder pribadi dan sistem, dan juga setiap folder atau drive yang memuatnya. */
+export const ATURAN = 'Browser menolak folder utama seperti Dokumen, Unduhan, dan Desktop. Drive seperti C: atau D: juga ditolak bila salah satu folder itu, folder Windows, atau program ada di dalamnya. Pilih folder di dalam drive, misalnya D: › Kantor.';
+const bantuan = () => dialog({ title: 'Browser menolak foldernya?', body: h('div', null, h('p', null, 'Bila muncul pesan bahwa foldernya tidak bisa dibuka karena berisi file sistem, itu aturan keamanan Chrome dan Edge. File Anda tidak rusak, dan aturan ini tidak bisa dimatikan dari ' + appName() + '.'), h('p.mut', null, ATURAN), h('ol.langkah', null, h('li', null, 'Klik Pilih folder lagi, lalu buka drive-nya, misalnya D:.'), h('li', null, 'Klik satu kali folder di dalamnya, atau klik kanan › Baru › Folder untuk membuat yang baru, misalnya Kantor.'), h('li', null, 'Klik Pilih Folder, lalu Izinkan.')), h('p.mut', null, 'Perlu lebih dari satu folder? Tambahkan satu per satu. Semuanya diingat.')), buttons: [{ label: 'Tutup' }, { label: 'Pilih folder lagi', value: true, primary: true }] });
 export async function tambah() {
-  let handle; try { handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'folder' }); } catch (e) { if (e.name === 'AbortError') return null; throw pesan(e); }
+  let handle; try { handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'folder' }); } catch (e) { if (e.name !== 'AbortError') throw pesan(e); if (PERANGKAT === 'HP') return null; // penolakan browser dan tombol Batal terlihat sama dari sini
+    return await new Promise((ok) => { const t = setTimeout(ok, 15000, null); toast('Belum ada folder yang dipilih. Ditolak browser?', { long: true, action: 'Lihat caranya', run: () => { clearTimeout(t); bantuan().then((v) => (v ? tambah() : null)).then(ok, (x) => { ok(null); toast(x.message, { error: true }); }); } }); }); }
   for (const r of await akar()) if (await r.handle.isSameEntry(handle)) return r;
   const id = crypto.randomUUID(); await post('folder', { id, x: { name: handle.name || 'Drive', handle } }); changed();
   return (await akar()).find((r) => r.id === id);
@@ -246,6 +250,6 @@ export async function panelLokasi(segarkan) {
       cara(!!d, 'folder', d ? `Folder "${d.name}" di ${PERANGKAT}` : `Di folder ${PERANGKAT}`, !ada() ? (PERANGKAT === 'HP' ? 'Pasang aplikasi Android ekoffice untuk memakai folder HP.' : 'Browser ini belum bisa. Buka lewat Google Chrome atau Microsoft Edge.') : d ? (HP ? d.path.replace(/^\/storage\/emulated\/0\//, 'Penyimpanan HP › ').replace(/\//g, ' › ') : 'Tampil juga di File Explorer. Aplikasi lain bisa membukanya.') : `Tampil juga di ${HP ? 'aplikasi File HP' : 'File Explorer'}. Aplikasi lain bisa membukanya.`, d ? () => {} : pilih, !ada())),
     d && !boleh && h('p.derr', null, `Folder ini belum bisa ditulis karena izinnya belum diberikan. File baru disimpan dulu di Beranda${n ? ` (${n} file menunggu)` : ''}, lalu dipindahkan setelah diizinkan.`),
     d && h('div.srow', null, !boleh && h('button.b.pri', { onclick: guard(async () => { if (!await izin(d)) { if (HP) return; throw new Error('Izin belum diberikan.'); } await susulkan(); segarkan(); }) }, 'Izinkan'), h('button.b', { onclick: pilih }, icon('folder', 16), 'Ganti folder'), boleh && l.length > 0 && h('button.b', { onclick: guard(async () => { await pindahkan(d); segarkan(); }) }, icon('folder-input', 16), `Pindahkan ${l.length} file dari Beranda`)),
-    !d && !HP && ada() && h('p.mut', null, 'Browser menolak folder utama seperti Dokumen, Unduhan, dan C:. Pilih atau buat folder di dalamnya, misalnya Dokumen › Kantor, atau drive lain seperti D:.'),
+    !d && !HP && ada() && h('p.mut', null, ATURAN),
     h('p.mut', null, 'File yang dibuka dari folder lain tetap disimpan di tempat asalnya.')];
 }

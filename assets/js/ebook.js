@@ -6,6 +6,7 @@ import { toHtml, plain } from './ai-format.js';
 import * as E from './epub.js';
 import { askMeta, fromEpub, taruh, FORMATS } from './ebook-ubah.js';
 import { buka, asliEpub } from './buku.js';
+import { buat, WARNA } from './catatan.js';
 
 const LOOK = { fs: 19, theme: 'ikut', font: 'serif', lh: 1.65, w: 42 }, FONT = { serif: 'Georgia,"Noto Serif",serif', sans: '"Alegreya Sans",Arial,sans-serif', asli: '' };
 const COLOR = { terang: ['#fffefa', '#1d1d1b', '#14577a'], sepia: ['#f5ead2', '#43351f', '#7a4a12'], gelap: ['#14181a', '#d5d8d2', '#8fc7e8'] };
@@ -22,12 +23,13 @@ export async function open(node, editNow = false) {
   s.read = async () => { await commit(); return E.save(b); };
   try { b = await buka(node, await s.text()); } catch (e) { s.gone = true; win.onclose = null; win.close(); throw e; }
 
+  let C = null; // catatan bacaan
   /* ---------- susunan ---------- */
   const frame = h('iframe.ebpage', { title: 'Isi buku' }), side = h('nav.ebside', { 'aria-label': 'Daftar isi' }), bar = h('div.ebtools', { role: 'toolbar', 'aria-label': 'Alat menulis' });
   const where = h('span.ebwhere'), slide = h('input', { type: 'range', min: 0, max: 1000, 'aria-label': 'Letak bacaan', oninput: () => { const v = slide.value / 1000 * b.spine.length, i = Math.min(b.spine.length - 1, Math.floor(v)); jump(i, v - i); } });
   const prev = btn('chevron-left', 'Bab sebelumnya', () => (lembar() ? forward(-1) : go(at - 1, 'end'))), next = btn('chevron-right', 'Bab berikutnya', () => (lembar() ? forward(1) : go(at + 1)));
-  const modeB = h('button.b.ebmode', { type: 'button', onclick: guard(() => (asli ? setEdit(!edit) : salin())) }), top = h('div.ebtop', null, btn('list', 'Daftar isi', () => { side.hidden = !side.hidden; }), btn('search', 'Cari di buku', guard(find)), btn('case-sensitive', 'Tampilan bacaan', lookBox), btn('star', 'Tandai halaman ini', mark), 'speechSynthesis' in window && btn('play', 'Bacakan', speak, 'ebsay'), h('span.sp'), modeB);
-  win.body.append(h('div.eb', null, top, bar, h('div.ebmain', null, side, h('div.ebview', null, frame)), h('footer.ebfoot', null, prev, slide, where, next)));
+  const modeB = h('button.b.ebmode', { type: 'button', onclick: guard(() => (asli ? setEdit(!edit) : salin())) }), top = h('div.ebtop', null, btn('list', 'Daftar isi', () => { side.hidden = !side.hidden; }), btn('search', 'Cari di buku', guard(find)), btn('case-sensitive', 'Tampilan bacaan', lookBox), btn('star', 'Tandai halaman ini', mark), 'speechSynthesis' in window && btn('play', 'Bacakan', speak, 'ebsay'), h('span.sp'), modeB), view = h('div.ebview', null, frame), tengah = h('div.ebmain', null, side, view);
+  win.body.append(h('div.eb', null, top, bar, tengah, h('footer.ebfoot', null, prev, slide, where, next)));
   side.hidden = isPhone(); win.setTitle(b.meta.title);
 
   /* ---------- menampilkan bab ---------- */
@@ -52,7 +54,7 @@ export async function open(node, editNow = false) {
   function dress() {
     const d = frame.contentDocument; let e = d.getElementById('eko-gaya'); if (!e) { e = d.createElement('style'); e.id = 'eko-gaya'; e.dataset.eko = ''; d.head.append(e); }
     const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches), [bg, fg, ln] = COLOR[look.theme] || COLOR[dark ? 'gelap' : 'terang'], f = FONT[look.font];
-    e.textContent = `html{background:${bg}!important;font-size:${look.fs}px!important;scroll-behavior:auto}body{background:${bg}!important;color:${fg}!important;max-width:${look.w}em;margin:0 auto!important;padding:28px max(20px,4vw) 90px!important;line-height:${look.lh}!important;overflow-wrap:anywhere;outline:0;min-height:90vh;box-sizing:border-box;${f ? `font-family:${f}!important;` : ''}}body p,body li,body div,body span,body h1,body h2,body h3,body h4,body td{${look.theme === 'terang' && !dark ? '' : `color:inherit!important;background-color:transparent!important;`}${f ? 'font-family:inherit!important;' : ''}line-height:inherit}h1,h2,h3{line-height:1.25!important}a{color:${ln}!important}img,svg,video{max-width:100%!important;height:auto;max-height:92vh}table{max-width:100%}mark[data-eko]{background:#ffd54a;color:#111}::selection{background:#c8921a66}`;
+    e.textContent = `html{background:${bg}!important;font-size:${look.fs}px!important;scroll-behavior:auto}body{background:${bg}!important;color:${fg}!important;max-width:${look.w}em;margin:0 auto!important;padding:28px max(20px,4vw) 90px!important;line-height:${look.lh}!important;overflow-wrap:anywhere;outline:0;min-height:90vh;box-sizing:border-box;${f ? `font-family:${f}!important;` : ''}}body p,body li,body div,body span,body h1,body h2,body h3,body h4,body td{${look.theme === 'terang' && !dark ? '' : `color:inherit!important;background-color:transparent!important;`}${f ? 'font-family:inherit!important;' : ''}line-height:inherit}h1,h2,h3{line-height:1.25!important}a{color:${ln}!important}img,svg,video{max-width:100%!important;height:auto;max-height:92vh}table{max-width:100%}mark[data-eko]{background:#ffd54a;color:#111}${Object.entries(WARNA).map(([k, [, c]]) => `::highlight(eko-${k}){background-color:${c};color:#111}`).join('')}::highlight(eko-isi){text-decoration:underline 2px #333}::selection{background:#c8921a66}`;
     const w = frame.contentWindow, L = w.innerWidth, P = Math.max(22, Math.round((L - look.w * look.fs) / 2)), A = lembar();
     if (A) e.textContent += `html{height:100%!important;overflow:hidden!important;margin:0!important;padding:0!important;touch-action:pinch-zoom;position:relative}html::after{content:"";position:absolute;top:0;left:calc(var(--eko-n,1)*${L}px - 1px);width:1px;height:1px}body{display:block!important;position:static!important;width:${L}px!important;max-width:none!important;height:${w.innerHeight}px!important;min-height:0!important;margin:0!important;padding:26px ${P}px 22px!important;overflow:visible!important;columns:auto!important;column-width:${L - 2 * P}px!important;column-gap:${2 * P}px!important;column-fill:auto!important}img,svg,video{max-height:${w.innerHeight - 60}px!important;break-inside:avoid}pre{white-space:pre-wrap!important}h1,h2,h3{break-after:avoid}p{orphans:2;widows:2}`;
     else e.textContent += 'html{touch-action:pan-y pinch-zoom}';
@@ -71,7 +73,7 @@ export async function open(node, editNow = false) {
     const d = frame.contentDocument, st = d.createElement('style'); st.textContent = styles.join('\n'); d.head.append(st);
     for (const a of src.body.attributes) if (/^(class|dir|id)$/.test(a.name)) d.body.setAttribute(a.name, a.value);
     for (const n of [...box.childNodes]) d.body.append(d.importNode(n, true));
-    page = src; changedPage = false; old.forEach(URL.revokeObjectURL); dress(); wire(d); writable();
+    page = src; changedPage = false; old.forEach(URL.revokeObjectURL); C?.tutup(); dress(); wire(d); writable(); sorot();
     await Promise.race([Promise.all([...d.images].map((m) => m.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 1200))]); if (my !== turn) return;
     const t = frag && d.getElementById(frag); if (lembar()) dress(); if (t) bawa(t); else letak(spot);
     paint(); if (edit) d.body.focus();
@@ -104,16 +106,41 @@ export async function open(node, editNow = false) {
     d.addEventListener('touchmove', (e) => { if (!u || pilih()) return; const t = e.touches[0], dx = t.clientX - u.x, dy = t.clientY - u.y; if (!u.arah && Math.hypot(dx, dy) > 10) u.arah = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (u.arah === 'x' && lembar()) { u.ikut = true; w.scrollTo({ left: u.sx - dx, behavior: 'instant' }); } }, { passive: true });
     const lepas = (e) => { const a = u; u = null; if (!a || edit) return; const t = e.changedTouches[0], dx = t.clientX - a.x, dy = t.clientY - a.y, cepat = Math.abs(dx) / Math.max(1, e.timeStamp - a.t) > 0.35;
       if (e.type === 'touchend' && !pilih() && Math.abs(dx) > Math.abs(dy) * 1.2 && (Math.abs(dx) > Math.min(70, w.innerWidth * 0.18) || (cepat && Math.abs(dx) > 24))) { usai = Date.now(); if (!(dx < 0 ? next : prev).disabled || !lembar()) return void forward(dx < 0 ? 1 : -1); }
-      if (a.ikut) return buka1(hal, true); if (e.type === 'touchend' && !a.arah && e.timeStamp - a.t < 350 && tepi(t.clientX, e.target)) usai = Date.now(); };
+      if (a.ikut) return buka1(hal, true); if (e.type === 'touchend' && !a.arah && e.timeStamp - a.t < 350 && tepi(t.clientX, t.clientY, e.target)) usai = Date.now(); };
     // ketuk tepi kiri atau kanan. Sentuhan dibaca langsung, karena browser kadang tidak mengirim click sesudah geseran
-    const tepi = (x, el) => { if (!lembar() || pilih() || el.closest?.('a[href],audio,video,summary,button')) return false; const f = x / w.innerWidth, k = f < 0.2 ? -1 : f > 0.8 ? 1 : 0; if (k) forward(k); return !!k; };
+    const tepi = (x, y, el) => { if (!lembar() || pilih() || kena(x, y) || el.closest?.('a[href],audio,video,summary,button')) return false; const f = x / w.innerWidth, k = f < 0.2 ? -1 : f > 0.8 ? 1 : 0; if (k) forward(k); return !!k; };
     d.addEventListener('touchend', lepas, { passive: true }); d.addEventListener('touchcancel', lepas, { passive: true });
-    d.addEventListener('click', (e) => { if (Date.now() - usai > 500) tepi(e.clientX, e.target); });
+    d.addEventListener('click', (e) => { if (Date.now() - usai < 500) return; const x = !edit && !pilih() && !e.target.closest?.('a[href]') && kena(e.clientX, e.clientY); if (x) guard(C.tulis)(x); else tepi(e.clientX, e.clientY, e.target); });
+    const tawar = debounce(() => { if (!C || edit || d !== frame.contentDocument) return; const q = d.getSelection(); if (q.isCollapsed || !q.rangeCount || !q.toString().trim()) return C.tutup(); if (tekan) return; const r = q.getRangeAt(0), k = [...r.getClientRects()].filter((x) => x.width && x.bottom > 0 && x.top < w.innerHeight && x.right > 0 && x.left < w.innerWidth); C.tawarkan(letakRange(r, q.toString()), { left: Math.min(...k.map((x) => x.left)), right: Math.max(...k.map((x) => x.right)), top: Math.min(...k.map((x) => x.top)), bottom: Math.max(...k.map((x) => x.bottom)) }, () => d.getSelection().removeAllRanges()); }, 200);
+    let tekan = false; d.addEventListener('selectionchange', tawar); d.addEventListener('mousedown', () => { tekan = true; }); d.addEventListener('mouseup', () => { tekan = false; tawar(); }); d.documentElement.addEventListener('mouseleave', () => { tekan = false; });
     d.addEventListener('input', () => { changedPage = true; s.touch(); });
     d.addEventListener('selectionchange', () => { const q = d.getSelection(); if (q.rangeCount && edit) { range = q.getRangeAt(0).cloneRange(); tools(); } });
     d.addEventListener('paste', (e) => { if (!edit) return; const t = e.clipboardData.getData('text/html'), f = [...e.clipboardData.files].find((y) => y.type.startsWith('image/')); if (f) { e.preventDefault(); guard(putImage)(f); } else if (t) { e.preventDefault(); const q = new DOMParser().parseFromString(t, 'text/html').body; E.tidy(q); q.querySelectorAll('*').forEach((y) => { y.removeAttribute('style'); y.removeAttribute('class'); y.removeAttribute('id'); }); q.querySelectorAll('img').forEach((y) => { if (!/^data:/.test(y.src)) y.remove(); }); cmd('insertHTML', q.innerHTML); } });
   }
   function forward(dir) { if (lembar()) { hitung(); return hal + dir < 0 || hal + dir >= nHal ? go(at + dir, dir < 0 ? 'end' : 0) : buka1(hal + dir, true); } const w = frame.contentWindow, d = frame.contentDocument, step = w.innerHeight * 0.9, H = d.documentElement.scrollHeight - w.innerHeight; if (dir > 0 ? w.scrollY >= H - 3 : w.scrollY <= 3) go(at + dir, dir < 0 ? 'end' : 0); else w.scrollBy({ top: step * dir }); }
+
+  /* ---------- catatan: letaknya dihitung dari awal teks bab ---------- */
+  const namaBab = (node) => { const path = b.spine[at].path, d = frame.contentDocument, l = b.toc.filter((t) => t.path === path), t = l.findLast((x) => { if (!x.frag || !node) return !x.frag; const el = d.getElementById(x.frag); return el && (el.contains(node) || el.compareDocumentPosition(node) & 4); }) || l[0] || b.toc.findLast((x) => { const i = b.spine.findIndex((q) => q.path === x.path); return i >= 0 && i <= at; }); return t?.title || `Bagian ${at + 1}`; };
+  const persen = (f) => `${Math.floor((at + f) / b.spine.length * 100)}%`;
+  function letakRange(r, kutip) { const d = frame.contentDocument, a = d.createRange(); a.selectNodeContents(d.body); a.setEnd(r.startContainer, r.startOffset); const u = a.toString().length, asli = r.toString().slice(0, 5000); return { kutip, label: `${namaBab(r.startContainer)} · ${persen(u / Math.max(1, d.body.textContent.length))}`, pos: { i: at, u, path: b.spine[at].path, asli } }; }
+  const letakKini = () => { const y = spotNow(); return { label: `${namaBab()} · ${persen(y)}`, pos: { i: at, y, path: b.spine[at].path, u: Math.round(y * frame.contentDocument.body.textContent.length) } }; };
+  let sorotan = [];
+  /** Cari teks catatan di bab yang tampil. Bila bab pernah diedit, dipakai kutipan sama yang terdekat. */
+  function sorot() {
+    const d = frame.contentDocument, w = frame.contentWindow; sorotan = []; if (!C || !d?.body) return; const path = b.spine[at].path, l = C.item.filter((x) => x.pos.asli && (x.pos.path ? x.pos.path === path : x.pos.i === at));
+    if (l.length) {
+      const T = [], semua = d.body.textContent, jalan = d.createTreeWalker(d.body, 4); let n, s = 0; while ((n = jalan.nextNode())) { T.push([s, n]); s += n.data.length; }
+      const titik = (u, akhir) => { let a = 0, z = T.length - 1; while (a < z) { const m = (a + z + 1) >> 1; if (akhir ? T[m][0] < u : T[m][0] <= u) a = m; else z = m - 1; } return [T[a][1], Math.min(T[a][1].data.length, u - T[a][0])]; };
+      for (const x of l) { const q = x.pos.asli; let u = x.pos.u; if (semua.substr(u, q.length) !== q) { u = -1; for (let k = semua.indexOf(q); k >= 0; k = semua.indexOf(q, k + 1)) if (u < 0 || Math.abs(k - x.pos.u) < Math.abs(u - x.pos.u)) u = k; if (u < 0) continue; } const r = d.createRange(); r.setStart(...titik(u)); r.setEnd(...titik(u + q.length, true)); sorotan.push([x, r]); }
+    }
+    if (!w.CSS?.highlights) return; w.CSS.highlights.clear(); for (const k of Object.keys(WARNA)) { const r = sorotan.filter(([x]) => (WARNA[x.warna] ? x.warna : 'kuning') === k).map((x) => x[1]); if (r.length) w.CSS.highlights.set('eko-' + k, new w.Highlight(...r)); }
+    const isi = sorotan.filter(([x]) => x.isi).map((x) => x[1]); if (isi.length) w.CSS.highlights.set('eko-isi', new w.Highlight(...isi));
+  }
+  const kena = (x, y) => sorotan.findLast(([, r]) => [...r.getClientRects()].some((k) => x >= k.left && x <= k.right && y >= k.top && y <= k.bottom))?.[0];
+  async function keCatatan(x) {
+    const p = b.spine.findIndex((q) => q.path === x.pos.path), i = p < 0 ? Math.min(x.pos.i, b.spine.length - 1) : p, r0 = () => sorotan.find(([y]) => y === x)?.[1]; if (i !== at || (x.pos.asli && !r0())) await show(i, x.pos.asli ? 0 : x.pos.y || 0);
+    const r = r0(); if (!r) { if (!x.pos.asli) letak(x.pos.y || 0); else toast('Teks aslinya sudah berubah, jadi yang dibuka awal babnya.'); return; } if (lembar()) bawa(r); else { const w = frame.contentWindow; w.scrollBy({ top: r.getBoundingClientRect().top - w.innerHeight / 3, behavior: 'instant' }); }
+  }
 
   /* ---------- daftar isi ---------- */
   function list() {
@@ -160,7 +187,7 @@ export async function open(node, editNow = false) {
     if (!await confirmBox('Edit sebagai EPUB?', `Ebook hanya bisa diedit dalam format EPUB. Salinan EPUB dari "${node.name}" akan dibuat dan dibuka. File aslinya tetap seperti semula.`, 'Buat dan edit')) return;
     const x = await taruh(node, splitExt(node.name)[0] + '.epub', await E.save(b)); toast(`"${x.name}" dibuat${x.letak}`); await win.close(); await open(x, 'edit');
   }
-  async function setEdit(on) { stop(); if (!on) { await commit(); await s.save(); } const y = spotNow(); edit = on; range = null; bar.hidden = !on; win.el.classList.toggle('ebedit', on); modeB.replaceChildren(icon(on ? 'book-open' : 'pencil', 16), on ? 'Baca' : 'Edit'); modeB.classList.toggle('pri', on); writable(); dress(); letak(y); list(); paint(); if (on) { if (!isPhone()) side.hidden = false; frame.contentDocument.body.focus({ preventScroll: true }); letak(y); } }
+  async function setEdit(on) { stop(); C.tutup(); if (!on) { await commit(); await s.save(); } const y = spotNow(); edit = on; range = null; bar.hidden = !on; win.el.classList.toggle('ebedit', on); modeB.replaceChildren(icon(on ? 'book-open' : 'pencil', 16), on ? 'Baca' : 'Edit'); modeB.classList.toggle('pri', on); writable(); dress(); letak(y); list(); paint(); if (on) { if (!isPhone()) side.hidden = false; frame.contentDocument.body.focus({ preventScroll: true }); letak(y); } }
 
   /* ---------- alat baca ---------- */
   function lookBox() {
@@ -177,7 +204,7 @@ export async function open(node, editNow = false) {
     i.oninput = run; form = h('div', null, i, out); await dialog({ title: 'Cari di buku', body: form });
   }
   /** Gulir ke hasil terdekat dan soroti sebentar. */
-  function hit(q, f) { const d = frame.contentDocument, w = d.createTreeWalker(d.body, 4), total = d.body.textContent.length; let n, seen = 0, best = null, gap = Infinity; while ((n = w.nextNode())) { const p = n.data.toLowerCase().indexOf(q); if (p >= 0) { const g = Math.abs((seen + p) / total - f); if (g < gap) { gap = g; best = [n, p]; } } seen += n.data.length; } if (!best) return; const r = d.createRange(); r.setStart(best[0], best[1]); r.setEnd(best[0], best[1] + q.length); const m = d.createElement('mark'); m.dataset.eko = ''; r.surroundContents(m); bawa(m, { block: 'center' }); setTimeout(() => { if (m.isConnected) { const p = m.parentNode; m.replaceWith(...m.childNodes); p.normalize(); } }, 3500); }
+  function hit(q, f) { const d = frame.contentDocument, w = d.createTreeWalker(d.body, 4), total = d.body.textContent.length; let n, seen = 0, best = null, gap = Infinity; while ((n = w.nextNode())) { const p = n.data.toLowerCase().indexOf(q); if (p >= 0) { const g = Math.abs((seen + p) / total - f); if (g < gap) { gap = g; best = [n, p]; } } seen += n.data.length; } if (!best) return; const r = d.createRange(); r.setStart(best[0], best[1]); r.setEnd(best[0], best[1] + q.length); const m = d.createElement('mark'); m.dataset.eko = ''; r.surroundContents(m); bawa(m, { block: 'center' }); setTimeout(() => { if (m.isConnected) { const p = m.parentNode; m.replaceWith(...m.childNodes); p.normalize(); sorot(); } }, 3500); sorot(); }
   function stop() { if (!speaking) return; speaking = false; speechSynthesis.cancel(); sayB(); }
   const sayB = () => { const x = top.querySelector('.ebsay'); x.replaceChildren(icon(speaking ? 'square' : 'play')); x.title = speaking ? 'Berhenti membacakan' : 'Bacakan'; x.setAttribute('aria-label', x.title); };
   function speak() {
@@ -188,6 +215,7 @@ export async function open(node, editNow = false) {
   }
 
   s.more = () => [
+    { label: 'Unduh catatan', icon: 'notebook-pen', off: !C.item.length, run: C.unduh },
     { label: edit ? 'Selesai mengedit' : 'Edit buku ini', icon: 'pencil', run: () => (asli ? setEdit(!edit) : salin()) },
     asli && { label: 'Judul, penulis, dan sampul', icon: 'book-open', run: async () => { const a = await askMeta(b.meta.title, { ...b.meta, cover: b.cover }, 'Data buku'); if (!a) return; await commit(); Object.assign(b.meta, a.meta); const cur = b.spine[at].path; if (a.cover) E.setCover(b, a.cover); at = b.spine.findIndex((x) => x.path === cur); page = null; win.setTitle(b.meta.title); s.touch(); await show(at); } },
     { label: 'Ubah menjadi', icon: 'file-output', sub: FORMATS.filter(([k]) => !(asli && k === 'epub') && k !== ext.toLowerCase()).map(([k, l, i]) => ({ label: l, icon: i, run: async () => { await commit(); await fromEpub(b, node, k); } })) },
@@ -198,7 +226,8 @@ export async function open(node, editNow = false) {
     apply: (r) => (edit ? [{ label: 'Sisipkan di kursor', icon: 'plus', run: () => cmd('insertHTML', toHtml(r)) }] : []).concat(!asli ? [] : { label: 'Jadikan bab baru', icon: 'file-plus', run: async () => { await commit(); const x = h('div'); x.innerHTML = toHtml(r); if (!x.querySelector('h1,h2')) x.prepend(h('h1', null, 'Hasil AI')); E.addChapter(b, x.querySelector('h1,h2').textContent || plain(r).slice(0, 40), x, at + 1); dirty(); await show(at + 1); } }) });
   const theme = () => tata(); bus.addEventListener('prefs', theme);
   const ro = new ResizeObserver(debounce(() => { const w = frame.contentWindow; if (w?.innerWidth && (w.innerWidth !== lebar || (w.innerHeight !== tinggi && lembar()))) tata(); }, 120)); ro.observe(frame);
-  s.destroy = () => { ro.disconnect(); bus.removeEventListener('prefs', theme); if (frame.contentDocument?.body) { const l = load('eko-ebook-letak', {}); l[node.id] = { ...mine, i: at, y: spotNow() }; keep('eko-ebook-letak', l); } stop(); urls.forEach(URL.revokeObjectURL); };
+  s.destroy = () => { C.buang(); ro.disconnect(); bus.removeEventListener('prefs', theme); if (frame.contentDocument?.body) { const l = load('eko-ebook-letak', {}); l[node.id] = { ...mine, i: at, y: spotNow() }; keep('eko-ebook-letak', l); } stop(); urls.forEach(URL.revokeObjectURL); };
+  C = await buat(node, { judul: () => b.meta.title || splitExt(node.name)[0], kini: letakKini, ke: keCatatan, lukis: sorot, tempat: view }); tengah.append(C.panel); modeB.previousSibling.before(C.tombol);
   bar.hidden = true; modeB.append(icon('pencil', 16), 'Edit'); list();
   await show(editNow === true ? b.spine.length - 1 : mine.i, editNow === true ? 0 : mine.y); spin.remove(); if (editNow) { await setEdit(true); if (editNow === true) caret(); }
 }

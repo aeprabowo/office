@@ -34,7 +34,7 @@ Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain 
 
 Ikon File membuka folder sungguhan di perangkat (`assets/js/folder.js`). File dibuka dan disimpan di tempat aslinya, tanpa ditambahkan dulu ke ekoffice.
 
-- **Komputer**: Chrome atau Edge. Folder dipilih sekali lewat **Pilih folder**, lalu diingat. Browser menolak folder Dokumen, Unduhan, Desktop, dan drive C: secara langsung; pilih folder di dalamnya atau di drive lain.
+- **Komputer**: Chrome atau Edge. Folder dipilih sekali lewat **Pilih folder**, lalu diingat. Browser menolak folder Dokumen, Unduhan, Desktop, folder sistem, dan juga drive (C:, D:) yang memuat salah satunya; pilih folder di dalam drive itu.
 - **HP**: lewat aplikasi Android 4.7 ke atas, setelah **Izinkan akses folder** (izin "Akses semua file").
 - **Hapus** selalu menyebut akibatnya. "Hapus dari komputer/HP" menghapus file asli, tetapi salinannya disimpan dulu di Sampah ekoffice. "Hapus dari daftar" tidak menyentuh file asli. Folder yang masih ada isinya tidak bisa dihapus.
 
@@ -104,6 +104,16 @@ Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https
 ## Lokasi penyimpanan
 
 Pengaturan > Penyimpanan: file baru disimpan di Beranda ekoffice (bawaan) atau di satu folder pilihan di komputer (Chrome/Edge) atau HP (aplikasi Android). File selalu tersimpan di ekoffice dulu, baru ditulis ke folder. Bila izin folder lepas atau folder hilang, file menunggu di Beranda dan disusulkan setelah diizinkan. Ganti nama di ekoffice juga mengganti nama file aslinya. File yang dibuka dari folder lain tetap disimpan di tempat asalnya.
+
+## Catatan bacaan
+
+Saat membaca ebook, komik, DjVu, atau PDF, pengguna bisa menandai teks dan menulis catatan (`assets/js/catatan.js`).
+
+- **Ebook dan DjVu**: pilih teks, lalu klik salah satu dari lima warna atau **Catat**. Catatan untuk satu halaman dibuat lewat ikon buku catatan, **Catat halaman ini**.
+- **PDF**: ikon buku catatan di judul jendela (`assets/js/catatan-pdf.js`), lalu **Kutip teks** (seret di teks) atau **Catat halaman ini**. Nomor halaman mengikuti urutan halaman saat catatan dibuat. Alat Komentar di editor berbeda: komentarnya masuk ke dalam file PDF.
+- **Komik**: catatan per halaman.
+- **Unduh** sebagai Word, PDF (lewat jendela cetak), atau teks biasa, untuk satu buku atau semua buku. Daftar semua catatan ada di aplikasi Ebook, **Catatan bacaan**.
+- Catatan disimpan di perangkat, terpisah dari bukunya, jadi file asli tidak berubah. Catatan ikut terbawa oleh **Pindah data** dan file .aep, dan digabung per catatan. Catatan ikut terhapus bila bukunya dihapus permanen dari Sampah.
 
 ## Ebook
 

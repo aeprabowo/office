@@ -31,11 +31,11 @@ export async function qr(text) {
 
 /** ns kosong: kirim semua data. */
 export async function sendDialog(ns) {
-  const all = !ns, { blob, count } = await pack(ns?.map((n) => n.id));
+  const all = !ns, { blob, count, catatan } = await pack(ns?.map((n) => n.id));
   if (all && !count) throw new Error('Belum ada file untuk dipindahkan.');
   const v = await dialog({
     title: all ? 'Pindahkan semua data' : 'Kirim ke perangkat lain',
-    body: h('div', null, h('p', null, `${count} file, ${size(blob.size)}. Data di perangkat ini tetap ada.`), h('div.ways', null,
+    body: h('div', null, h('p', null, `${count} file, ${size(blob.size)}. Data di perangkat ini tetap ada.${catatan ? ` ${catatan} catatan bacaan ikut terbawa.` : ''}`), h('div.ways', null,
       way('smartphone', 'Kirim langsung', 'Pindai QR atau ketik kode di perangkat lain. Keduanya harus bisa membuka alamat ekoffice yang sama jaringannya.', 'live'),
       way('download', 'Simpan sebagai file', 'Pindahkan file .aep lewat flashdisk, WhatsApp, atau email. Bisa juga jadi cadangan.', 'file'))),
   });
