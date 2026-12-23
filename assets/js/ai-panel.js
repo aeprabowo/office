@@ -99,7 +99,7 @@ export function open() {
   const ex = find('ai'); if (ex) return ex.focus();
   const win = new Win({ title: 'Asisten AI', icon: 'sparkles', color: '#0e6b5c', w: 620, h: 640, key: 'ai' });
   const stamp = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-  const make = async (name, data) => { const [{ openNode }, { toOffice }] = await Promise.all([import('./apps.js'), import('./convert.js')]), i = name.lastIndexOf('.'), { ext, blob } = await toOffice({ '.mdoc': 'doc', '.msheet': 'sheet', '.mslide': 'slide' }[name.slice(i)], data, name.slice(0, i)); await openNode(await createFile(null, name.slice(0, i) + ext, blob)); };
+  const make = async (name, data) => { const [{ openNode }, { toOffice }] = await Promise.all([import('./apps.js'), import('./convert.js')]), i = name.lastIndexOf('.'), { ext, blob } = await toOffice({ '.mdoc': 'doc', '.msheet': 'sheet', '.mslide': 'slide' }[name.slice(i)], data, name.slice(0, i)); await openNode(await createFile(undefined, name.slice(0, i) + ext, blob)); };
   const titleOf = (t, d) => ((/^\s*#+\s*(.+)$/m.exec(t)?.[1] || d).replace(/[*_`]/g, '').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 70) || d);
   const p = panel({
     rules: 'Bila pengguna meminta surat, laporan, atau dokumen, tulis lengkap dalam Markdown dengan judul # di baris pertama.\n' + FORMAT_CELLS + '\nBlok itu dipakai hanya bila pengguna meminta tabel hitungan atau spreadsheet; mulai dari A1.\n' + FORMAT_SLIDES + '\nBlok itu dipakai hanya bila pengguna meminta presentasi atau slide.',

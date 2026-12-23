@@ -5,9 +5,11 @@ import { KINDS, label, kindOf } from './types.js';
 import { openFiles, fileIcon, nodeMenu, dropZone, renameNode, trashNodes, spaceMenu, showDot, take, paste } from './files.js';
 import { applyWall, wallDialog, sorter, undo, emptyTrash } from './aksi.js';
 import { openNode, create, templates, openTool } from './apps.js';
-import { PERANGKAT } from './folder.js';
+import { PERANGKAT, susulkan } from './folder.js';
 import * as asal from './asal.js';
 import * as pasang from './pasang.js';
+import * as baru from './baru.js';
+import * as kampanye from './kampanye.js';
 import { logo, pasangGaya, kartu as kartuGaya } from './gaya.js';
 import { moveDialog, awaitMove, receiveCode, remind, keep } from './transfer.js';
 
@@ -23,7 +25,7 @@ export const APPS = [
   { id: 'ebook', name: 'Ebook', icon: 'book-open', color: '#9a5b13', run: () => ebooks() },
   { id: 'text', name: 'Catatan', icon: 'sticky-note', color: '#8a7a2e', run: () => create('text') },
   { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#4a55b5', run: async () => (await import('./ai-panel.js')).open() },
-  { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates(null) },
+  { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates() },
   { id: 'cloud', name: 'Buka dari cloud', icon: 'cloud', color: '#2b7fb8', run: async () => (await import('./awan.js')).openDialog() },
   { id: 'bersama', name: 'Kerja bersama', icon: 'users', color: '#2f7d5b', run: async () => (await import('./bersama.js')).buka() },
   { id: 'move', name: 'Pindah data', icon: 'folder-input', color: '#a8436b', run: moveDialog },
@@ -39,10 +41,10 @@ async function ebooks() {
   const l = (await get('list', { view: 'all' })).items.filter((n) => n.kind === 'file' && ['ebook', 'komik', 'djvu'].includes(kindOf(n)));
   const U = () => import('./ebook-ubah.js'); let form;
   const row = (i, t, s, f) => h('button', { type: 'button', onclick: () => { form.closest('form').done(); guard(f)(); } }, h('i', { style: '--c:#9a5b13' }, icon(i, 20)), h('span', null, h('b', null, t), h('small', null, s)));
-  form = h('div.ways', null, row('pencil', 'Tulis ebook baru', 'Mulai dari halaman kosong.', async () => (await U()).newBook(null)), row('file-output', 'Ubah file menjadi ebook', 'Word, PDF, PowerPoint, Excel, teks, atau halaman web.', convertPick), row('upload', 'Buka dari perangkat ini', 'EPUB, MOBI, AZW, AZW3, DJVU, komik CBR/CBZ, TXT, HTML, atau CSV.', async () => { const [f] = await pickFiles(BUKU); if (!f) return; const n = await createFile(null, f.name, f); await openNode(n, /\.(txt|md|html?|csv|tsv)$/i.test(n.name) ? 'ebook' : undefined); }), l.map((n) => row('book-open', label(n), when(n.opened || n.updated), () => openNode(n))));
+  form = h('div.ways', null, row('pencil', 'Tulis ebook baru', 'Mulai dari halaman kosong.', async () => (await U()).newBook()), row('file-output', 'Ubah file menjadi ebook', 'Word, PDF, PowerPoint, Excel, teks, atau halaman web.', convertPick), row('upload', 'Buka dari perangkat ini', 'EPUB, MOBI, AZW, AZW3, DJVU, komik CBR/CBZ, TXT, HTML, atau CSV.', async () => { const [f] = await pickFiles(BUKU); if (!f) return; const n = await createFile(undefined, f.name, f); await openNode(n, /\.(txt|md|html?|csv|tsv)$/i.test(n.name) ? 'ebook' : undefined); }), l.map((n) => row('book-open', label(n), when(n.opened || n.updated), () => openNode(n))));
   await dialog({ title: 'Ebook', body: form });
 }
-async function convertPick() { const [f] = await pickFiles('.docx,.pdf,.pptx,.xlsx,.csv,.txt,.md,.html,.htm'); if (!f) return; const n = await createFile(null, f.name, f), x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); }
+async function convertPick() { const [f] = await pickFiles('.docx,.pdf,.pptx,.xlsx,.csv,.txt,.md,.html,.htm'); if (!f) return; const n = await createFile(undefined, f.name, f), x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); }
 const tile = (a, size = 26) => h('button.tile', { onclick: () => { closeStart(); guard(a.run)(); }, oncontextmenu: (e) => { if (isPhone()) return; e.preventDefault(); menu(shell.appMenu(a), { x: e.clientX, y: e.clientY }); } }, h('i', { style: `--c:${a.color}` }, icon(a.icon, size)), h('span', null, a.name));
 
 export function applyPrefs() {
@@ -55,12 +57,15 @@ export function applyPrefs() {
 
 async function start() {
   await loadPrefs();
+  await kampanye.muat();
   await applyPrefs();
   shell();
   keep();
+  kampanye.mulai();
   asal.start();
   if (window.EkoHP) await guard((await import('./hp.js')).start)({ openOuter: asal.openOuter, receiveCode, gabung });
-  if (window.EkoHP) import('./perbarui.js').then((m) => m.start()).catch(console.error);
+  if (window.EkoHP) import('./perbarui.js').then((m) => m.start()).catch(console.error); else baru.start().catch(console.error);
+  setTimeout(guard(susulkan), 3000); addEventListener('eko-izin', guard(susulkan));
   if (state.prefs.pasangan?.length) setTimeout(() => import('./bersama.js').then((m) => m.mulaiPerangkat()).catch(console.error), 2500);
   await incoming();
   const r = await get('list', { view: 'folder' });
@@ -107,14 +112,14 @@ const recentRow = (n) => h('button.rr', { onclick: () => { closeStart(); guard(o
 function shell() {
   const desk = h('div.desk'), wins = h('div.wins'), icons = h('div.dicons'), tasks = h('div.tasks'), clock = h('div.clock'), home = h('main.home');
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-  const top = h('header.top', null, h('div.brand', null, logo(), appName()), h('span.sp'), pasang.tombol(), h('button.find', { onclick: () => toggleStart() }, icon('search', 15), 'Cari aplikasi atau file'),
+  const top = h('header.top', null, h('div.brand', null, kampanye.merk(logo(), appName())), kampanye.slot('atas1', 'tulisan'), h('span.sp'), pasang.tombol(), baru.tombol(), h('button.find', { onclick: () => toggleStart() }, icon('search', 15), 'Cari aplikasi atau file'),
     btn('sparkles', 'Asisten AI', guard(APPS.find((a) => a.id === 'ai').run)), btn('folder-input', 'Pindah data', guard(moveDialog)), btn('smartphone', 'Buka di HP', () => openTool('phone')), btn('monitor', 'Tampilkan desktop', showDesktop), btn('expand', 'Layar penuh', guard(full)), btn('settings', 'Pengaturan', () => openTool('settings')), clock);
   const pins = h('div.pins'), PINS = ['files', 'doc', 'sheet', 'slide', 'pdf', 'board', 'text'];
   const pinned = () => { const l = state.prefs.pins; return Array.isArray(l) ? l.filter((x) => APPS.some((a) => a.id === x)) : PINS; };
   const setPins = guard(async (l) => { await setPrefs({ pins: l }); drawPins(); });
   const appMenu = (a) => [
     { label: 'Buka ' + a.name, icon: a.icon, run: a.run },
-    ['doc', 'sheet', 'slide'].includes(a.id) && { label: 'Baru dari templat', icon: 'layers', run: () => templates(null, a.id) },
+    ['doc', 'sheet', 'slide'].includes(a.id) && { label: 'Baru dari templat', icon: 'layers', run: () => templates(undefined, a.id) },
     ['doc', 'sheet', 'slide', 'board'].includes(a.id) && { label: 'Layar awal editor', icon: 'house', run: async () => (await import('./office.js')).open({ doc: 'documents', sheet: 'spreadsheet', slide: 'presentation', board: 'whiteboard' }[a.id], null, null, true) }, '-',
     pinned().includes(a.id) ? { label: 'Lepas dari bilah tugas', icon: 'x', run: () => setPins(pinned().filter((x) => x !== a.id)) } : { label: 'Sematkan ke bilah tugas', icon: 'plus', run: () => setPins([...pinned(), a.id]) },
   ];
@@ -131,7 +136,8 @@ function shell() {
   drawPins();
   root.replaceChildren(h('div.shell', null, top, desk, bar));
   desk.append(home, icons, wins);
-  const kenal = kartuGaya(() => openTool('gaya')); if (kenal) { kenal.classList.add('desk1'); desk.append(kenal); }
+  const kenal = kartuGaya(() => openTool('gaya')); if (kenal) kenal.classList.add('desk1');
+  desk.append(h('div.pojok', null, kampanye.slot('desk1'), kenal));
   setArea(wins);
 
   const tick = () => { const d = new Date(); clock.replaceChildren(h('b', null, d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })), h('small', null, d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }))); };
@@ -190,11 +196,13 @@ function shell() {
   const drawHome = guard(async () => {
     const r = (await get('list', { view: 'recent' })).items.slice(0, 8), hr = new Date().getHours(), grid = h('div.sgrid', null, APPS.filter((a) => !a.deskOnly).map((a) => tile(a)));
     home.replaceChildren(
-      h('header', null, h('div', null, h('small', null, appName()), h('h1', null, `Selamat ${hr < 4 ? 'malam' : hr < 11 ? 'pagi' : hr < 15 ? 'siang' : hr < 19 ? 'sore' : 'malam'}${state.prefs.name ? ', ' + state.prefs.name.split(' ')[0] : ''}`))),
+      h('header', null, h('div', null, h('small.mhp', null, kampanye.merk(state.sponsor.logo && logo(), appName())), h('h1', null, `Selamat ${hr < 4 ? 'malam' : hr < 11 ? 'pagi' : hr < 15 ? 'siang' : hr < 19 ? 'sore' : 'malam'}${state.prefs.name ? ', ' + state.prefs.name.split(' ')[0] : ''}`))),
+      kampanye.slot('atas2', 'tulisan'),
       h('button.hsearch', { onclick: () => openFiles({ search: true }) }, icon('search'), 'Cari file'),
       grid,
       h('section', null, h('h3', null, 'Terakhir dibuka'), r.length ? r.map(recentRow) : h('p.mut', null, 'Belum ada file. Tekan Dokumen atau Spreadsheet untuk membuat yang pertama.')));
     const g = kartuGaya(() => openTool('gaya')); if (g && isPhone() && !window.EkoHP) grid.after(g); else if (g && isPhone()) grid.before(g);
+    grid.after(kampanye.slot('hp1'));
     const t = await tawaran(); if (t && grid.isConnected) grid.before(t);
   });
   const drawTasks = () => {
@@ -205,7 +213,7 @@ function shell() {
     if (!a && isPhone()) drawHome();
   };
   bus.addEventListener('windows', drawTasks);
-  bus.addEventListener('prefs', () => { top.querySelector('.brand').lastChild.textContent = appName(); });
+  bus.addEventListener('prefs', () => { top.querySelector('.brand').replaceChildren(...kampanye.merk(logo(), appName())); });
   const fresh = debounce(() => { drawIcons(); if (isPhone() && !active()) drawHome(); }, 80);
   bus.addEventListener('files', fresh);
   drawIcons(); drawHome(); drawTasks();
@@ -214,6 +222,5 @@ function shell() {
 }
 bus.addEventListener('prefs', applyPrefs);
 addEventListener('hashchange', incoming);
-if ('serviceWorker' in navigator && !window.EkoHP) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => r.active?.postMessage('editor'), 10000)).catch(() => {}); // hanya di https atau localhost
 bus.addEventListener('prefs', () => { if (isPhone() && !active()) bus.dispatchEvent(new Event('files')); });
 start().catch((e) => root.replaceChildren(h('main.gate', null, h('form', null, logo(), h('h1', null, 'Belum bisa dibuka'), h('p', null, e.message), h('button.b.pri', { type: 'button', onclick: () => location.reload() }, 'Coba lagi')))));

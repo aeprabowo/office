@@ -242,6 +242,12 @@ export async function zipFiles(files) {
   return new Blob([...parts, ...dir, end], { type: 'application/zip' });
 }
 
+/** Titipan kecil per perangkat, misalnya jadwal iklan. Tidak ikut cadangan. */
+export const titip = (k, v) => tx('readwrite', async (s) => { s.kv.put(v, 'titip:' + k); });
+/** Ubah titipan dalam satu langkah, aman walaupun ekoffice terbuka di beberapa tab. f mengubah isinya di tempat; hasil f dikembalikan. */
+export const titipUbah = (k, f) => tx('readwrite', async (s) => { const x = (await req(s.kv.get('titip:' + k))) || {}, r = f(x); s.kv.put(x, 'titip:' + k); return r; });
+export const titipan = (k) => tx('readonly', (s) => req(s.kv.get('titip:' + k)));
+
 /* ---------- font yang dipasang di browser ini ---------- */
 export const fontPut = (f) => tx('readwrite', async (s) => { s.kv.put(f, 'font:' + f.name); });
 export const fontDel = (name) => tx('readwrite', async (s) => { s.kv.delete('font:' + name); });

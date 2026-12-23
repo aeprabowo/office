@@ -104,7 +104,7 @@ export class FileSession {
       ...(this.more?.() || []), '-',
       !this.ro && { label: 'Simpan sekarang', icon: 'save', key: 'Ctrl+S', run: async () => { this.touch(); await this.save(); toast('Tersimpan'); } },
       { label: 'Ganti nama', icon: 'pencil', run: () => this.rename() },
-      { label: 'Buat salinan', icon: 'copy', run: async () => { await this.save(); await post('copy', { ids: [n.id], parent: n.parent }); changed(); toast('Salinan dibuat'); } },
+      { label: 'Buat salinan', icon: 'copy', run: async () => { await this.save(); const [b, x] = splitExt(n.name), y = await createFile(n.parent, `${b} (salinan)${x ? '.' + x : ''}`, (await read(n.id)).blob); toast(`"${y.name}" dibuat`); } },
       { label: 'Kirim ke perangkat lain', icon: 'share-2', run: async () => { await this.save(); await sendDialog([n]); } },
       !this.ro && { label: 'Riwayat versi', icon: 'history', run: async () => { await this.save(); await versionsDialog(n, () => this.reload()); } },
     ];

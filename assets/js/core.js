@@ -5,10 +5,13 @@ import { get, post, read, prefs } from './store.js';
 export { get, post, read };
 
 /** Pengaturan perangkat ini: name, app, theme, wall, saved (waktu cadangan terakhir). */
-export const state = { prefs: {} };
+export const state = { prefs: {}, sponsor: {} };
 export const loadPrefs = async () => { state.prefs = await prefs(); };
 export const setPrefs = async (o) => { await post('prefs', o); await loadPrefs(); };
-export const appName = () => (state.prefs.app !== 'Meja' && state.prefs.app) || 'ekoffice';
+/** Nama pilihan pengguna, yang juga dipakai sistem untuk aplikasi terpasang. */
+export const namaku = () => (state.prefs.app !== 'Meja' && state.prefs.app) || 'ekoffice';
+/** Nama yang tampil. Selama disewa pengiklan, memakai nama sementara itu. */
+export const appName = () => state.sponsor.nama?.judul || namaku();
 export const isPhone = () => matchMedia('(max-width: 760px)').matches;
 export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
@@ -56,11 +59,16 @@ export { uid as rid } from './store.js';
 export const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
 export const toBlob = (d) => (d instanceof Blob ? d : new Blob([d]));
+/** parent null: Beranda. undefined, atau folder kerja tersembunyi: ikut lokasi penyimpanan yang dipilih pengguna. */
 export async function createFile(parent, name, data) {
-  const r = await post('create', { parent, name, data: toBlob(data) });
+  const bebas = parent === undefined || (!!parent && (await get('list', { view: 'folder', id: parent })).path[0]?.name === '.perangkat');
+  let { node } = await post('create', { parent: bebas ? null : parent, name, data: toBlob(data) });
+  if (bebas) node = await (await import('./folder.js')).taruh(node, name);
   changed();
-  return r.node;
+  return node;
 }
+/** Diisi oleh alat-build/versi.mjs dari AndroidManifest.xml. */
+export const VERSI = { code: 57, name: '4.15' };
 
 /** Alamat web ekoffice: sumber pembaruan aplikasi HP dan donasi. Bila diganti, ganti juga connect-src di index.html. */
 export const SITUS = 'https://office.andrieko.my.id/';

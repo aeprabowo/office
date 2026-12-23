@@ -1,9 +1,10 @@
 #!/bin/bash
-# Membangun ekoffice.apk. Butuh paket Ubuntu: aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-8-jdk-headless
+# Membangun ekoffice.apk. Butuh paket Ubuntu: aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-8-jdk-headless, dan Node.js
 # Pakai: KUNCI=/letak/ekoffice.jks SANDI=/letak/sandi.txt ./bangun.sh
 # Kunci yang sama harus dipakai untuk setiap versi, kalau tidak HP menolak memperbarui aplikasi.
 set -e
 cd "$(dirname "$0")"; SINI=$PWD; APP=$(cd ../..; pwd); K=$(mktemp -d); trap 'rm -rf "$K"' EXIT
+node "$APP/alat-build/versi.mjs" # nomor versi dan sidik berkas untuk pembaruan di komputer
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 mkdir -p "$K/aset/www" "$K/kelas" "$K/stub" "$K/gen"
 tar -C "$APP" --exclude='*.gz' --exclude='./alat-build' --exclude='./data' --exclude='*.php' --exclude='*.apk' --exclude='./sw.js' --exclude='.htaccess' --exclude='./README.md' --exclude='./versi.json' -cf - . | tar -C "$K/aset/www" -xf -

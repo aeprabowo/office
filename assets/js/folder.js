@@ -1,6 +1,6 @@
 // Folder asli di komputer atau HP: isinya ditampilkan, dibuka, disimpan, dan dihapus langsung di tempatnya.
 // Komputer: File System Access (Chrome, Edge) setelah pengguna memilih folder sekali. Android: lewat aplikasi ekoffice (Jembatan.java).
-import { appName, h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, splitExt, confirmBox, promptBox, size, when } from './core.js';
+import { appName, h, icon, dialog, toast, get, post, state, setPrefs, changed, createFile, read, guard, splitExt, confirmBox, promptBox, size, when } from './core.js';
 import { KINDS, kindOf, label } from './types.js';
 import { find } from './wm.js';
 import { pendek } from './store.js';
@@ -18,9 +18,13 @@ const coba = (f) => async (...a) => { try { return await f(...a); } catch (e) { 
 
 /* ---------- daftar folder yang dihubungkan ---------- */
 export async function akar() {
-  if (HP) { const r = await (await hp()).folder('akar'); return r.map((x) => ({ id: x.path, name: x.name, kind: 'folder', path: x.path, dev: true, akar: true, icon: x.icon })); }
+  if (HP) {
+    const l = (await (await hp()).folder('akar')).map((x) => ({ id: x.path, name: x.name, kind: 'folder', path: x.path, dev: true, akar: true, icon: x.icon })), u = state.prefs.utama;
+    if (u && l.length && !l.some((x) => x.id === u)) l.unshift(folderHP(u)); return l; // folder penyimpanan pilihan tampil paling atas
+  }
   return Object.entries(await get('folder')).map(([id, x]) => ({ id, name: x.name, kind: 'folder', handle: x.handle, dev: true, akar: true })).sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
 }
+const folderHP = (path) => ({ id: path, name: path.split('/').pop(), kind: 'folder', path, dev: true, akar: true, icon: 'save' });
 /** Minta izin. Harus dipanggil dari klik pengguna. */
 export async function izin(d, tanya = true) {
   if (HP) { const H = await hp(); return H.izinFolder(tanya); }
@@ -57,7 +61,7 @@ export const ambil = coba(async (n) => { if (!HP) return n.handle.getFile(); con
 
 export async function buka(n, app) {
   const f = await ambil(n), A = await import('./asal.js');
-  await A.openOuter(HP ? { name: n.name, blob: f, uri: uri(n.path), write: true, keep: true } : { name: n.name, blob: f, handle: n.handle, at: f.lastModified }, app);
+  await A.openOuter(HP ? { name: n.name, blob: f, uri: uri(n.path), write: true, keep: true } : { name: n.name, blob: f, handle: n.handle, dir: n.induk?.handle, at: f.lastModified }, app);
 }
 async function namaKosong(d, name) {
   const pakai = new Set((await isi(d, true)).items.map((x) => x.name.toLowerCase())), i = name.lastIndexOf('.'), [b, x] = i > 0 ? [name.slice(0, i), name.slice(i)] : [name, ''];
@@ -128,7 +132,7 @@ export const menuItem = (ns) => {
   const n = ns[0], satu = ns.length === 1, berkas = ns.every((x) => x.kind === 'file'), w = satu && berkas ? openWith(n, (a) => buka(n, a)) : [];
   if (n.akar) return [
     { label: 'Buka', icon: 'folder', run: () => n.masuk() },
-    { label: 'Simpan file baru di sini', icon: 'save', on: state.prefs.utama === n.id, run: async () => { const on = state.prefs.utama !== n.id; await setPrefs({ utama: on ? n.id : null }); toast(on ? `File baru dari menu Dokumen, Spreadsheet, dan lainnya dibuat di folder "${n.name}".` : 'File baru dibuat di Beranda ekoffice.', { long: true }); } },
+    { label: 'Simpan file baru di sini', icon: 'save', on: state.prefs.utama === n.id, run: () => pakai(state.prefs.utama === n.id ? null : n) },
     !HP && { label: 'Lepas dari daftar ini', icon: 'x', run: async () => { await lepas(n); toast(`Folder "${n.name}" tidak ditampilkan lagi. Folder dan isinya tetap ada di komputer.`); } },
   ];
   return [
@@ -144,9 +148,104 @@ export const menuItem = (ns) => {
     satu && { label: 'Properti', icon: 'info', run: () => dialog({ title: n.name, body: h('dl.info', null, [['Letak', letak(n)], ['Jenis', KINDS[kindOf(n)].label], n.kind === 'file' && ['Ukuran', size(n.size)], n.updated && ['Diubah', when(n.updated)], ['Tempat', `Folder asli di ${PERANGKAT}`]].filter(Boolean).map(([a, b]) => [h('dt', null, a), h('dd', null, b)])), buttons: [{ label: 'Tutup', primary: true }] }) },
   ];
 };
-/** Folder asli yang dipilih untuk file baru, atau null. */
+/* ---------- lokasi penyimpanan file baru ---------- */
+const terhubung = async (id) => { const l = (await get('asal'))[id]; return !!(l && (l.handle || l.uri)); };
+/** true bila file ini tersimpan di folder perangkat, bukan hanya di ekoffice. */
+export const diFolder = (n) => terhubung(n.id);
+/** Folder pilihan pengguna tanpa memeriksa izinnya, atau null. */
+export async function lokasi() { const u = state.prefs.utama; if (!u || !ada()) return null; return HP ? folderHP(u) : (await akar()).find((x) => x.id === u) || null; }
+/** Folder untuk file baru, atau null bila file disimpan di Beranda. Harus dipanggil dari klik pengguna. */
 export async function utama() {
-  if (!state.prefs.utama || !ada()) return null;
-  const d = (await akar()).find((x) => x.id === state.prefs.utama); if (!d) return null;
-  if (await izin(d).catch(() => false)) return d; toast(`Folder "${d.name}" belum diizinkan, jadi file baru dibuat di Beranda ekoffice.`, { long: true }); return null;
+  const d = await lokasi(); if (!d) { if (state.prefs.utama) await setPrefs({ utama: null }); return null; }
+  if (await izin(d, !HP).catch(() => false)) return d; izinkan(d); return null;
+}
+let tanya; // pemberitahuan izin cukup satu
+function izinkan(d) { tanya?.close(); tanya = toast(`Folder "${d.name}" belum diizinkan. File baru disimpan dulu di Beranda ${appName()}, dan dipindahkan ke sana setelah diizinkan.`, { sticky: true, action: 'Izinkan', run: guard(async () => { if (await izin(d)) await susulkan(); else if (!HP) throw new Error('Izin belum diberikan. File tetap aman di Beranda.'); }) }); }
+const tunda = async (id) => setPrefs({ tunggu: [...new Set([...(state.prefs.tunggu || []), id])] });
+/** File baru sudah tersimpan di ekoffice; salin ke folder pilihan bila ada. Bila gagal, file tetap ada di Beranda dan disusulkan nanti. */
+export async function taruh(node, nama) {
+  const d = await utama(); if (!d) { if (state.prefs.utama) await tunda(node.id); else tawarkan(); return node; }
+  try { const n = await antar(node, d, nama); if (state.prefs.tunggu?.length) susulkan(); return n; }
+  catch (e) { console.error(e); await tunda(node.id); toast(`Belum bisa menyimpan ke folder "${d.name}": ${pesan(e).message} File tetap ada di Beranda ${appName()}.`, { error: true, long: true, action: 'Pengaturan', run: () => pengaturan() }); return node; }
+}
+const pengaturan = guard(async () => (await import('./settings.js')).open('lokasi'));
+/** Sekali saja: beri tahu bahwa lokasi penyimpanan bisa dipilih. */
+function tawarkan() { if (!ada() || state.prefs.kenalLokasi) return; setPrefs({ kenalLokasi: true }); toast(`File ini tersimpan otomatis di Beranda ${appName()}. File baru juga bisa langsung disimpan di folder ${PERANGKAT}.`, { long: true, action: 'Pilih lokasi', run: pengaturan }); }
+/** Tulis satu file ekoffice ke folder d, periksa hasilnya, lalu hubungkan. Isi dan riwayat versinya tetap ada di ekoffice. */
+async function antar(node, d, nama = node.name) {
+  const A = await import('./asal.js'), { blob } = await read(node.id), f = await tulis(d, nama, blob), hasil = await ambil(f), sum = await A.mark(blob);
+  if (hasil.size !== blob.size || (sum && await A.mark(hasil) !== sum)) { await buang(f).catch(() => {}); throw new Error('Salinannya tidak utuh.'); }
+  const o = HP ? { uri: uri(f.path) } : { handle: f.handle, dir: d.handle, at: hasil.lastModified };
+  await post('move', { ids: [node.id], parent: await A.kotak() }); let n = (await get('info', { id: node.id })).node;
+  if (n.name !== f.name) n = (await post('rename', { id: n.id, name: f.name })).node;
+  await A.link(n, { ...o, name: f.name, write: true, keep: true, sum }); return n;
+}
+let sibuk = false;
+/** Pindahkan file yang tertunda karena folder belum bisa ditulis. Tidak meminta izin. */
+export async function susulkan() {
+  const l = state.prefs.tunggu || []; if (!l.length || sibuk) return; const d = await lokasi(); if (!d) return void await setPrefs({ tunggu: [] });
+  if (!await izin(d, false).catch(() => false)) return; sibuk = true; let n = 0; const sisa = [];
+  try {
+    for (const id of l) {
+      const x = (await get('info', { id }).catch(() => null))?.node; if (!x || x.trashed || await terhubung(id)) continue;
+      if (find('f' + id)) { sisa.push(id); continue; } // sedang terbuka: nanti
+      try { await antar(x, d); n++; } catch (e) { console.error(e); sisa.push(id); }
+    }
+  } finally { sibuk = false; await setPrefs({ tunggu: sisa }); }
+  if (n) { tanya?.close(); changed(); toast(`${n} file yang tertunda sudah disimpan di folder "${d.name}".`); }
+}
+/** Pakai folder d untuk file baru, atau null untuk Beranda. */
+export async function pakai(d) {
+  await setPrefs({ utama: d ? d.id : null, kenalLokasi: true, ...(d ? {} : { tunggu: [] }) }); tanya?.close(); changed();
+  toast(d ? `Mulai sekarang file baru disimpan di folder "${d.name}".` : `Mulai sekarang file baru disimpan di Beranda ${appName()}.`, { long: true });
+}
+/** Folder bernama nama di dalam d, dibuat bila belum ada. */
+async function sub(d, nama) {
+  nama = bersih(nama); const x = (await isi(d, true)).items.find((y) => y.kind === 'folder' && y.name.toLowerCase() === nama.toLowerCase()); if (x) return x;
+  if (HP) { await (await hp()).folder('buat', d.path, nama); return anak(d, { name: nama, kind: 'folder' }); }
+  return anak(d, { name: nama, kind: 'folder', handle: await d.handle.getDirectoryHandle(nama, { create: true }) });
+}
+/** File biasa di Beranda yang belum ada di folder perangkat. */
+async function diBeranda() { const a = await get('asal'); return (await get('list', { view: 'all' })).items.filter((n) => n.kind === 'file' && !n.to && !(a[n.id]?.handle || a[n.id]?.uri)); }
+const pindahkan = coba(async (d) => {
+  const l = await diBeranda(); if (!l.length) return toast('Tidak ada file di Beranda yang perlu dipindahkan.');
+  if (!await confirmBox(`Pindahkan ${l.length} file ke folder "${d.name}"?`, `File ditulis ke folder itu lengkap dengan susunan foldernya, lalu diperiksa. Setelah itu file tidak lagi tampil di Beranda, tetapi di menu File dan Terbaru. Riwayat versinya tetap ada. File yang namanya sudah ada di sana diberi nomor, tidak ditimpa.`, 'Pindahkan')) return;
+  if (!await izin(d)) throw new Error('Izin membuka folder ini belum diberikan.');
+  const dir = new Map((await get('list', { view: 'all' })).items.filter((n) => n.kind === 'folder').map((n) => [n.id, n])), jadi = new Map(), t = toast('Memindahkan…', { sticky: true }); let n = 0, lewat = 0, salah = '';
+  const ke = async (id) => { if (!id || !dir.has(id)) return d; if (!jadi.has(id)) jadi.set(id, await sub(await ke(dir.get(id).parent), dir.get(id).name)); return jadi.get(id); };
+  try { for (const x of l) { if (find('f' + x.id)) { lewat++; continue; } try { await antar(x, await ke(x.parent)); t.text(`Memindahkan ${++n} dari ${l.length}…`); } catch (e) { console.error(e); lewat++; salah = pesan(e).message; if (e.name === 'NotAllowedError' || e.name === 'QuotaExceededError') break; } } }
+  finally {
+    t.close(); const isiLagi = (await get('list', { view: 'all' })).items, kosong = [...jadi.keys()].filter((id) => !isiLagi.some((y) => y.kind === 'file' && (() => { for (let p = y.parent; p; p = dir.get(p)?.parent) if (p === id) return true; return false; })()));
+    if (kosong.length) await post('trash', { ids: kosong }); changed(); // folder yang sudah kosong di ekoffice
+  }
+  toast(`${n} file dipindahkan ke folder "${d.name}".${lewat ? ` ${l.length - n} file tetap di Beranda${salah ? ': ' + salah : ' karena sedang terbuka.'}` : ''}`, { long: true, error: !!salah });
+});
+/** Pilih folder di HP. Komputer memakai pemilih folder dari browser. */
+async function pilihHP() {
+  if (!await izin(null)) { toast(`Nyalakan izin untuk ${appName()} di layar yang terbuka, lalu kembali ke sini dan pilih lagi.`, { long: true }); return null; }
+  let d = null, form; const jalan = h('p.mut'), box = h('div.pick');
+  const isiBox = guard(async () => {
+    const l = d ? (await isi(d)).items.filter((x) => x.kind === 'folder').sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true })) : (await akar()).filter((x) => x.icon !== 'save' && x.icon !== 'message-circle');
+    jalan.textContent = d ? (letak(d) ? letak(d) + ' › ' : '') + d.name : 'Pilih tempatnya:';
+    const baris = (ic, t, f) => h('button', { type: 'button', onclick: guard(f) }, icon(ic, 18), t);
+    box.replaceChildren(...[d ? baris('arrow-left', 'Kembali', () => { d = d.induk || null; isiBox(); }) : null, ...l.map((x) => baris(x.icon || 'folder', x.name, () => { d = x; isiBox(); })), d && baris('folder-plus', 'Folder baru…', async () => { const v = await promptBox('Nama folder baru', 'ekoffice', 'Buat'); if (v) { d = await sub(d, v); isiBox(); } })].filter(Boolean));
+  });
+  const dok = (await akar()).find((x) => x.icon === 'file-text') || (await akar()).find((x) => x.icon === 'hard-drive');
+  form = h('div', null, dok && h('button.b', { type: 'button', onclick: () => form.closest('form').done('usul') }, icon('folder-plus', 16), `Pakai ${dok.name} › ekoffice`), h('p.mut', null, 'Atau pilih folder lain:'), jalan, box); await isiBox();
+  const v = await dialog({ title: 'Simpan file di folder mana?', body: form, buttons: [{ label: 'Batal' }, { label: 'Pakai folder ini', primary: true, run: () => { if (!d) throw new Error('Buka dulu salah satu folder.'); return 'ini'; } }] });
+  if (v === 'usul') d = await sub(dok, 'ekoffice'); return v ? folderHP(d.path) : null;
+}
+/** Bagian "Lokasi penyimpanan" di Pengaturan. */
+export async function panelLokasi(segarkan) {
+  const d = await lokasi(), boleh = d && await izin(d, false).catch(() => false), l = d ? await diBeranda() : [], n = (state.prefs.tunggu || []).length;
+  const pilih = guard(async () => { const x = HP ? await pilihHP() : await tambah(); if (!x) return; if (!await izin(x)) throw new Error('Izin menulis ke folder ini belum diberikan.'); await pakai(x); await susulkan(); segarkan(); });
+  const cara = (on, ic, t, ket, f, off) => h('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), disabled: off, onclick: guard(f) }, icon(ic, 24), h('span', null, h('b', null, t), h('small', null, ket)), on && icon('check', 20));
+  return [h('h3', null, 'Lokasi penyimpanan'), h('p', null, 'File tersimpan otomatis selama Anda mengetik. Pilih di mana file baru disimpan:'),
+    h('div.ways.lokasi', null,
+      cara(!d, 'house', `Di dalam ${appName()}`, `Tampil di Beranda ${appName()} pada perangkat ini saja.`, async () => { if (!d) return; await pakai(null); segarkan(); }),
+      cara(!!d, 'folder', d ? `Folder "${d.name}" di ${PERANGKAT}` : `Di folder ${PERANGKAT}`, !ada() ? (PERANGKAT === 'HP' ? 'Pasang aplikasi Android ekoffice untuk memakai folder HP.' : 'Browser ini belum bisa. Buka lewat Google Chrome atau Microsoft Edge.') : d ? (HP ? d.path.replace(/^\/storage\/emulated\/0\//, 'Penyimpanan HP › ').replace(/\//g, ' › ') : 'Tampil juga di File Explorer. Aplikasi lain bisa membukanya.') : `Tampil juga di ${HP ? 'aplikasi File HP' : 'File Explorer'}. Aplikasi lain bisa membukanya.`, d ? () => {} : pilih, !ada())),
+    d && !boleh && h('p.derr', null, `Folder ini belum bisa ditulis karena izinnya belum diberikan. File baru disimpan dulu di Beranda${n ? ` (${n} file menunggu)` : ''}, lalu dipindahkan setelah diizinkan.`),
+    d && h('div.srow', null, !boleh && h('button.b.pri', { onclick: guard(async () => { if (!await izin(d)) { if (HP) return; throw new Error('Izin belum diberikan.'); } await susulkan(); segarkan(); }) }, 'Izinkan'), h('button.b', { onclick: pilih }, icon('folder', 16), 'Ganti folder'), boleh && l.length > 0 && h('button.b', { onclick: guard(async () => { await pindahkan(d); segarkan(); }) }, icon('folder-input', 16), `Pindahkan ${l.length} file dari Beranda`)),
+    !d && !HP && ada() && h('p.mut', null, 'Browser menolak folder utama seperti Dokumen, Unduhan, dan C:. Pilih atau buat folder di dalamnya, misalnya Dokumen › Kantor, atau drive lain seperti D:.'),
+    h('p.mut', null, 'File yang dibuka dari folder lain tetap disimpan di tempat asalnya.')];
 }

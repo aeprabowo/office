@@ -131,7 +131,7 @@
       async load() {
         await flush(); if (host.tamu) return []; // papan milik orang lain hanya dipinjam
         const s = await store, t = await all(), out = [], open = host.items?.[0]?.uid; host.items = null; files.clear();
-        const l = [...t.m.values()].filter((n) => n.kind === 'file' && /\.papan$/i.test(n.name) && !t.hidden(n) && !t.dot(n)).sort((a, b) => a.created - b.created);
+        const l = [...t.m.values()].filter((n) => n.kind === 'file' && /\.papan$/i.test(n.name) && !t.hidden(n) && (!t.dot(n) || n.id === open)).sort((a, b) => a.created - b.created);
         for (const n of l) {
           let b; try { b = JSON.parse(await (await s.read(n.id, { open: n.id === open })).blob.text()); } catch { continue; }
           if (!b || !Array.isArray(b.items)) continue;

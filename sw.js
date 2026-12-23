@@ -1,9 +1,122 @@
-// Membuat aplikasi tetap terbuka saat server mati. File diambil dari server dulu, cadangannya dari perangkat.
-const CACHE = 'meja-20';
-const js = ['awal', 'gaya', 'aksi', 'asal', 'awan', 'bersama', 'sambung', 'ruang', 'donasi', 'folder', 'bayar', 'pasang', 'hp', 'perbarui', 'epub', 'ebook', 'ebook-ubah', 'buku', 'kenali', 'kindle', 'halaman', 'halaman-isi', 'convert', 'office', 'ai', 'ai-format', 'ai-panel', 'ai-settings', 'chart', 'fonts', 'ribbon', 'draw', 'doc-tools', 'slide-tools', 'pdf-edit', 'pdf-bake', 'board', 'apps', 'core', 'doc', 'files', 'main', 'session', 'settings', 'sheet', 'sheet-frame', 'slide', 'store', 'templates', 'text', 'transfer', 'types', 'view', 'wm', 'xlsx'].map((f) => `assets/js/${f}.js`);
-const vendor = ['icons.js', 'google-fonts.json', 'alegreya-800.woff2', 'alegreya-sans-400.woff2', 'alegreya-sans-500.woff2', 'alegreya-sans-700.woff2', 'pdflib.js', 'woff2.js', 'qr.js', 'doc.js', 'docx.js', 'sheet.js', 'sheet.css', 'exceljs.js', 'mammoth.js', 'pptxgen.js', 'pdf.mjs', 'pdf.worker.mjs', 'mobi.js', 'djvu.worker.js', 'libarchive.js', 'libarchive.worker.js', 'libarchive.wasm'].map((f) => 'assets/vendor/' + f);
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'lembar.html', 'manifest.webmanifest', 'assets/css/meja.css', 'assets/img/ikon.svg', 'assets/img/ikon-192.png', ...js, ...vendor]))); });
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('meja-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
+// Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
+// Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
+// VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
+const VERSI = { code: 57, name: '4.15' };
+const ISI = {
+  '.': '20daaa26c1df922a',
+  'lembar.html': 'd333f04619ec8fae',
+  'manifest.webmanifest': '7532a7a900718c85',
+  'assets/css/meja.css': '9052ba4b68e5bda5',
+  'assets/img/ikon.svg': '7ddddb474e5f12e0',
+  'assets/img/ikon-192.png': 'b41f3baa334fa982',
+  'assets/js/ai-format.js': 'b469024fba057868',
+  'assets/js/ai-panel.js': '0dc1452bcd38c03e',
+  'assets/js/ai-settings.js': '413048de2eae7ecc',
+  'assets/js/ai.js': '6c0af9aa959cec62',
+  'assets/js/aksi.js': 'b49c62f5a5e0184e',
+  'assets/js/apps.js': 'f45eb3b4986179b0',
+  'assets/js/asal.js': 'ad10279dc3edfda1',
+  'assets/js/awal.js': '8addfaa12e173fda',
+  'assets/js/awan.js': '943e16f3256b7adb',
+  'assets/js/baru.js': 'f4c5d93f8fa921d2',
+  'assets/js/bayar.js': '633380892ca1d54f',
+  'assets/js/bersama.js': '8c25f9b78ac54558',
+  'assets/js/board.js': 'ff48785e178eb741',
+  'assets/js/buku.js': 'fc678732534c3f4b',
+  'assets/js/chart.js': '20f2157dfb0df558',
+  'assets/js/convert.js': 'bc3d211c8e619a64',
+  'assets/js/core.js': '935efc92243c6a26',
+  'assets/js/doc-tools.js': 'dd64d68b21050a76',
+  'assets/js/doc.js': '0a734b88c059a822',
+  'assets/js/donasi.js': 'c6ec300d91e99e08',
+  'assets/js/draw.js': '242dbace906d8c1f',
+  'assets/js/ebook-ubah.js': 'b6e2759a9fee1699',
+  'assets/js/ebook.js': '40e23c1fad49f6d5',
+  'assets/js/epub.js': '9e257cdcdf55c305',
+  'assets/js/files.js': 'b8efb02df207d59b',
+  'assets/js/folder.js': '9283da95d7bab479',
+  'assets/js/fonts.js': 'a795c1fc4d4a223b',
+  'assets/js/gaya.js': 'f63fad95e47ec042',
+  'assets/js/halaman-isi.js': 'b8d080b239505196',
+  'assets/js/halaman.js': '90d28b4cc8e32175',
+  'assets/js/hp.js': '89e42166c6b4e7c7',
+  'assets/js/kampanye.js': 'f9e62c590dd5f9a1',
+  'assets/js/kenali.js': '1164a7e0497a3534',
+  'assets/js/kindle.js': '3cc95e0fda814760',
+  'assets/js/main.js': '305aafbb58691e95',
+  'assets/js/office.js': '9b2f4e2eb77050ae',
+  'assets/js/pasang.js': '67d28ff1a49edacd',
+  'assets/js/pdf-bake.js': 'a5ad5d6cc59bb23f',
+  'assets/js/pdf-edit.js': '955fbd6d054b67eb',
+  'assets/js/perbarui.js': 'be2a42a9a653bf92',
+  'assets/js/ribbon.js': '8192f0d1b20f496a',
+  'assets/js/ruang.js': 'e3de23ad1f7436e7',
+  'assets/js/sambung.js': 'ab3510315eeb3bee',
+  'assets/js/session.js': '3ed786eca0a55979',
+  'assets/js/settings.js': '148b371d6db1ce88',
+  'assets/js/sheet-frame.js': 'a561f777cf72bf4a',
+  'assets/js/sheet.js': '1ca693c33259d126',
+  'assets/js/slide-tools.js': 'a796ef4b2583bcc2',
+  'assets/js/slide.js': '1fcbc56e42e90038',
+  'assets/js/store.js': 'b96fc3956c896fea',
+  'assets/js/templates.js': '6e502e9015febaa5',
+  'assets/js/text.js': '4a8a822452b5ab60',
+  'assets/js/transfer.js': 'a6f0ea34dafcf7e0',
+  'assets/js/types.js': 'd533498047537452',
+  'assets/js/view.js': 'ed80ea67afb04724',
+  'assets/js/wm.js': 'f3d7ddbf389f2014',
+  'assets/js/xlsx.js': '19b441ec11187d95',
+  'assets/vendor/icons.js': '0a37b099b4ed2b88',
+  'assets/vendor/google-fonts.json': 'f5f3c604caab85d0',
+  'assets/vendor/alegreya-800.woff2': '6017cab559acc723',
+  'assets/vendor/alegreya-sans-400.woff2': 'b2a5a35a2563a2f9',
+  'assets/vendor/alegreya-sans-500.woff2': '55b61d22cc7afd0b',
+  'assets/vendor/alegreya-sans-700.woff2': '5acd19a588614d23',
+  'assets/vendor/pdflib.js': 'c83b52f17e0a6858',
+  'assets/vendor/woff2.js': '2d9071c91abbc46e',
+  'assets/vendor/qr.js': '51935dfba7e86cf4',
+  'assets/vendor/doc.js': '539b545c140cf674',
+  'assets/vendor/docx.js': 'c68599640ae610a0',
+  'assets/vendor/sheet.js': 'c14839f861a113f8',
+  'assets/vendor/sheet.css': '896c9b7311097281',
+  'assets/vendor/exceljs.js': '7e49da68588e250d',
+  'assets/vendor/mammoth.js': '766d130ab1feed41',
+  'assets/vendor/pptxgen.js': '4fb9eac5cfefb213',
+  'assets/vendor/pdf.mjs': '522ad2c83bc8a001',
+  'assets/vendor/pdf.worker.mjs': 'b4c8353ded0d88d2',
+  'assets/vendor/mobi.js': '62adaded3450b606',
+  'assets/vendor/djvu.worker.js': '8564bf8222c87248',
+  'assets/vendor/libarchive.js': '7948329343f4039e',
+  'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
+  'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
+};
+const TANDA = 'f1f98f2d94fea061', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
+const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+
+/** Ambil satu berkas. Saat server sedang setengah diperbarui isinya belum cocok, jadi dicoba lagi. Isi yang tetap sama setelah itu diterima. */
+async function ambil(f) {
+  let lalu = null;
+  for (let i = 0; ; i++) {
+    let r = null; try { r = await fetch(f === BIASA ? './' : f, { cache: 'no-store' }); } catch (e) { if (i >= 3) throw e; }
+    if (r?.ok) { const b = await r.arrayBuffer(), s = await sidik(b), h = new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }); if (s === ISI[f] || (i >= 3 && s === lalu)) return h; lalu = s; } else if (i >= 3) throw new Error(f + ' tidak bisa diambil');
+    await jeda(8000);
+  }
+}
+async function pasang() {
+  const c = await caches.open(CACHE), lama = await Promise.all((await caches.keys()).filter((n) => n.startsWith('meja-') && n !== CACHE && n !== EDITOR).map((n) => caches.open(n))), antre = Object.keys(ISI);
+  const satu = async () => {
+    for (let f; (f = antre.shift());) {
+      const u = f === BIASA ? './' : f; let r = null;
+      for (const l of [c, ...lama]) { const x = await l.match(u); if (x && await sidik(await x.clone().arrayBuffer()) === ISI[f]) { r = x; break; } } // yang tidak berubah tidak diunduh lagi
+      await c.put(u, r || await ambil(f));
+    }
+  };
+  try { await Promise.all(Array.from({ length: 6 }, satu)); } catch (e) { antre.length = 0; await caches.delete(CACHE); throw e; }
+  if (!self.registration.active) await self.skipWaiting(); // pemasangan pertama
+}
+self.addEventListener('install', (e) => e.waitUntil(pasang()));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('meja-') && n !== CACHE && n !== EDITOR).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   // Android: file yang dibagikan ke ekoffice dititipkan sebentar, lalu dibuka oleh halaman
@@ -12,15 +125,22 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || u.origin !== location.origin || /(\.(php|apk)|versi\.json)$/.test(u.pathname)) return;
+  const akar = new URL('./', location.href).pathname, f = u.pathname.startsWith(akar) ? u.pathname.slice(akar.length).replace(/^index\.html$/, '') || BIASA : '';
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
+    if (Object.hasOwn(ISI, f)) { const r = await c.match(f === BIASA ? './' : f); if (r) return r; }
     // Berkas editor bernama unik per versi, jadi cadangannya selalu benar
-    if (/\/editor\/[a-z]+\/assets\//.test(u.pathname)) { const r = await c.match(e.request); if (r) return r; }
-    try { const r = await fetch(e.request); if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; } catch (err) { const r = await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
+    const tetap = /\/editor\/[a-z]+\/assets\//.test(u.pathname), t = tetap ? await caches.open(EDITOR) : c; if (tetap) { const r = await t.match(e.request); if (r) return r; }
+    try { const r = await fetch(e.request); if (r.ok && r.status === 200) t.put(e.request, r.clone()); return r; } catch (err) { const r = await t.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
   })());
 });
-// Setelah aplikasi tenang, simpan editor supaya bisa dibuka tanpa server
-self.addEventListener('message', (e) => { if (e.data === 'editor') e.waitUntil((async () => {
-  const c = await caches.open(CACHE), l = await (await fetch('editor/daftar.json')).json();
-  for (const f of l) { const u = 'editor/' + f; if (!await c.match(u)) try { await c.add(u); } catch { return; } }
-})()); });
+self.addEventListener('message', (e) => {
+  if (e.data === 'versi') e.ports[0]?.postMessage({ ...VERSI, tanda: TANDA });
+  if (e.data === 'pakai') self.skipWaiting();
+  // Setelah aplikasi tenang, simpan editor supaya bisa dibuka tanpa server
+  if (e.data === 'editor') e.waitUntil((async () => {
+    const c = await caches.open(CACHE), t = await caches.open(EDITOR), l = await (await fetch('editor/daftar.json')).json(), pakai = new Set(l.map((f) => new URL('editor/' + f, location.href).href));
+    for (const f of l) { const u = 'editor/' + f, k = /^[a-z]+\/assets\//.test(f) ? t : c; if (!await k.match(u)) try { await k.add(u); } catch { return; } }
+    for (const r of await t.keys()) if (!pakai.has(r.url)) await t.delete(r);
+  })());
+});

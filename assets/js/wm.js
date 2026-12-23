@@ -4,6 +4,12 @@ import { h, icon, btn, bus, layers, isPhone, guard, menu } from './core.js';
 export const windows = [];
 let z = 10, seq = 0, area;
 export const setArea = (el) => { area = el; };
+/** Simpan dan tutup semua jendela. Editor Office menyimpan dulu, lalu menutup dirinya. false bila ada yang tetap terbuka. */
+export async function tutupSemua(ms = 15000) {
+  for (const w of [...windows]) await w.close();
+  for (const t = Date.now(); windows.length && Date.now() - t < ms;) await new Promise((ok) => setTimeout(ok, 100));
+  return !windows.length;
+}
 const notify = () => bus.dispatchEvent(new Event('windows'));
 
 export class Win {

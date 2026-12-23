@@ -75,7 +75,7 @@ async function pickOpen({ accept } = {}) {
   return (await dialog({ title: 'Buka file', body: form, buttons: [{ label: 'Batal' }] })) || null;
 }
 async function pickSave(name, parent) {
-  let at = parent;
+  let at = parent; if (at && (await get('list', { view: 'folder', id: at })).path[0]?.name === '.perangkat') at = null;
   const ext = /\.[^.]+$/.exec(name)?.[0] || '', f = h('input.f', { value: name.slice(0, name.length - ext.length), 'aria-label': 'Nama file', maxLength: 170 }), where = h('b', null, 'Beranda');
   const show = async () => { where.textContent = at ? (await get('list', { view: 'folder', id: at })).folder.name : 'Beranda'; }; await show();
   const ok = await dialog({ title: 'Simpan file', body: h('div', null, f, h('div.srow', null, h('span', null, 'Folder: ', where), h('button.b', { type: 'button', onclick: guard(async () => { const v = await pickFolder('Simpan di folder'); if (v !== undefined) { at = v; await show(); } }) }, icon('folder', 15), 'Ganti'))), buttons: [{ label: 'Batal' }, { label: 'Simpan', value: true, primary: true }] });

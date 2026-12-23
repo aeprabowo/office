@@ -1,6 +1,6 @@
 // Pembaruan aplikasi Android: periksa versi.json di alamat web ekoffice, unduh, lalu pasang.
 import { SITUS, h, icon, state, setPrefs, toast, guard, confirmBox, field, size } from './core.js';
-import { windows } from './wm.js';
+import { tutupSemua } from './wm.js';
 import { version, unmetered, getJson, fetchUpdate, install } from './hp.js';
 
 const JEDA = 6 * 36e5, HARI = 864e5;
@@ -23,8 +23,7 @@ const jalankan = guard(async (v) => {
   try {
     await unduh(v, (n) => t.text(`Mengunduh ekoffice ${v.name}: ${n}%`)); t.close();
     if (!await confirmBox('Pasang sekarang?', `File yang terbuka disimpan dan ditutup dulu. ekoffice ${v.name} lalu dipasang dan aplikasi tertutup sendiri. Buka lagi dari ikonnya. File Anda tetap ada.`, 'Pasang')) return;
-    for (const w of [...windows]) await w.close();
-    if (windows.length) return toast('Pembaruan ditunda karena masih ada file yang belum bisa ditutup.', { error: true });
+    if (!await tutupSemua()) return toast('Pembaruan ditunda karena masih ada file yang belum bisa ditutup.', { error: true });
     await install(v);
   } finally { busy = false; t.close(); }
 });

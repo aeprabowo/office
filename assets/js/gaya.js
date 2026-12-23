@@ -1,6 +1,6 @@
 // Personalisasi: warna tema, nama aplikasi, dan ikon. Tanpa pilihan apa pun, tampilan memakai bawaan (tema Melayu, nama ekoffice).
 import icons from '../vendor/icons.js';
-import { h, icon, btn, state, setPrefs, appName, bus, guard, toast, field, pickFiles, confirmBox } from './core.js';
+import { h, icon, btn, state, setPrefs, appName, namaku, bus, guard, toast, field, pickFiles, confirmBox } from './core.js';
 
 const ROOT = document.documentElement, BAWAAN = 'assets/img/ikon.svg', HEX = /^#[\da-f]{6}$/i;
 /** Warna utama dan warna hiasan. Yang pertama adalah bawaan. */
@@ -55,7 +55,7 @@ let bungaSvg;
 const bunga = async () => (bungaSvg ||= await (await fetch(BAWAAN)).text());
 const gambar = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gambar ini tidak bisa dibaca.')); i.src = src; });
 async function huruf() {
-  const w = warnaIkon(), a = appName().split(/\s+/).filter(Boolean), t = (a.length > 1 ? [...a[0]][0] + [...a[1]][0] : [...a[0]][0]).toLocaleUpperCase('id'), c = h('canvas', { width: 512, height: 512 }), x = c.getContext('2d');
+  const w = warnaIkon(), a = namaku().split(/\s+/).filter(Boolean), t = (a.length > 1 ? [...a[0]][0] + [...a[1]][0] : [...a[0]][0]).toLocaleUpperCase('id'), c = h('canvas', { width: 512, height: 512 }), x = c.getContext('2d');
   await document.fonts.load('800 300px "Eko Serif"', t).catch(() => {});
   x.fillStyle = w.dasar; x.beginPath(); x.roundRect(0, 0, 512, 512, 112); x.fill(); x.fillStyle = w.emas; x.textAlign = 'center'; x.font = `800 ${t.length > 1 ? 250 : 350}px "Eko Serif",Georgia,serif`;
   const m = x.measureText(t); x.fillText(t, 256, 256 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, 440); return c.toDataURL();
@@ -82,32 +82,34 @@ async function dariFile(f) {
     const p = c.toDataURL('image/png'); return p.length > 400000 ? c.toDataURL('image/webp', 0.9) : p;
   } finally { URL.revokeObjectURL(u); }
 }
-let kini = BAWAAN;
-/** Elemen gambar ikon aplikasi. Ikut berubah saat pengguna mengganti ikon. */
-export const logo = (cls = 'logo') => h('img.' + cls, { src: kini, alt: '', 'data-ikon': '' });
+let kini = BAWAAN, asli = BAWAAN;
+/** Elemen gambar ikon aplikasi. Ikut berubah saat pengguna mengganti ikon dan saat disewa pengiklan. tetap: selalu ikon pilihan pengguna. */
+export const logo = (cls = 'logo', tetap) => h('img.' + cls, { src: tetap ? asli : kini, alt: '', 'data-ikon': tetap ? 'tetap' : '' });
 
 /* ---------- pemasangan ---------- */
 let manifes, urut = 0;
 /** true bila nama, ikon, atau warna sudah diubah. */
-export const diubah = () => !!pilihan() || jenisIkon() !== 'bunga' || appName() !== 'ekoffice';
+export const diubah = () => !!pilihan() || jenisIkon() !== 'bunga' || namaku() !== 'ekoffice';
 export async function pasangGaya() {
   const p = state.prefs, w = pilihan(), css = cssTema(w), n = ++urut; let s = document.getElementById('gaya');
   if (!s) document.head.append(s = h('style', { id: 'gaya' })); s.textContent = css;
   document.title = appName(); document.querySelector('meta[name=theme-color]').content = w ? palet(w).tetap.dasar : '#14432f';
-  try { if (diubah()) localStorage.setItem('eko-gaya', JSON.stringify({ css, nama: appName(), mode: p.theme })); else localStorage.removeItem('eko-gaya'); } catch { /* penyimpanan lokal dimatikan */ }
+  try { if (diubah() || state.sponsor.nama) localStorage.setItem('eko-gaya', JSON.stringify({ css, nama: namaku(), mode: p.theme, ...(state.sponsor.nama && { sementara: state.sponsor.nama.judul, habis: state.sponsor.nama.selesai * 1000 }) })); else localStorage.removeItem('eko-gaya'); } catch { /* penyimpanan lokal dimatikan */ }
   document.querySelectorAll('iframe.oframe').forEach((f) => { try { hiasEditor(f.contentDocument); } catch { /* bingkai belum siap */ } });
   const src = await sumber(jenisIkon()).catch(() => BAWAAN); if (n !== urut) return;
-  kini = src; document.querySelectorAll('img[data-ikon]').forEach((i) => { i.src = src; }); document.querySelector('link[rel=icon]').href = src;
+  asli = src; kini = state.sponsor.logo?.gambar || src;
+  document.querySelectorAll('img[data-ikon]').forEach((i) => { i.src = i.dataset.ikon ? asli : kini; }); document.querySelector('link[rel=icon]').href = kini;
   await sistem(src, n).catch(console.error);
 }
-/** Nama dan ikon yang dipakai sistem: saat dipasang di komputer atau ditaruh di layar utama. */
+/** Nama dan ikon yang dipakai sistem: saat dipasang di komputer atau ditaruh di layar utama. Logo dan nama sementara tidak ikut ke manifest: browser
+ * meminta persetujuan pengguna untuk mengganti nama atau ikon aplikasi terpasang, jadi nama sementara bisa tertinggal di sana. */
 async function sistem(src, n) {
   const l = document.querySelector('link[rel=manifest]'), apel = document.querySelector('link[rel=apple-touch-icon]'), A = window.EkoHP, ubah = diubah(), dasar = warnaIkon().dasar;
-  if (A) { if (A.tanda) A.tanda(appName(), ubah ? await png(src, 192) : '', dasar); return; }
+  if (A) { if (A.tanda) A.tanda(appName(), ubah || state.sponsor.logo ? await png(kini, 192) : '', dasar); return; }
   const lama = manifes; manifes = null;
   if (!ubah) { if (lama) { l.href = 'manifest.webmanifest'; apel.href = 'assets/img/ikon-192.png'; URL.revokeObjectURL(lama); } return; }
   const m = await (await fetch('manifest.webmanifest')).json(), a = (x) => new URL(x, new URL('./', location.href)).href, [k, b, t] = await Promise.all([png(src, 192), png(src, 512), png(src, 512, true)]); if (n !== urut) return;
-  Object.assign(m, { name: appName(), short_name: appName(), start_url: a(m.start_url), scope: a(m.scope), background_color: dasar, theme_color: dasar, icons: [{ src: k, sizes: '192x192', type: 'image/png' }, { src: b, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: t, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] });
+  Object.assign(m, { name: namaku(), short_name: namaku(), start_url: a(m.start_url), scope: a(m.scope), background_color: dasar, theme_color: dasar, icons: [{ src: k, sizes: '192x192', type: 'image/png' }, { src: b, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: t, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] });
   for (const f of m.file_handlers || []) f.action = a(f.action); if (m.share_target) m.share_target.action = a(m.share_target.action);
   l.href = manifes = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' })); apel.href = t; if (lama) setTimeout(() => URL.revokeObjectURL(lama), 5000);
 }
@@ -120,15 +122,16 @@ export async function panel(ulang) {
   if (!p.kenalGaya) await setPrefs({ kenalGaya: true }), bus.dispatchEvent(new Event('kenal'));
   const contoh = (d, e) => h('i', { style: `background:linear-gradient(135deg,${d} 0 62%,${e} 62%)` }), warna = [w?.[0] || '#14432f', w?.[1] || '#e5b53e'];
   const sendiri = (i, l) => h('label', null, h('input', { type: 'color', value: warna[i], 'aria-label': l, onchange: (e) => { warna[i] = e.target.value; set({ warna: 'sendiri', warnaUtama: warna[0], warnaHias: warna[1] }); } }), l);
-  const nama = h('input.f', { value: appName(), maxLength: 30, placeholder: 'ekoffice', onchange: guard(async (e) => { await simpan({ app: e.target.value.trim() }); await ulang(); toast(`Nama aplikasi menjadi ${appName()}`); }), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  const nama = h('input.f', { value: namaku(), maxLength: 30, placeholder: 'ekoffice', onchange: guard(async (e) => { await simpan({ app: e.target.value.trim() }); await ulang(); toast(`Nama aplikasi menjadi ${namaku()}`); }), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
   const j = jenisIkon(), semua = [...IKON, ...(p.ikonGambar ? [['gambar', 'Gambar sendiri']] : [])], tombol = await Promise.all(semua.map(async ([k, l]) => h('button', { type: 'button', class: j === k ? 'on' : '', title: l, 'aria-label': l, 'aria-pressed': j === k ? 'true' : 'false', onclick: () => set({ ikon: k }) }, h('img', { src: await sumber(k), alt: '' }))));
   const HP = window.EkoHP, ket = HP ? 'Nama dan ikon di daftar aplikasi HP dikunci oleh Android, jadi tetap ekoffice. Untuk memakai nama dan ikon pilihan Anda, taruh pintasannya di layar utama.' : 'Nama dan ikon ini dipakai juga saat aplikasi dipasang di komputer atau ditaruh di layar utama. Bila sudah terpasang, copot lalu pasang lagi supaya ikonnya berganti.';
-  return [h('p.mut', null, 'Pilihan ini hanya berlaku di perangkat ini.'),
+  const sewa = [['Logo', state.sponsor.logo], ['Nama', state.sponsor.nama]].filter((x) => x[1]).map(([n, x]) => `${n} aplikasi sedang diganti sementara oleh pengelola ekoffice sampai ${new Date(x.selesai * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.`);
+  return [h('p.mut', null, 'Pilihan ini hanya berlaku di perangkat ini.'), sewa.length > 0 && h('p', null, sewa.join(' ') + ' Setelah itu pilihan Anda dipakai lagi.'),
     h('h3', null, 'Warna tema'), h('div.temas', null, TEMA.map(([k, l, d, e]) => h('button', { type: 'button', class: aktif === k ? 'on' : '', 'aria-pressed': aktif === k ? 'true' : 'false', onclick: () => set({ warna: k === 'melayu' ? null : k }) }, contoh(d, e), l + (k === 'melayu' ? ' (bawaan)' : '')))),
     h('div.wsendiri', null, h('b', null, aktif === 'sendiri' ? 'Warna sendiri (dipakai)' : 'Warna sendiri'), sendiri(0, 'Utama'), sendiri(1, 'Hiasan')),
     w && h('label.ck', null, h('input', { type: 'checkbox', checked: p.warnaEditor !== false, onchange: (e) => set({ warnaEditor: e.target.checked }) }), 'Pakai warna ini juga di dalam editor'),
     h('h3', null, 'Nama dan ikon aplikasi'), field('Nama aplikasi', nama), h('div.ikons', null, tombol), h('div.srow', null, h('button.b', { type: 'button', onclick: guard(async () => { const [f] = await pickFiles('image/*'); if (f) await set({ ikonGambar: await dariFile(f), ikon: 'gambar' }); }) }, icon('image', 16), 'Pakai gambar sendiri'),
-      HP?.pintasan && h('button.b.pri', { type: 'button', onclick: guard(async () => { const r = HP.pintasan(appName(), await png(await sumber(jenisIkon()), 432, true)); if (r) toast(r, { error: true, long: true }); }) }, icon('smartphone', 16), 'Taruh di layar utama')),
+      HP?.pintasan && h('button.b.pri', { type: 'button', onclick: guard(async () => { const r = HP.pintasan(namaku(), await png(await sumber(jenisIkon()), 432, true)); if (r) toast(r, { error: true, long: true }); }) }, icon('smartphone', 16), 'Taruh di layar utama')),
     h('p.mut', null, ket),
     diubah() && h('button.b', { type: 'button', onclick: guard(async () => { if (await confirmBox('Kembalikan ke bawaan?', 'Warna tema, nama, dan ikon kembali seperti semula. File Anda tidak berubah.', 'Kembalikan')) await set({ warna: null, app: '', ikon: null, ikonGambar: null, warnaEditor: null }); }) }, icon('rotate-ccw', 16), 'Kembalikan ke bawaan')].filter(Boolean);
 }

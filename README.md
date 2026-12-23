@@ -12,7 +12,7 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 ## Memasang di hosting (Hostinger atau lainnya)
 
 1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.10.1-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
+2. Unggah `ekoffice-4.11-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
 3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
 
 ### Bersambung dengan GitHub
@@ -44,6 +44,23 @@ Tiap pengguna bisa mengganti warna tema, nama aplikasi, dan ikon di perangkatnya
 
 - **Komputer dan browser HP**: nama dan ikon pilihan ikut dipakai saat aplikasi dipasang. Yang sudah terpasang perlu dicopot lalu dipasang lagi.
 - **Aplikasi Android**: nama dan ikon di daftar aplikasi dikunci Android. Tombol **Taruh di layar utama** membuat pintasan dengan nama dan ikon pilihan (Android 8 ke atas).
+
+## Iklan dan sponsor
+
+Pemilik situs bisa memasang empat jenis iklan di semua perangkat, diatur di `https://alamat-anda/kelola.php`. Tiap jenis berdiri sendiri: punya pengiklan, tautan, tanggal mulai dan selesai, dan laporan sendiri.
+
+- **Logo aplikasi** dan **nama aplikasi** diganti sementara, lalu kembali sendiri.
+- **Tulisan berjalan** di bilah atas (di HP: di beranda, di bawah nama aplikasi). Berhenti bergerak selama pengguna mengetik, dan tidak bergerak bila perangkat diatur untuk mengurangi gerakan.
+- **Kartu iklan** di layar utama.
+
+Mengaktifkan, sekali saja: di File Manager hPanel, buka folder `data`, buat file `kelola.config.php` dengan isi seperti `kelola.config.contoh.php`, lalu isi kata sandi (paling sedikit 12 huruf). Folder `data` tidak bisa dibuka dari browser dan tidak ikut ke GitHub.
+
+- Jadwal dibaca dari `kampanye.php` dan disimpan di perangkat, jadi mulai dan selesai sesuai tanggal walaupun tanpa internet (`assets/js/kampanye.js`). Aplikasi HP dan localhost membaca dari `SITUS`.
+- Nama dan logo sementara menutupi pilihan pengguna di Personalisasi. Setelah selesai, pilihan pengguna dipakai lagi.
+- Yang berganti adalah tampilan di dalam ekoffice. Nama dan ikon di daftar aplikasi HP dikunci Android. Di komputer, Chrome dan Edge meminta persetujuan tiap pengguna untuk mengganti nama atau ikon aplikasi terpasang, jadi logo dan nama sementara sengaja tidak menyentuhnya supaya tidak tertinggal setelah masanya habis.
+- Statistik: jumlah tayang, klik, dan perangkat per hari ada di tombol **Laporan** pada tiap iklan, bisa dicetak atau diunduh sebagai CSV. Perangkat hanya mengirim angka, tanpa identitas. Server membatasi hitungan per kiriman dan per alamat internet, dan tidak menyimpan alamat internet aslinya. Catatannya ada di `data/kampanye/statistik` di server, tidak ikut ke GitHub.
+- Jumlah pengguna: `kelola.php` menampilkan perangkat aktif per hari dan per bulan, menurut jenisnya (`data/kampanye/statistik/pakai.json`). Yang dihitung perangkat, bukan orang. Perangkat sendiri yang tahu apakah ini pertama kalinya di hari atau bulan itu, jadi tidak ada nomor pengenal yang dikirim. Pengguna bisa mematikannya di Pengaturan > Penyimpanan.
+- Iklan hanya berisi gambar, teks, dan tautan https. Tidak ada skrip dari pengiklan. Letaknya di layar utama, tidak menutupi dokumen. Pengguna bisa menutup satu iklan sampai besok.
 
 ## Kerja bersama
 
@@ -78,7 +95,15 @@ Tanpa pendaftaran dan tanpa kunci API. Pengiriman ke cloud dikerjakan aplikasi c
 
 Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `SITUS` di `assets/js/core.js`, bisa diganti pengguna di Pengaturan > Aplikasi). Bila `code` di sana lebih besar, `ekoffice.apk` dari alamat yang sama diunduh, dicocokkan dengan `sha256`, lalu dipasang. `versi.json` dibuat oleh `bangun.sh`, jadi **selalu unggah `ekoffice.apk` dan `versi.json` bersamaan**.
 
+Di komputer (browser atau aplikasi yang dipasang dari Chrome/Edge), `sw.js` memeriksa versi baru saat dibuka, saat kembali ke jendela, dan tiap 30 menit. Semua berkas diunduh dan dicocokkan sidiknya dulu, lalu dipakai sekaligus: otomatis bila tidak ada jendela terbuka, atau lewat tombol **Perbarui** (dokumen disimpan dan dibuka lagi). Tidak perlu copot-pasang.
+
+**Penting:** setelah mengubah berkas apa pun, jalankan `node alat-build/versi.mjs` (sudah termasuk di `bangun.sh`). Tanpa itu, komputer yang sudah memakai ekoffice tidak melihat perubahannya.
+
 Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https://alamat-baru/"}` supaya HP yang sudah terpasang mengikuti ke alamat baru.
+
+## Lokasi penyimpanan
+
+Pengaturan > Penyimpanan: file baru disimpan di Beranda ekoffice (bawaan) atau di satu folder pilihan di komputer (Chrome/Edge) atau HP (aplikasi Android). File selalu tersimpan di ekoffice dulu, baru ditulis ke folder. Bila izin folder lepas atau folder hilang, file menunggu di Beranda dan disusulkan setelah diizinkan. Ganti nama di ekoffice juga mengganti nama file aslinya. File yang dibuka dari folder lain tetap disimpan di tempat asalnya.
 
 ## Ebook
 
@@ -153,7 +178,7 @@ Lewat http biasa, isi kiriman tidak dienkripsi di jaringan. Pakai HTTPS bila apl
 
 - `index.html` halaman utama, `api.php` titipan sementara untuk Kirim langsung dan `ai.php` penerus Expert AI (hanya dua ini yang butuh PHP), `sw.js` agar tetap terbuka saat server mati (hanya di localhost atau https)
 - `assets/js/` tampilan, tanpa proses build: `store.js` penyimpanan lokal dan paket pindahan, `transfer.js` pindah data, `main.js` desktop dan beranda HP, `wm.js` jendela, `files.js` pengelola file, `session.js` simpan otomatis, `doc.js`, `sheet.js`, `slide.js`, `pdf-edit.js`, `board.js`, `templates.js`, `ribbon.js` pita alat, `fonts.js` font, `ai.js` dan `ai-panel.js` asisten AI
-- `epub.js`, `ebook.js`, `ebook-ubah.js` ebook; `asal.js` file yang dibuka dari perangkat dan disimpan kembali; `awan.js` folder cloud; `hp.js` penghubung ke aplikasi Android; `perbarui.js` pembaruan aplikasi Android
+- `epub.js`, `ebook.js`, `ebook-ubah.js` ebook; `asal.js` file yang dibuka dari perangkat dan disimpan kembali; `awan.js` folder cloud; `hp.js` penghubung ke aplikasi Android; `perbarui.js` pembaruan aplikasi Android; `baru.js` pembaruan di komputer
 - Nama lama "meja" sengaja dipertahankan pada basis data, header, dan beberapa nama berkas supaya data pengguna versi 2 tetap terbaca
 - `assets/vendor/` pustaka pihak ketiga (lihat `LISENSI.txt`), dibuat dari `alat-build/`
 

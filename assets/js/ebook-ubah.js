@@ -141,8 +141,8 @@ export async function susun(n, blob) {
 /** Simpan hasil ubahan di folder yang sama. File dari folder asli perangkat hasilnya di Beranda, karena salinan kerjanya tersembunyi. */
 export async function taruh(n, name, blob) {
   if (n.dev) { const x = await (await import('./folder.js')).tulis(n.induk, name, blob); changed(); return { ...x, letak: ` di folder ${n.induk.name}` }; }
-  const l = (await get('asal'))[n.id], luar = !!(l && (l.handle || l.uri)), x = await createFile(luar ? null : n.parent, name, blob); changed();
-  return { ...x, letak: luar ? ` di Beranda ${appName()}` : '' };
+  const l = (await get('asal'))[n.id], luar = !!(l && (l.handle || l.uri)), x = await createFile(luar ? undefined : n.parent, name, blob); changed();
+  return { ...x, letak: !luar ? '' : (await get('asal'))[x.id] ? ' di folder penyimpanan Anda' : ` di Beranda ${appName()}` };
 }
 export async function toEpub(n) {
   const name = splitExt(n.name)[0], a = await askMeta(name); if (!a) return null;
@@ -159,7 +159,7 @@ export async function toEpub(n) {
 export async function newBook(parent) {
   const a = await askMeta('', {}, 'Ebook baru'); if (!a) return;
   const b = E.blank(a.meta), box = h('div', null, P('Bab 1', 'h1'), h('p', null, h('br'))); E.addChapter(b, 'Bab 1', box); if (a.cover) E.setCover(b, a.cover);
-  const n = await createFile(parent ?? null, a.meta.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.epub', await E.save(b)); changed();
+  const n = await createFile(parent ?? undefined, a.meta.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.epub', await E.save(b)); changed();
   await (await import('./ebook.js')).open(n, true);
 }
 

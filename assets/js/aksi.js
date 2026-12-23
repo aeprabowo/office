@@ -14,7 +14,11 @@ export async function newFolder(parent, ask = true) {
   const v = ask ? await promptBox('Nama folder', 'Folder baru', 'Buat') : 'Folder baru'; if (!v) return;
   const { node } = await post('mkdir', { parent, name: v }); pushUndo('membuat folder', trashAll([node.id])); changed(); return node;
 }
-export async function duplicate(ns) { const r = await post('copy', { ids: ns.map((n) => n.id), parent: ns[0].parent }); pushUndo('menggandakan', trashAll(r.ids)); changed(); }
+export async function duplicate(ns) {
+  // file dari folder perangkat: salinannya tidak boleh masuk ke folder kerja yang tersembunyi
+  if (ns.some((n) => n.luar)) { for (const n of ns) { const [b, x] = splitExt(n.name); await createFile(undefined, `${b} (salinan)${x ? '.' + x : ''}`, (await read(n.id)).blob); } return toast('Salinan dibuat'); }
+  const r = await post('copy', { ids: ns.map((n) => n.id), parent: ns[0].parent }); pushUndo('menggandakan', trashAll(r.ids)); changed();
+}
 export async function shortcut(ns) { const l = []; for (const n of ns) l.push((await post('shortcut', { id: n.to || n.id, parent: n.parent })).node.id); pushUndo('membuat pintasan', trashAll(l)); changed(); }
 export async function pasteInto(clip, parent) {
   if (!clip.ids.length) return;
