@@ -13,7 +13,8 @@ const help = () => {
     h('ol', null, li('Pasang ', a('https://www.google.com/drive/download/', 'Google Drive untuk desktop'), ', OneDrive, atau Dropbox di komputer ini, lalu masuk dengan akun Anda. Lewati bila sudah ada.'), li('Drive muncul sebagai drive atau folder di File Explorer.'), li('Klik Buka dari cloud, pilih filenya, lalu klik Izinkan saat diminta.')),
     h('p.mut', null, 'Google Dokumen dan Google Spreadsheet perlu diunduh dulu sebagai Word atau Excel, karena isinya tidak ada di folder itu.'));
 };
-async function pick() {
+/** Pilih file dari perangkat atau folder cloud, lalu buka. */
+export async function pick() {
   if (window.EkoHP) return (await import('./hp.js')).pickDoc();
   if (!pc()) { for (const f of await pickFiles('', true)) await openOuter({ name: f.name, blob: f }); return; }
   let l; try { l = await window.showOpenFilePicker({ multiple: true, id: 'awan' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }

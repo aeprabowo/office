@@ -1,14 +1,17 @@
 package id.ekoffice.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.webkit.DownloadListener;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -34,10 +37,12 @@ public class Utama extends Activity {
     static final String AWAL = "https://" + HOST + "/office/index.html";
     private static final int PILIH = 7;
     static final int CLOUD = 8, BUAT = 9;
+    private static final int KAMERA = 11;
 
     WebView web;
     Jembatan jembatan;
     private ValueCallback<Uri[]> pilih;
+    private PermissionRequest minta;
     private Laman laman;
 
     @Override
@@ -144,7 +149,35 @@ public class Utama extends Activity {
         pilih = null;
     }
 
+    @Override
+    public void onRequestPermissionsResult(int kode, String[] izin, int[] hasil) {
+        if (kode != KAMERA || minta == null) return;
+        PermissionRequest r = minta;
+        minta = null;
+        if (hasil.length > 0 && hasil[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else r.deny();
+    }
+
     private class Krom extends WebChromeClient {
+        /** Kamera untuk Pindai. Hanya untuk halaman ekoffice sendiri, dan tanpa mikrofon. */
+        @Override
+        public void onPermissionRequest(final PermissionRequest r) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    boolean video = false;
+                    for (String s : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(s)) video = true;
+                    Uri u = r.getOrigin();
+                    if (!video || u == null || !"https".equals(u.getScheme()) || !HOST.equals(u.getHost())) { r.deny(); return; }
+                    if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); return; }
+                    if (minta != null) minta.deny();
+                    minta = r;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, KAMERA);
+                }
+            });
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest r) { if (minta == r) minta = null; }
+
         @Override
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (pilih != null) pilih.onReceiveValue(null);

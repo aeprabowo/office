@@ -129,7 +129,17 @@
    "action": "./",
    "accept": {
     "text/plain": [
-     ".txt"
+     ".txt",
+     ".log",
+     ".ini",
+     ".cfg",
+     ".conf",
+     ".yml",
+     ".yaml",
+     ".sql",
+     ".py",
+     ".php",
+     ".srt"
     ],
     "text/markdown": [
      ".md"
@@ -137,6 +147,18 @@
     "text/html": [
      ".html",
      ".htm"
+    ],
+    "text/css": [
+     ".css"
+    ],
+    "application/json": [
+     ".json"
+    ],
+    "application/xml": [
+     ".xml"
+    ],
+    "text/javascript": [
+     ".js"
     ]
    },
    "launch_type": "single-client"

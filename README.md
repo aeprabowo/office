@@ -105,6 +105,16 @@ Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https
 
 Pengaturan > Penyimpanan: file baru disimpan di Beranda ekoffice (bawaan) atau di satu folder pilihan di komputer (Chrome/Edge) atau HP (aplikasi Android). File selalu tersimpan di ekoffice dulu, baru ditulis ke folder. Bila izin folder lepas atau folder hilang, file menunggu di Beranda dan disusulkan setelah diizinkan. Ganti nama di ekoffice juga mengganti nama file aslinya. File yang dibuka dari folder lain tetap disimpan di tempat asalnya.
 
+## Editor teks
+
+`assets/js/text.js` membuka file teks dan kode (`.txt`, `.md`, `.php`, `.js`, `.css`, `.json`, `.sql`, `.ini`, `.log`, `.bat`, dan lain-lain) dalam satu jendela bertab. Fiturnya mencontoh editor seperti Notepad++, tetapi kodenya ditulis sendiri di atas [CodeMirror 6](https://codemirror.net/) (MIT), karena Notepad++ adalah program Windows.
+
+- Nomor baris, warna kode untuk 40 lebih bahasa, lipat kode, penanda baris, banyak kursor (Alt + seret).
+- Cari dan ganti dengan regex, cari di semua tab, ke baris tertentu.
+- Encoding UTF-8, UTF-8 dengan BOM, UTF-16, dan ANSI, serta akhir baris Windows/Unix/Mac. File disimpan kembali dengan encoding dan akhir baris aslinya. File yang bukan teks hanya bisa dilihat.
+- Alat baris (urutkan, hapus yang kembar, rapikan), JSON, Base64, dan hitung kata.
+- Daftar akhiran dan bahasa ada di `assets/js/teks-jenis.js`. Pustaka `assets/vendor/kode.js` dibuat dari `alat-build/kode.entry.js`.
+
 ## Catatan bacaan
 
 Saat membaca ebook, komik, DjVu, atau PDF, pengguna bisa menandai teks dan menulis catatan (`assets/js/catatan.js`).
@@ -114,6 +124,18 @@ Saat membaca ebook, komik, DjVu, atau PDF, pengguna bisa menandai teks dan menul
 - **Komik**: catatan per halaman.
 - **Unduh** sebagai Word, PDF (lewat jendela cetak), atau teks biasa, untuk satu buku atau semua buku. Daftar semua catatan ada di aplikasi Ebook, **Catatan bacaan**.
 - Catatan disimpan di perangkat, terpisah dari bukunya, jadi file asli tidak berubah. Catatan ikut terbawa oleh **Pindah data** dan file .aep, dan digabung per catatan. Catatan ikut terhapus bila bukunya dihapus permanen dari Sampah.
+
+## Pindai & OCR
+
+Memotret atau membuka gambar dokumen, meluruskannya, lalu menyimpannya sebagai PDF atau mengambil teksnya. Semua diolah di perangkat; gambar tidak dikirim ke server.
+
+- `assets/js/pindai.js` (tampilan), `pindai-olah.js` (Web Worker: mencari tepi kertas, meluruskan, memperjelas; tanpa pustaka luar), `pindai-teks.js` (OCR), `pindai-simpan.js` (PDF, Word).
+- Sumber gambar: kamera langsung (tepi kertas ditandai di layar), foto atau tangkapan layar, PDF hasil pindai. Klik kanan gambar atau PDF di daftar file: **Pindai / ambil teks**.
+- Ukuran A4, F4, Letter, dan KTP dikenali dari perbandingan sisinya. Halaman hitam putih disimpan satu bit per titik. Halaman PDF yang tidak diubah disalin apa adanya.
+- OCR memakai Tesseract (`assets/vendor/tesseract.js`, mesin dan data bahasa di `editor/pdf/ocr/`), bahasa Indonesia dan Inggris. Editor PDF memakai mesin dan data yang sama. Pada situs, data (sekitar 11 MB) diunduh saat pertama kali dipakai; di aplikasi Android sudah ikut.
+- Kamera butuh alamat https atau localhost. Di Android izin kamera diminta saat kamera pertama kali dibuka.
+- Pemindai USB tidak bisa dikendalikan dari halaman web. Pindai dengan aplikasi Windows, lalu buka hasilnya.
+- Tulisan tangan umumnya tidak terbaca. Tata letak (tabel, kolom, huruf tebal) tidak ikut ke Word, hanya teksnya.
 
 ## Ebook
 
@@ -133,7 +155,7 @@ File tanpa akhiran nama (atau akhirannya tidak dikenal) dikenali dari isinya ole
 - Word, PDF, PowerPoint, Excel, dan Markdown juga bisa dijadikan EPUB.
 - Format yang tidak bisa ditulis dibuka hanya untuk dibaca. File aslinya tidak pernah diubah.
 - Buku berpengaman (DRM), format KFX dan Topaz milik Kindle, dan arsip berkata sandi tidak bisa dibuka. DjVu yang halamannya terpisah di banyak file juga belum bisa.
-- PDF dan DJVU hasil pindaian tanpa teks perlu OCR dulu di editor PDF.
+- PDF dan DJVU hasil pindaian tanpa teks perlu dibaca dulu dengan Pindai & OCR.
 - Pustaka: `alat-build/mobi.js` (foliate-js, MIT), `alat-build/djvu` (DjVu.js, GPL-2.0 atau lebih baru, berjalan sebagai worker terpisah), libarchive.js (MIT) dengan libarchive (BSD).
 
 ## Donasi
@@ -173,6 +195,7 @@ Lewat http biasa, isi kiriman tidak dienkripsi di jaringan. Pakai HTTPS bila apl
 - `editor/sdk.js` menggantikan layanan Puter: file disimpan di browser ini dan AI memakai pengaturan AI ekoffice. Tidak ada akun Puter.
 - File baru berformat `.docx`, `.xlsx`, `.pptx`, `.pdf`, dan `.papan`. File versi lama (`.mdoc`, `.msheet`, `.mslide`, `.mboard`) tetap terbuka di editor lama dan bisa diubah lewat klik kanan.
 - Terjemahan menu ada di `editor/kamus.txt`; jalankan `node alat-build/kamus.mjs` setelah mengubahnya.
+- Papan tulis: warna latar disimpan di file `.papan` (kolom `background`), ikut diekspor dan dibagikan saat kerja bersama. Semua perangkat yang bekerja bersama sebaiknya memakai versi 4.18 ke atas. Editor ini dibangun dengan `npm run build:worker && npx vite build --base ./`, lalu `node alat-build/editor.mjs <folder everything> whiteboard`.
 
 ## Font
 

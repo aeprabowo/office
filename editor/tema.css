@@ -1,3 +1,5 @@
 /* Penyesuaian editor untuk ekoffice: fitur yang butuh akun atau server Puter disembunyikan. */
 [data-editor="whiteboard"] :is([data-action="share"], [data-action="sign-in"], [data-action="feedback"], .share-button, .sidebar-note, .powered, .account-identity),
 [data-editor="whiteboard"] :is([data-action="cloud-save"], [data-action="live"]) { display: none !important; }
+/* Bahasa diatur dari Pengaturan ekoffice, bukan dari dalam papan tulis. */
+[data-editor="whiteboard"] .language-control:has(#language) { display: none !important; }

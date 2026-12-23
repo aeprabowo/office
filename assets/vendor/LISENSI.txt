@@ -16,6 +16,9 @@ Pustaka pihak ketiga yang dipakai:
 - brotli.js: MIT
 - libarchive.js: MIT
 - libarchive: BSD-2-Clause
+- CodeMirror & Lezer (kode.js): MIT
 - foliate-js (mobi.js): MIT
+- tesseract.js & tesseract.js-core (OCR): Apache-2.0
+- Data bahasa Tesseract (ind, eng): Apache-2.0
 - DjVu.js: GPL-2.0-or-later (kode sumber: alat-build/djvu di https://github.com/aeprabowo/office)
 - Alegreya & Alegreya Sans: OFL-1.1

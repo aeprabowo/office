@@ -102,7 +102,7 @@ export async function entries(blob, name) {
 }
 
 /* ---------- buka dengan ---------- */
-const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Catatan', 'sticky-note'], view: ['Penampil', 'eye'], ebook: ['Baca sebagai ebook', 'book-open'], halaman: ['Pembaca halaman', 'book-open'] };
+const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Editor teks', 'notebook-text'], view: ['Penampil', 'eye'], ebook: ['Baca sebagai ebook', 'book-open'], halaman: ['Pembaca halaman', 'book-open'] };
 export function openWith(n, run = async (a) => (await import('./apps.js')).openNode(n, a)) {
   const x = splitExt(n.name)[1], k = kindOf(n);
   const l = k === 'pdf' ? ['pdf', 'pdflama'] : k === 'docx' ? ['documents'] : k === 'xlsx' ? (/csv|tsv/.test(x) ? ['spreadsheet', 'text', 'ebook'] : ['spreadsheet']) : k === 'pptx' ? ['presentation'] : k === 'text' ? ['text', ...(/^(txt|md|html?)$/.test(x) ? ['documents', 'ebook'] : [])] : ['image', 'video', 'audio'].includes(k) ? ['view'] : k === 'ebook' ? ['ebook'] : k === 'komik' || k === 'djvu' ? ['halaman'] : k === 'other' ? ['text'] : [];

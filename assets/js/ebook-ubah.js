@@ -50,7 +50,7 @@ async function pdf(blob, box) {
       all.push(...l.filter((q, j) => q.t.trim() && !((j === 0 || j === l.length - 1) && /^[\s\-–—]*(halaman\s*)?\d+[\s\-–—]*$/i.test(q.t)))); p.cleanup();
     }
   } finally { d.loadingTask.destroy(); }
-  if (all.reduce((a, l) => a + l.t.trim().length, 0) < 20) throw new Error('PDF ini berisi gambar hasil pindai, jadi tidak ada teks yang bisa diambil. Jalankan Pindai & OCR di Editor PDF dulu.');
+  if (all.reduce((a, l) => a + l.t.trim().length, 0) < 20) throw new Error('PDF ini berisi gambar hasil pindai, jadi tidak ada teks yang bisa diambil. Buka dulu lewat Pindai & OCR untuk mengambil teksnya.');
   const count = new Map(); for (const l of all) { const f = Math.round(l.fs * 2) / 2; count.set(f, (count.get(f) || 0) + l.t.length); }
   const base = [...count].sort((a, b) => b[1] - a[1])[0][0], big = [...count.keys()].filter((f) => f > base * 1.15).sort((a, b) => b - a), right = Math.max(...all.map((l) => l.end));
   let para = '', prev = null; const flush = () => { if (para.trim()) box.append(P(para.trim())); para = ''; };

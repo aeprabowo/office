@@ -68,7 +68,7 @@ export async function createFile(parent, name, data) {
   return node;
 }
 /** Diisi oleh alat-build/versi.mjs dari AndroidManifest.xml. */
-export const VERSI = { code: 60, name: '4.17' };
+export const VERSI = { code: 64, name: '4.20' };
 
 /** Alamat web ekoffice: sumber pembaruan aplikasi HP dan donasi. Bila diganti, ganti juga connect-src di index.html. */
 export const SITUS = 'https://office.andrieko.my.id/';

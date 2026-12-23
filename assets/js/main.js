@@ -23,7 +23,8 @@ export const APPS = [
   { id: 'pdf', name: 'Editor PDF', icon: 'file-pen', color: '#b3352f', run: async () => (await import('./office.js')).open('pdf') },
   { id: 'board', name: 'Papan tulis', icon: 'pen-tool', color: '#0f7c8a', run: () => create('board') },
   { id: 'ebook', name: 'Ebook', icon: 'book-open', color: '#9a5b13', run: () => ebooks() },
-  { id: 'text', name: 'Catatan', icon: 'sticky-note', color: '#8a7a2e', run: () => create('text') },
+  { id: 'pindai', name: 'Pindai & OCR', icon: 'scan-text', color: '#2d6a8f', run: async () => (await import('./pindai.js')).buka() },
+  { id: 'text', name: 'Editor teks', icon: 'notebook-text', color: '#8a7a2e', run: async () => (await import('./text.js')).buka() },
   { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#4a55b5', run: async () => (await import('./ai-panel.js')).open() },
   { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates() },
   { id: 'cloud', name: 'Buka dari cloud', icon: 'cloud', color: '#2b7fb8', run: async () => (await import('./awan.js')).openDialog() },
@@ -115,8 +116,9 @@ function shell() {
   const top = h('header.top', null, h('div.brand', null, kampanye.merk(logo(), appName())), kampanye.slot('atas1', 'tulisan'), h('span.sp'), pasang.tombol(), baru.tombol(), h('button.find', { onclick: () => toggleStart() }, icon('search', 15), 'Cari aplikasi atau file'),
     btn('sparkles', 'Asisten AI', guard(APPS.find((a) => a.id === 'ai').run)), btn('folder-input', 'Pindah data', guard(moveDialog)), btn('smartphone', 'Buka di HP', () => openTool('phone')), btn('monitor', 'Tampilkan desktop', showDesktop), btn('expand', 'Layar penuh', guard(full)), btn('settings', 'Pengaturan', () => openTool('settings')), clock);
   const pins = h('div.pins'), PINS = ['files', 'doc', 'sheet', 'slide', 'pdf', 'board', 'text'];
-  const pinned = () => { const l = state.prefs.pins; return Array.isArray(l) ? l.filter((x) => APPS.some((a) => a.id === x)) : PINS; };
-  const setPins = guard(async (l) => { await setPrefs({ pins: l }); drawPins(); });
+  // Pintasan aplikasi disembunyikan secara bawaan: sering salah klik saat mencari file yang sedang dikerjakan.
+  const pinned = () => { const l = state.prefs.pins; return !state.prefs.pinTampil ? [] : Array.isArray(l) && l.length ? l.filter((x) => APPS.some((a) => a.id === x)) : PINS; };
+  const setPins = guard(async (l) => { await setPrefs({ pins: l, pinTampil: l.length > 0 }); bus.dispatchEvent(new Event('prefs')); });
   const appMenu = (a) => [
     { label: 'Buka ' + a.name, icon: a.icon, run: a.run },
     ['doc', 'sheet', 'slide'].includes(a.id) && { label: 'Baru dari templat', icon: 'layers', run: () => templates(undefined, a.id) },
@@ -124,16 +126,17 @@ function shell() {
     pinned().includes(a.id) ? { label: 'Lepas dari bilah tugas', icon: 'x', run: () => setPins(pinned().filter((x) => x !== a.id)) } : { label: 'Sematkan ke bilah tugas', icon: 'plus', run: () => setPins([...pinned(), a.id]) },
   ];
   shell.appMenu = appMenu;
-  const drawPins = () => pins.replaceChildren(...pinned().map((id) => APPS.find((a) => a.id === id)).map((a) => h('button.pin', { title: a.name, 'aria-label': a.name, draggable: true, ondragstart: (e) => e.dataTransfer.setData('x-pin', a.id), ondragover: (e) => { if (e.dataTransfer.types.includes('x-pin')) e.preventDefault(); }, ondrop: (e) => { const id = e.dataTransfer.getData('x-pin'); if (!id || id === a.id) return; e.preventDefault(); const l = pinned().filter((x) => x !== id); l.splice(l.indexOf(a.id), 0, id); setPins(l); }, onclick: guard(a.run), oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); menu(appMenu(a), e.currentTarget); } }, h('i', { style: `--c:${a.color}` }, icon(a.icon, 21)))));
+  const drawPins = () => { pins.hidden = !pinned().length; pins.replaceChildren(...pinned().map((id) => APPS.find((a) => a.id === id)).map((a) => h('button.pin', { title: a.name, 'aria-label': a.name, draggable: true, ondragstart: (e) => e.dataTransfer.setData('x-pin', a.id), ondragover: (e) => { if (e.dataTransfer.types.includes('x-pin')) e.preventDefault(); }, ondrop: (e) => { const id = e.dataTransfer.getData('x-pin'); if (!id || id === a.id) return; e.preventDefault(); const l = pinned().filter((x) => x !== id); l.splice(l.indexOf(a.id), 0, id); setPins(l); }, onclick: guard(a.run), oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); menu(appMenu(a), e.currentTarget); } }, h('i', { style: `--c:${a.color}` }, icon(a.icon, 21))))); };
   const bar = h('footer.bar', { oncontextmenu: (e) => { e.preventDefault(); const n = windows.length; menu([
     { label: 'Tampilkan desktop', icon: 'monitor', off: !n, run: showDesktop },
     { label: 'Susun jendela', icon: 'layout-grid', sub: n ? [{ label: 'Petak', run: () => arrange('petak') }, { label: 'Berdampingan', run: () => arrange('sisi') }, { label: 'Bertumpuk', run: () => arrange('tumpuk') }] : [] },
     { label: 'Tutup semua jendela', icon: 'x', off: !n, run: async () => { for (const w of [...windows]) await w.close(); } }, '-',
     { label: 'Letak bilah tugas', icon: 'panel-bottom', sub: [['bawah', 'Bawah'], ['kiri', 'Kiri'], ['kanan', 'Kanan']].map(([k, label]) => ({ label, on: (state.prefs.bar || 'bawah') === k, run: async () => { await setPrefs({ bar: k }); bus.dispatchEvent(new Event('prefs')); } })) },
-    { label: 'Kembalikan aplikasi bawaan', icon: 'rotate-ccw', run: () => setPins(PINS) },
+    { label: 'Tampilkan pintasan aplikasi', icon: 'layout-grid', on: !!state.prefs.pinTampil, run: async () => { await setPrefs({ pinTampil: !state.prefs.pinTampil }); bus.dispatchEvent(new Event('prefs')); } },
+    state.prefs.pinTampil && { label: 'Kembalikan aplikasi bawaan', icon: 'rotate-ccw', run: () => setPins(PINS) },
     { label: 'Pengaturan', icon: 'settings', run: () => openTool('settings') },
-  ], { x: e.clientX, y: e.clientY }); } }, h('nav.dock', { 'aria-label': 'Aplikasi' }, h('button.startb', { 'aria-label': 'Semua aplikasi', title: 'Semua aplikasi', onclick: (e) => { e.stopPropagation(); toggleStart(); } }, logo()), pins, h('span.sepv'), tasks));
-  drawPins();
+  ], { x: e.clientX, y: e.clientY }); } }, h('nav.dock', { 'aria-label': 'Aplikasi' }, h('button.startb', { 'aria-label': 'Semua aplikasi', title: 'Semua aplikasi', onclick: (e) => { e.stopPropagation(); toggleStart(); } }, logo(), h('span', null, 'Aplikasi')), pins, h('span.sepv'), tasks));
+  drawPins(); bus.addEventListener('prefs', drawPins);
   root.replaceChildren(h('div.shell', null, top, desk, bar));
   desk.append(home, icons, wins);
   const kenal = kartuGaya(() => openTool('gaya')); if (kenal) kenal.classList.add('desk1');

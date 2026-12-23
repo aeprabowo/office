@@ -142,6 +142,7 @@ export const menuItem = (ns) => {
   return [
     { label: 'Buka', icon: n.kind === 'folder' ? 'folder' : 'external-link', run: async () => { if (n.kind === 'folder') return n.masuk(); for (const x of ns.slice(0, 8)) if (x.kind === 'file') await buka(x); } },
     w.length > 0 && { label: 'Buka dengan', icon: 'app-window', sub: w },
+    berkas && ns.every((x) => ['image', 'pdf'].includes(kindOf(x))) && { label: satu ? 'Pindai / ambil teks' : 'Satukan di Pindai & OCR', icon: 'scan-text', run: async () => { const f = []; for (const x of ns) f.push(new File([await ambil(x)], x.name)); await (await import('./pindai.js')).buka({ files: f, teks: satu }); } },
     satu && jadiEbook(n) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await buka(x); } },
     satu && ['ebook', 'komik', 'djvu'].includes(kindOf(n)) && { label: 'Ubah ebook menjadi', icon: 'file-output', sub: pilihan(n).map(([k, l]) => ({ label: l, icon: 'file-output', run: () => ubah(n, k) })) }, '-',
     berkas && { label: 'Potong', icon: 'scissors', run: () => { papan.l = ns; papan.cut = true; toast('Buka folder tujuan, lalu pilih Tempel.'); changed(); } },

@@ -1,7 +1,7 @@
 // Pembaruan otomatis ekoffice di komputer (browser atau aplikasi yang dipasang dari browser). HP memakai perbarui.js.
 // sw.js mengunduh versi baru di belakang. Versi itu dipakai saat tidak ada yang terbuka, atau saat pengguna menekan Perbarui.
 import { VERSI, h, icon, state, setPrefs, get, toast, guard, bus, layers } from './core.js';
-import { windows, tutupSemua } from './wm.js';
+import { windows, tutupSemua, kunciFile } from './wm.js';
 import { openNode } from './apps.js';
 
 const SW = !window.EkoHP && navigator.serviceWorker, JEDA = 30 * 6e4, KUNCI = 'eko-lanjut';
@@ -20,7 +20,7 @@ const pantau = (w) => { if (!w) return; if (w.state === 'installed') siap(w); el
 
 /** Simpan dan tutup semua jendela, catat file yang terbuka, lalu muat ulang dengan versi baru. */
 async function rapikan() {
-  const l = windows.filter((w) => /^f/.test(w.key || '')).map((w) => w.key.slice(1)); if (!await tutupSemua()) return false;
+  const l = kunciFile().map((k) => k.slice(1)); if (!await tutupSemua()) return false;
   sessionStorage.setItem(KUNCI, JSON.stringify({ l, code: VERSI.code })); return true;
 }
 export const terapkan = guard(async () => {

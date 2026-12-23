@@ -56,6 +56,7 @@ export function nodeMenu(ns, view) {
     one && jadiEbook(n) && { label: 'Jadikan ebook (EPUB)', icon: 'book-open', run: async () => { const x = await (await import('./ebook-ubah.js')).toEpub(n); if (x) await openNode(x); } },
     one && ['ebook', 'komik', 'djvu'].includes(kindOf(n)) && !n.to && { label: 'Ubah ebook menjadi', icon: 'file-output', sub: pilihan(n).map(([k, l]) => ({ label: l, icon: 'file-output', run: () => ubah(n, k) })) },
     old && { label: one ? 'Ubah ke ' + A.OLD[kindOf(n)] : 'Ubah ke format Office', icon: 'file-output', run: async () => { const l = await A.convertOld(ns); if (one) await openNode(l[0]); } },
+    ns.every((x) => !x.to && ['image', 'pdf'].includes(kindOf(x))) && { label: one ? 'Pindai / ambil teks' : 'Satukan di Pindai & OCR', icon: 'scan-text', run: async () => (await import('./pindai.js')).dariNode(ns, one) },
     one && !n.to && kindOf(n) === 'image' && { label: 'Jadikan latar desktop', icon: 'monitor', run: async () => { await A.wallFrom((await read(n.id)).blob); toast('Latar desktop diganti'); } },
     '-',
     !(one && n.to) && { label: 'Unduh', icon: 'download', run: () => downloadNodes(ns) },

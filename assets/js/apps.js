@@ -37,7 +37,8 @@ export async function openNode(n, withApp) {
   } finally { opening.delete(n.id); wait.close(); }
 }
 async function downloadPrompt(n) {
-  if (await dialog({ title: label(n), body: h('p', null, 'Jenis file ini belum bisa dibuka di sini. Anda bisa mengunduhnya lalu membukanya dengan aplikasi lain.'), buttons: [{ label: 'Batal' }, { label: 'Unduh', value: true, primary: true }] })) await downloadNodes([n]);
+  const v = await dialog({ title: label(n), body: h('p', null, 'Jenis file ini belum dikenal. Anda bisa mengunduhnya lalu membukanya dengan aplikasi lain, atau mencoba melihat isinya di Editor teks.'), buttons: [{ label: 'Batal' }, { label: 'Buka sebagai teks', value: 'teks' }, { label: 'Unduh', value: 'unduh', primary: true }] });
+  if (v === 'unduh') await downloadNodes([n]); else if (v === 'teks') await (await mods.text()).open(n);
 }
 export async function create(kind, parent, tpl) {
   const t = tpl || { name: KINDS[kind].label + ' baru' };
@@ -60,7 +61,7 @@ export const newItems = (parent) => [
   { label: 'Presentasi (.pptx)', icon: 'presentation', run: () => create('slide', parent) },
   { label: 'Papan tulis', icon: 'pen-tool', run: () => create('board', parent) },
   !parent?.dev && { label: 'Ebook (.epub)', icon: 'book-open', run: async () => (await import('./ebook-ubah.js')).newBook(parent) },
-  { label: 'Catatan teks', icon: 'sticky-note', run: () => create('text', parent) },
+  { label: 'File teks (.txt)', icon: 'notebook-text', run: () => create('text', parent) },
   { label: 'Dari templat…', icon: 'layers', run: () => templates(parent) },
 ];
 export function newFileMenu(at, parent) {

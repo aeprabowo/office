@@ -129,7 +129,10 @@ let shown = null;
 /** Tampilkan desktop, lalu kembalikan jendela yang tadi terbuka. */
 export function showDesktop() { const l = windows.filter((w) => !w.min); if (l.length) { shown = l; l.forEach((w) => w.minimize()); } else (shown || windows).filter((w) => windows.includes(w)).forEach((w) => w.focus()); }
 export const active = () => windows.filter((w) => !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
-export const find = (key) => windows.find((w) => w.key === key);
+/** Jendela dengan kunci itu, atau tab di dalam jendela bertab. */
+export const find = (key) => windows.find((w) => w.key === key) || windows.flatMap((w) => w.tabs || []).find((t) => t.key === key);
+/** Kunci semua file yang terbuka, termasuk di dalam tab. */
+export const kunciFile = () => windows.flatMap((w) => [w, ...(w.tabs || [])]).map((w) => w.key || '').filter((k) => /^f/.test(k));
 
 /* Tombol Kembali di HP: tutup menu, dialog, atau jendela teratas, bukan keluar dari aplikasi. */
 let armed = false;
