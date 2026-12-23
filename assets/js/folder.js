@@ -93,17 +93,39 @@ export const gantiNama = coba(async (n) => {
 });
 
 /* ---------- hapus file asli ---------- */
+const bukaSampah = guard(async () => (await import('./files.js')).openFiles({ view: 'trash' }));
 const buang = async (n) => { if (HP) await (await hp()).folder('hapus', n.path); else await n.induk.handle.removeEntry(n.name); };
-/** Simpan dulu salinannya di Sampah ekoffice, baru hapus file aslinya. */
-async function amankan(name, blob) { const x = await createFile(null, name, new Blob([await blob.arrayBuffer()])); await post('trash', { ids: [x.id] }); }
+/** Simpan dulu salinannya di Sampah ekoffice beserta tempat asalnya, baru hapus file aslinya. */
+async function amankan(name, blob, dulu) { const x = await createFile(null, name, new Blob([await blob.arrayBuffer()])); await post('dulu', { id: x.id, x: { nama: name, ...dulu } }); await post('trash', { ids: [x.id] }); return x; }
+const asalnya = (d) => ({ tempat: letak({ induk: d }), folder: d.name, ...(HP ? { path: d.path } : { dir: d.handle }) });
+/** Kembalikan isi Sampah: file dari folder perangkat ke foldernya, yang lain ke tempatnya di ekoffice. */
+export async function pulihkan(ns) {
+  const dulu = await get('dulu'), asal = await get('asal'), ke = new Set(), gagal = []; let n1 = 0;
+  const isi = new Set((await get('list', { view: 'trash' })).items.map((n) => n.id)); ns = ns.filter((n) => isi.has(n.id)); if (!ns.length) return toast('File ini sudah tidak ada di Sampah. Mungkin sudah dipulihkan.');
+  for (const n of ns) {
+    const x = dulu[n.id];
+    if (x && (x.dir || x.path)) try {
+      const d = { id: x.path || x.folder, name: x.folder, kind: 'folder', handle: x.dir, path: x.path };
+      if (!await izin(d)) throw new Error('Izin membuka folder belum diberikan.');
+      const { blob } = await read(n.id), f = await tulis(d, x.nama || n.name, blob); if ((await ambil(f)).size !== blob.size) { await buang({ ...f, induk: d }).catch(() => {}); throw new Error('Salinannya tidak utuh.'); }
+      await post('purge', { ids: [n.id] }); ke.add(`folder "${x.tempat}" di ${PERANGKAT}`); n1++; continue;
+    } catch (e) { console.error(e); gagal.push([x, pesan(e)]); }
+    await post('restore', { ids: [n.id] }); await post('dulu', { id: n.id, x: null }); n1++;
+    const p = n.parent && !asal[n.id] ? (await get('info', { id: (await get('info', { id: n.id })).node.parent || '-' }).catch(() => null))?.node : null;
+    ke.add(asal[n.id] ? 'daftar Terbaru. File aslinya tetap di tempatnya' : p ? `folder "${p.name}" di ${appName()}` : `Beranda ${appName()}`);
+  }
+  changed(); const apa = ns.length === 1 ? `"${label(ns[0])}"` : `${n1} item`;
+  toast(gagal.length ? `Folder "${gagal[0][0].folder}" tidak bisa ditulis (${gagal[0][1].message.replace(/\.$/, '')}), jadi ${ns.length === 1 ? apa : gagal.length + ' file'} dikembalikan ke Beranda ${appName()}.` : `${apa} dikembalikan ke ${[...ke].join(' dan ')}.`, { long: true });
+}
 export const hapus = coba(async (ns) => {
   const l = ns.filter((n) => n.kind === 'file'), dir = ns.filter((n) => n.kind === 'folder');
   for (const d of dir) if ((await isi(d, true)).items.length) throw new Error(`Folder "${d.name}" masih ada isinya. Hapus isinya dulu, atau hapus foldernya lewat ${HP ? 'aplikasi File di HP' : 'File Explorer'}.`);
   for (const n of l) { const s = await salinan(n); if (s && find('f' + s[0])) throw new Error(`"${n.name}" sedang terbuka. Tutup dulu, lalu hapus.`); }
   const apa = ns.length === 1 ? `"${ns[0].name}"` : ns.length + ' item';
   if (!await confirmBox(`Hapus dari ${PERANGKAT}?`, `${apa} akan dihapus dari folder "${ns[0].induk.name}" di ${PERANGKAT} ini${HP ? '' : ', dan tidak masuk Recycle Bin'}.${l.length ? ` Salinannya disimpan di Sampah ${appName()}, jadi masih bisa dikembalikan dari sana.` : ''}`, `Hapus dari ${PERANGKAT}`, true)) return;
-  try { for (const n of l) { const s = await salinan(n); await amankan(n.name, await ambil(n)); await buang(n); if (s) await lupakan(s[0]); } for (const d of dir) await buang(d); } finally { changed(); }
-  toast(`${apa} dihapus dari ${PERANGKAT}.${l.length ? ' Salinannya ada di Sampah ekoffice.' : ''}`, { long: true });
+  const jejak = [];
+  try { for (const n of l) { const s = await salinan(n); jejak.push(await amankan(n.name, await ambil(n), asalnya(n.induk))); await buang(n); if (s) await lupakan(s[0]); } for (const d of dir) await buang(d); } finally { changed(); }
+  toast(`${apa} dihapus dari ${PERANGKAT}.${l.length ? ` Salinannya ada di Sampah ${appName()}.` : ''}`, { long: true, ...(jejak.length && { action: 'Kembalikan', run: guard(() => pulihkan(jejak)), lagi: ['Buka Sampah', bukaSampah] }) });
 });
 /** Buang salinan kerja yang tersembunyi dan tautannya. */
 async function lupakan(id) { await post('asal', { id, link: null }); await post('trash', { ids: [id] }); await post('purge', { ids: [id] }); }
@@ -112,16 +134,16 @@ export async function hapusTerhubung(n) {
   const l = (await get('asal'))[n.id]; if (!l || !(l.handle || l.uri)) return false; if (find('f' + n.id)) throw new Error('File ini sedang terbuka. Tutup dulu, lalu hapus.');
   const bisa = l.handle ? !!l.handle.remove : HP && l.uri.startsWith('file://'), jauh = l.uri?.startsWith('perangkat:'); let f;
   const way = (ic, t, d, v) => h('button', { type: 'button', onclick: () => f.closest('form').done(v) }, icon(ic, 24), h('span', null, h('b', null, t), h('small', null, d)));
-  f = h('div.ways', null, way('x', `Hapus dari daftar ${appName()} saja`, `File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT + ' ini'}.`, 'sini'), bisa && way('trash-2', `Hapus file aslinya dari ${PERANGKAT}`, 'File hilang dari foldernya. Salinannya disimpan di Sampah ekoffice.', 'asli'));
+  f = h('div.ways', null, way('x', `Hapus dari daftar ${appName()} saja`, `File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT + ' ini'}.`, 'sini'), bisa && way('trash-2', `Hapus file aslinya dari ${PERANGKAT}`, 'File hilang dari foldernya. Salinannya disimpan di Sampah ' + appName() + ' dan bisa dikembalikan.', 'asli'));
   const v = await dialog({ title: `Hapus "${label(n)}"?`, body: f, buttons: [{ label: 'Batal' }] }); if (!v) return true;
   if (v === 'asli') {
     if (l.handle) { if (await l.handle.queryPermission({ mode: 'readwrite' }) !== 'granted' && await l.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Izin ditolak. File tidak dihapus.'); }
     let asli = null; try { asli = l.handle ? await l.handle.getFile() : await (await hp()).current(l.uri); } catch (e) { if (e.name !== 'NotFoundError') throw pesan(e); }
-    if (asli) { await amankan(l.name || n.name, asli); try { if (l.handle) await l.handle.remove(); else await (await hp()).folder('hapus', decodeURIComponent(l.uri.slice(7))); } catch (e) { throw pesan(e); } }
-    await lupakan(n.id); toast(`"${label(n)}" dihapus dari ${PERANGKAT}. Salinannya ada di Sampah ekoffice.`, { long: true });
+    let x; if (asli) { const p = HP ? decodeURIComponent(l.uri.slice(7)).replace(/\/[^/]*$/, '') : ''; x = await amankan(l.name || n.name, asli, HP ? { path: p, folder: p.split('/').pop(), tempat: p.split('/').pop() } : l.dir ? { dir: l.dir, folder: l.dir.name, tempat: l.dir.name } : {}); try { if (l.handle) await l.handle.remove(); else await (await hp()).folder('hapus', decodeURIComponent(l.uri.slice(7))); } catch (e) { throw pesan(e); } }
+    await lupakan(n.id); toast(`"${label(n)}" dihapus dari ${PERANGKAT}.${x ? ` Salinannya ada di Sampah ${appName()}.` : ''}`, { long: true, ...(x && { action: 'Kembalikan', run: guard(() => pulihkan([x])), lagi: ['Buka Sampah', bukaSampah] }) });
   } else {
     // perubahan yang belum sampai ke file asli tidak boleh ikut hilang
-    if (l.rev !== (await get('info', { id: n.id })).node.rev) { await post('asal', { id: n.id, link: null }); await post('trash', { ids: [n.id] }); toast('Dihapus dari daftar. Ada perubahan yang belum tersimpan ke file aslinya, jadi salinannya ditaruh di Sampah ' + appName() + '.', { long: true }); } else { await lupakan(n.id); toast(`Dihapus dari daftar. File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT}.`); }
+    if (l.rev !== (await get('info', { id: n.id })).node.rev) { await post('asal', { id: n.id, link: null }); await post('trash', { ids: [n.id] }); toast('Dihapus dari daftar. Ada perubahan yang belum tersimpan ke file aslinya, jadi salinannya ditaruh di Sampah ' + appName() + '.', { long: true, action: 'Buka Sampah', run: bukaSampah }); } else { await lupakan(n.id); toast(`Dihapus dari daftar. File aslinya tetap ada di ${jauh ? 'perangkat asalnya' : PERANGKAT}.`); }
   }
   changed(); return true;
 }

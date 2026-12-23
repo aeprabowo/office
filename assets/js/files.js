@@ -14,7 +14,7 @@ const VIEWS = [['folder', 'Beranda', 'house'], ['recent', 'Terbaru', 'clock'], [
 const EMPTY = {
   folder: ['Folder ini masih kosong', 'Tekan Baru untuk membuat dokumen, atau seret file ke sini.'],
   recent: ['Belum ada file yang dibuka', 'File yang Anda buka akan muncul di sini.'], starred: ['Belum ada file berbintang', 'Tandai file penting lewat menu file.'],
-  trash: ['Sampah kosong', ''], search: ['Tidak ada yang cocok', 'Coba kata lain dari nama filenya.'],
+  trash: ['Sampah kosong', 'File yang Anda hapus akan muncul di sini dan bisa dipulihkan.'], search: ['Tidak ada yang cocok', 'Coba kata lain dari nama filenya.'],
 };
 export const fileIcon = (n, s = 22) => h('i.fi', { class: n.to ? 'lnk' : '', style: `--c:${meta(n).color}` }, icon(meta(n).icon, s), n.to && h('b', null, icon('corner-down-right', 11)));
 
@@ -27,7 +27,7 @@ export async function trashNodes(ns) {
   const back = () => post('restore', { ids: ns.map((n) => n.id) });
   await post('trash', { ids: ns.map((n) => n.id) }); A.pushUndo('menghapus', back);
   changed();
-  toast(`${ns.length > 1 ? ns.length + ' item' : `"${label(ns[0])}"`} dipindahkan ke Sampah ${appName()}. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, { action: 'Urungkan', run: guard(async () => { await post('restore', { ids: ns.map((n) => n.id) }); changed(); }) });
+  toast(`${ns.length > 1 ? ns.length + ' item' : `"${label(ns[0])}"`} dipindahkan ke Sampah ${appName()}.${ns.some((n) => n.luar) ? ` File aslinya di folder ${F.PERANGKAT} tidak ikut dihapus.` : ''}`, { long: true, action: 'Kembalikan', run: guard(() => F.pulihkan(ns)), lagi: ['Buka Sampah', () => openFiles({ view: 'trash' })] });
 }
 export async function downloadNodes(ns) {
   if (ns.length === 1 && ns[0].kind === 'file') return download((await read(ns[0].id)).blob, ns[0].name);
@@ -46,7 +46,7 @@ function thumb(n) {
 export function nodeMenu(ns, view) {
   const n = ns[0], one = ns.length === 1;
   if (view === 'trash') return [
-    { label: 'Pulihkan', icon: 'rotate-ccw', run: async () => { await post('restore', { ids: ns.map((x) => x.id) }); changed(); } },
+    { label: 'Pulihkan', icon: 'rotate-ccw', run: () => F.pulihkan(ns) },
     { label: 'Hapus permanen', icon: 'trash-2', danger: true, run: async () => { if (await confirmBox('Hapus permanen?', `${one ? `"${label(n)}"` : ns.length + ' item'} dan riwayat versinya akan hilang dari ${appName()} dan tidak bisa dikembalikan. File di folder ${F.PERANGKAT} tidak ikut dihapus.`, 'Hapus permanen', true)) { await post('purge', { ids: ns.map((x) => x.id) }); changed(); } } },
   ];
   const w = one && n.kind === 'file' && !n.to ? A.openWith(n) : [], ids = ns.map((x) => x.id), old = ns.every((x) => A.OLD[kindOf(x)] && !x.to);
@@ -178,10 +178,15 @@ export function openFiles(start = {}) {
     try {
       const r = await get('list', q ? { view: 'search', q } : { view, id: folder || 0, dot: view === 'folder' && showDot() });
       if (s !== seq) return;
-      items = r.items; cur = r.folder; path = r.path;
+      items = r.items; cur = r.folder; path = r.path; if (view === 'trash') await asalSampah(items); if (s !== seq) return;
       sel = new Set([...sel].filter((i) => items.some((n) => n.id === i)));
       draw();
     } catch (e) { if (folder && e.status === 404) go('folder', null); else oops(e); }
+  }
+  /** Tempat setiap file sebelum dihapus, ditampilkan di Sampah. */
+  async function asalSampah(l) {
+    const [dulu, luar] = await Promise.all([get('dulu'), get('asal')]);
+    for (const n of l) { const p = n.parent && !luar[n.id] && (await get('info', { id: n.parent }).catch(() => null))?.node; n.dari = dulu[n.id]?.tempat ? `folder ${dulu[n.id].tempat} di ${F.PERANGKAT}` : luar[n.id] ? 'daftar Terbaru' : p ? `folder ${p.name}` : 'Beranda'; }
   }
   async function loadDev(s) {
     try {
@@ -200,6 +205,7 @@ export function openFiles(start = {}) {
     : window.EkoHP
     ? h('div.empty', null, icon('folder', 34), h('b', null, 'Buka file langsung dari folder HP'), h('p', null, 'Izinkan sekali saja. Setelah itu folder di HP ini tampil di sini, dan file dibuka serta disimpan di tempat aslinya.'), h('button.b.pri', { onclick: guard(async () => { await F.izin(null); load(); }) }, icon('folder', 16), 'Izinkan akses folder'))
     : h('div.empty', null, icon('folder', 34), h('b', null, `Buka file langsung dari folder ${F.PERANGKAT}`), h('p', null, 'Pilih folder sekali saja, lalu klik Izinkan. File di dalamnya langsung tampil, dibuka, dan disimpan di tempat aslinya tanpa ditambahkan ke ' + appName() + '.'), h('button.b.pri', { onclick: () => addB.click() }, icon('folder-plus', 16), 'Pilih folder'), F.PERANGKAT === 'HP' ? h('p.mut', null, 'Lewat aplikasi Android ekoffice, semua folder HP tampil tanpa dipilih satu per satu.') : h('p.mut', null, F.ATURAN)));
+  const kotak = () => grid && view !== 'trash';
   function draw() {
     const v = view === 'dev' ? ['dev', F.PERANGKAT === 'HP' ? 'Folder HP' : 'Folder komputer', 'folder'] : VIEWS.find((x) => x[0] === view);
     side.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === view && !q));
@@ -210,22 +216,23 @@ export function openFiles(start = {}) {
     upB.hidden = !canWrite(); newB.hidden = !canWrite() && !(dir && !q); addB.hidden = view !== 'dev' || !!dir || !!window.EkoHP || !roots.length;
     pasteB.hidden = view === 'dev' ? !dir || !!q || !F.papan.l.length : !canWrite() || !clip.ids.length;
     emptyB.hidden = view !== 'trash' || !items.length || !!q;
-    viewB.replaceChildren(icon(grid ? 'list' : 'layout-grid')); sortB.replaceChildren(icon(asc ? 'arrow-up' : 'chevron-down'));
+    viewB.hidden = sortB.hidden = view === 'trash'; viewB.replaceChildren(icon(grid ? 'list' : 'layout-grid')); sortB.replaceChildren(icon(asc ? 'arrow-up' : 'chevron-down'));
     if (q || (view !== 'recent' && view !== 'trash')) items.sort(A.sorter(sort, asc));
-    listEl.className = 'flist ' + (grid ? 'grid' : 'rows');
+    listEl.className = 'flist ' + (kotak() ? 'grid' : 'rows');
     if (view === 'dev' && !dir && !roots.length) { listEl.replaceChildren(ajakan()); mark(); return; }
     const catatan = view === 'dev' && dir && !q && (lain || semua) ? h('p.mut.lain', null, semua ? 'Semua file ditampilkan. ' : `${lain} file lain tidak ditampilkan karena tidak bisa dibuka di ${appName()}. `, h('button', { type: 'button', onclick: () => { semua = !semua; load(); } }, semua ? 'Tampilkan yang didukung saja' : 'Tampilkan')) : '';
     if (!items.length) { const [a, b] = q ? EMPTY.search : view === 'dev' ? [`Tidak ada file yang bisa dibuka ${appName()} di sini`, 'Tekan Baru untuk membuat file di folder ini.'] : EMPTY[view]; listEl.replaceChildren(h('div.empty', null, icon(q ? 'search' : v[2], 34), h('b', null, a), h('p', null, b), catatan)); mark(); return; }
-    listEl.replaceChildren(...items.map(item), catatan);
+    listEl.replaceChildren(view === 'trash' && !q ? h('p.mut.lain', null, `File di sini masih tersimpan sampai Anda menghapusnya permanen. Tekan Pulihkan untuk mengembalikannya ke tempat semula.`) : '', ...items.map(item), catatan);
     mark();
   }
   function item(n, i) {
-    const img = grid && !n.dev && kindOf(n) === 'image' && n.size < 8e6;
+    const img = kotak() && !n.dev && kindOf(n) === 'image' && n.size < 8e6;
     const el = h('div.fitem', { role: 'option', 'data-id': n.id, draggable: !isTouch() && view !== 'trash' && !n.dev, title: n.dev && q ? n.id.split('/').slice(1).join('/') : label(n) },
-      img ? h('i.fi.th', null, thumb(n)) : n.icon ? h('i.fi', { style: '--c:#d99a2b' }, icon(n.icon, grid ? 26 : 19)) : fileIcon(n, grid ? 26 : 19),
+      img ? h('i.fi.th', null, thumb(n)) : n.icon ? h('i.fi', { style: '--c:#d99a2b' }, icon(n.icon, kotak() ? 26 : 19)) : fileIcon(n, kotak() ? 26 : 19),
       h('span.fn', null, label(n)), n.star && h('span.fm', null, icon('star', 13)),
-      h('span.fd', null, view === 'trash' ? 'Dihapus ' + when(n.trashed) : n.dev && !n.updated ? '' : when(n.updated)),
+      h('span.fd', null, view === 'trash' ? `Dihapus ${when(n.trashed).toLowerCase()} dari ${n.dari || 'Beranda'}` : n.dev && !n.updated ? '' : when(n.updated)),
       h('span.fs', null, n.kind === 'file' ? size(n.size) : ''),
+      view === 'trash' && h('button.b.pulih', { type: 'button', 'aria-label': 'Pulihkan ' + label(n), onclick: (e) => { e.stopPropagation(); guard(F.pulihkan)([n]); } }, icon('rotate-ccw', 15), h('span', null, 'Pulihkan')),
       btn('ellipsis-vertical', 'Menu ' + label(n), (e) => { e.stopPropagation(); if (!sel.has(n.id)) { sel = new Set([n.id]); mark(); } menu(menuDari(picked()), e.currentTarget); }));
     let hold, held = false;
     el.addEventListener('pointerdown', (e) => { held = false; if (e.pointerType === 'mouse') return; hold = setTimeout(() => { held = true; multi = true; sel.add(n.id); navigator.vibrate?.(15); mark(); }, 450); });

@@ -151,12 +151,14 @@ function shell() {
   const order = () => [localStorage.dsortir || 'name', localStorage.durut !== 'turun'], TRASH = 'sampah';
   const mark = () => icons.querySelectorAll('.di').forEach((el) => el.classList.toggle('sel', sel.has(el.dataset.id)));
   const picked = () => list.filter((n) => sel.has(n.id));
+  let jendelaSampah; // klik dua kali tidak membuka dua jendela
+  const bukaSampah = () => { if (jendelaSampah?.el.isConnected && jendelaSampah.title === 'Sampah') jendelaSampah.focus(); else jendelaSampah = openFiles({ view: 'trash' }); };
   const drawIcons = guard(async () => {
     const [r, t] = await Promise.all([get('list', { view: 'folder', id: 0, dot: showDot() }), get('list', { view: 'trash' })]);
     list = r.items.sort(sorter(...order())).slice(0, 120); sel = new Set([...sel].filter((id) => list.some((n) => n.id === id)));
-    const bin = h('button.di', { 'data-id': TRASH, title: 'Sampah', ondblclick: () => openFiles({ view: 'trash' }), onclick: () => { sel.clear(); sel.add(TRASH); mark(); if (isTouch()) openFiles({ view: 'trash' }); }, onkeydown: (e) => { if (e.key === 'Enter') openFiles({ view: 'trash' }); }, oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); menu([{ label: 'Buka', icon: 'folder', run: () => openFiles({ view: 'trash' }) }, { label: 'Kosongkan Sampah', icon: 'trash-2', danger: true, off: !t.items.length, run: emptyTrash }], { x: e.clientX, y: e.clientY }); },
+    const bin = h('button.di', { 'data-id': TRASH, title: t.items.length ? `Sampah, ${t.items.length} item` : 'Sampah kosong', onclick: () => { sel.clear(); mark(); bukaSampah(); }, oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); menu([{ label: 'Buka', icon: 'folder', run: () => openFiles({ view: 'trash' }) }, { label: 'Kosongkan Sampah', icon: 'trash-2', danger: true, off: !t.items.length, run: emptyTrash }], { x: e.clientX, y: e.clientY }); },
       ondragover: (e) => { if (e.dataTransfer.types.includes('x-meja')) { e.preventDefault(); bin.classList.add('drop'); } }, ondragleave: () => bin.classList.remove('drop'), ondrop: guard(async (e) => { bin.classList.remove('drop'); const d = e.dataTransfer.getData('x-meja'); if (!d) return; e.preventDefault(); e.stopPropagation(); const l = []; for (const id of JSON.parse(d)) l.push((await get('info', { id })).node); await trashNodes(l); }) },
-      h('i.fi', { style: '--c:#5c6664' }, icon(t.items.length ? 'trash-2' : 'trash', 26)), h('span', null, 'Sampah'));
+      h('i.fi', { style: '--c:#5c6664' }, icon(t.items.length ? 'trash-2' : 'trash', 26), t.items.length > 0 && h('b.jml', null, t.items.length > 99 ? '99+' : t.items.length)), h('span', null, 'Sampah'));
     icons.replaceChildren(...list.map((n) => {
       const only = () => { if (!sel.has(n.id)) { sel = new Set([n.id]); mark(); } };
       const el = h('button.di', { 'data-id': n.id, title: label(n), draggable: !isTouch(), onclick: (e) => { if (isTouch()) return guard(openNode)(n); if (e.ctrlKey || e.metaKey) { if (!sel.delete(n.id)) sel.add(n.id); } else if (e.shiftKey && sel.size) { const a = list.findIndex((x) => sel.has(x.id)), b = list.indexOf(n); sel = new Set(list.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id)); } else sel = new Set([n.id]); mark(); }, ondblclick: () => { if (!isTouch()) guard(openNode)(n); },

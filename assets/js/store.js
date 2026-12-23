@@ -77,7 +77,7 @@ const GET = {
       if (view === 'folder') {
         if (id) { folder = t.get(id); if (t.hidden(folder)) t.get('-'); for (let c = folder; c; c = t.m.get(c.parent)) path.unshift({ id: c.id, name: c.name }); }
         items = t.children(id || null).filter((n) => !n.trashed && (dot || n.name[0] !== '.'));
-      } else if (view === 'trash') items = all.filter((n) => n.trashed).sort((a, b) => b.trashed - a.trashed);
+      } else if (view === 'trash') items = [...t.m.values()].filter((n) => n.trashed && (!t.dot(n) || t.luar(n))) /* termasuk salinan kerja file perangkat, yang foldernya tersembunyi */.sort((a, b) => b.trashed - a.trashed);
       else if (view === 'starred') items = all.filter((n) => n.star && live(n));
       else if (view === 'all') items = all.filter(live);
       else if (view === 'recent') items = [...all, ...(dot ? [] : luar())].filter((n) => n.opened && live(n)).sort((a, b) => b.opened - a.opened).slice(0, 40);
@@ -90,6 +90,8 @@ const GET = {
   /** Folder asli di komputer yang dihubungkan. */
   folder: () => tx('readonly', async (s) => (await req(s.kv.get('folder'))) || {}),
   asal: () => tx('readonly', async (s) => { const o = {}, g = IDBKeyRange.bound('asal:', 'asal:\uffff'), k = await req(s.kv.getAllKeys(g)), v = await req(s.kv.getAll(g)); k.forEach((x, i) => { o[x.slice(5)] = v[i]; }); return o; }),
+  /** Tempat asal file yang dihapus dari folder perangkat, supaya bisa dikembalikan ke sana. */
+  dulu: () => tx('readonly', async (s) => (await req(s.kv.get('dulu'))) || {}),
   wall: () => tx('readonly', (s) => req(s.kv.get('latar'))),
   /** Catatan bacaan satu file: { judul, item: { id: catatan }, hapus: { id: waktu } }. */
   catatan: ({ id }) => tx('readonly', (s) => req(s.kv.get('catatan:' + id))),
@@ -109,6 +111,7 @@ const POST = {
   }),
   /** Hubungan node dengan file asli di luar ekoffice. */
   asal: ({ id, link }) => tx('readwrite', async (s) => { if (link) s.kv.put(link, 'asal:' + id); else s.kv.delete('asal:' + id); }),
+  dulu: ({ id, x }) => tx('readwrite', async (s) => { const o = { ...await req(s.kv.get('dulu')), [id]: x }; if (!x) delete o[id]; s.kv.put(o, 'dulu'); }),
   folder: ({ id, x }) => tx('readwrite', async (s) => { const o = { ...await req(s.kv.get('folder')), [id]: x }; if (!x) delete o[id]; s.kv.put(o, 'folder'); }),
   create: ({ parent, name, data }) => write((s, t) => { t.folder(parent); const blob = uid(); s.blobs.put(data, blob); return { node: t.put(fresh('file', t.free(cleanName(name), parent ?? null), parent ?? null, { blob, size: data.size })) }; }),
   /** Pintasan: file kecil yang menunjuk ke file atau folder lain (to). */
@@ -137,10 +140,11 @@ const POST = {
   }),
   star: ({ id, on }) => write((s, t) => { t.put({ ...t.get(id), star: !!on }); }),
   trash: ({ ids }) => write((s, t) => { for (const id of ids) t.put({ ...t.get(id), trashed: now(), mt: Date.now() }); }),
-  restore: ({ ids }) => write((s, t) => { for (const id of ids) { const n = t.get(id), p = n.parent && t.m.get(n.parent) && !t.hidden(t.m.get(n.parent)) ? n.parent : null; t.put({ ...n, trashed: null, parent: p, name: t.free(n.name, p, id), mt: Date.now() }); } }),
+  restore: ({ ids }) => write(async (s, t) => { for (const id of ids) { const n = t.get(id), lepas = t.luar(n) && !await req(s.kv.get('asal:' + id)), p = !lepas && n.parent && t.m.get(n.parent) && !t.hidden(t.m.get(n.parent)) ? n.parent : null; t.put({ ...n, trashed: null, parent: p, name: t.free(n.name, p, id), mt: Date.now() }); } }),
   purge: ({ ids, all }) => write(async (s, t) => {
     const gone = new Set();
     for (const id of all ? [...t.m.values()].filter((n) => n.trashed).map((n) => n.id) : ids) { if (!t.get(id).trashed) throw new Error('Pindahkan ke Sampah dulu.'); for (const n of t.under(id)) gone.add(n); }
+    const dulu = await req(s.kv.get('dulu')); if (dulu) { for (const n of gone) delete dulu[n.id]; s.kv.put(dulu, 'dulu'); }
     for (const n of gone) { s.nodes.delete(n.id); s.kv.delete('catatan:' + n.id); if (n.blob) s.blobs.delete(n.blob); for (const v of await req(s.versions.index('node').getAll(n.id))) { s.versions.delete(v.id); s.blobs.delete(v.blob); } }
   }),
   version_restore: ({ id, version }) => write(async (s, t) => { const v = await req(s.versions.get(version)); if (!v || v.node !== id) throw new Error('Versi tidak ditemukan.'); return { rev: (await replace(s, t, t.get(id), await req(s.blobs.get(v.blob)), true)).rev }; }),

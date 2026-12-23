@@ -36,6 +36,7 @@ Ikon File membuka folder sungguhan di perangkat (`assets/js/folder.js`). File di
 
 - **Komputer**: Chrome atau Edge. Folder dipilih sekali lewat **Pilih folder**, lalu diingat. Browser menolak folder Dokumen, Unduhan, Desktop, folder sistem, dan juga drive (C:, D:) yang memuat salah satunya; pilih folder di dalam drive itu.
 - **HP**: lewat aplikasi Android 4.7 ke atas, setelah **Izinkan akses folder** (izin "Akses semua file").
+- **Sampah** di desktop terbuka dengan satu klik dan menampilkan jumlah isinya. Setiap file menyebut tempat asalnya. **Pulihkan** mengembalikan file ke tempat itu, termasuk ke folder komputer atau HP (`pulihkan()` di `folder.js`); bila foldernya tidak bisa ditulis, file dikembalikan ke Beranda.
 - **Hapus** selalu menyebut akibatnya. "Hapus dari komputer/HP" menghapus file asli, tetapi salinannya disimpan dulu di Sampah ekoffice. "Hapus dari daftar" tidak menyentuh file asli. Folder yang masih ada isinya tidak bisa dihapus.
 
 ## Personalisasi

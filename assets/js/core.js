@@ -68,7 +68,7 @@ export async function createFile(parent, name, data) {
   return node;
 }
 /** Diisi oleh alat-build/versi.mjs dari AndroidManifest.xml. */
-export const VERSI = { code: 64, name: '4.20' };
+export const VERSI = { code: 65, name: '4.20.1' };
 
 /** Alamat web ekoffice: sumber pembaruan aplikasi HP dan donasi. Bila diganti, ganti juga connect-src di index.html. */
 export const SITUS = 'https://office.andrieko.my.id/';
@@ -83,7 +83,7 @@ if (tabs) tabs.onmessage = () => bus.dispatchEvent(new Event('files')); // tab l
 let toasts;
 export function toast(msg, opt = {}) {
   toasts ||= document.body.appendChild(h('div.toasts', { role: 'status', 'aria-live': 'polite' }));
-  const el = h('div.toast', { class: opt.error ? 'err' : '' }, h('span', null, msg), opt.action && h('button', { onclick: () => { opt.run(); el.remove(); } }, opt.action));
+  const el = h('div.toast', { class: opt.error ? 'err' : '' }, h('span', null, msg), opt.action && h('button', { onclick: () => { opt.run(); el.remove(); } }, opt.action), opt.lagi && h('button', { onclick: () => { opt.lagi[1](); el.remove(); } }, opt.lagi[0]));
   toasts.append(el); while (toasts.children.length > 3) toasts.firstChild.remove();
   if (!opt.sticky) setTimeout(() => el.remove(), opt.long ? 15000 : opt.action || opt.error ? 7000 : 3500);
   return { text: (s) => { el.firstChild.textContent = s; }, close: () => el.remove() };
