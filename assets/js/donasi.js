@@ -5,7 +5,7 @@ import { Win, find } from './wm.js';
 // Bila alamat ini diganti, ganti juga frame-src di index.html
 const URL_DONASI = 'https://duit.andrieko.my.id/donasi.php?p=ekoffice', SITUS = 'https://andrieko.my.id/', KODE = 'https://github.com/aeprabowo/office';
 const GRUP = [
-  ['Membuat dan mengedit', { doc: 'Surat, laporan, dan naskah Word', sheet: 'Tabel, rumus, dan grafik Excel', slide: 'Slide PowerPoint', pdf: 'Isi, tanda tangani, dan baca teks hasil pindaian', board: 'Gambar dan coretan bebas', ebook: 'Baca EPUB, Kindle, DJVU, dan komik; tulis dan ubah file menjadi EPUB', text: 'Catatan, TXT, dan file kode, dengan tab dan warna' }],
+  ['Membuat dan mengedit', { doc: 'Surat, laporan, dan naskah Word', sheet: 'Tabel, rumus, dan grafik Excel', slide: 'Slide PowerPoint', pdf: 'Isi, tanda tangani, dan baca teks hasil pindaian', board: 'Gambar dan coretan bebas', ebook: 'Baca EPUB, Kindle, DJVU, dan komik; tulis dan ubah file menjadi EPUB', pindai: 'Potret dokumen menjadi PDF dan ambil tulisannya', text: 'Catatan, TXT, dan file kode, dengan tab dan warna' }],
   ['Bantuan menulis', { ai: 'Menulis dan merapikan isi dengan token Anda sendiri', tpl: 'Surat, laporan, dan tabel siap isi' }],
   ['File dan perangkat', { files: 'Folder, pencarian, dan riwayat versi', cloud: 'Google Drive, OneDrive, dan Dropbox milik Anda', move: 'Pindahkan semua file ke komputer atau HP lain', phone: 'Pindai kode untuk membuka di HP' }],
 ];
@@ -20,7 +20,7 @@ export function open(apps = []) {
   function tentang() {
     win.onback = null; win.extra.replaceChildren();
     win.body.replaceChildren(h('div.tentang', { tabIndex: 0, role: 'region', 'aria-label': 'Tentang dan donasi' },
-      h('div.tk', null, h('h1', null, 'Tentang ekoffice'),
+      h('div.tentk', null, h('h1', null, 'Tentang ekoffice'),
         h('p', null, 'ekoffice adalah aplikasi perkantoran untuk komputer dan HP: menulis dokumen, mengolah tabel, membuat presentasi, mengedit PDF, dan membuat ebook. Semuanya berjalan di perangkat Anda, tanpa perlu login. Fitur AI memakai token milik Anda sendiri.'),
         h('div.keping', null, h('span', null, h('b', null, String(tampil.length)), ' aplikasi'), h('span', null, h('b', null, 'Tanpa'), ' login'), h('span', null, h('b', null, 'Bisa'), ' tanpa internet'))),
       h('section.dev', null, h('small', null, 'Pengembang'), h('h2', null, 'Dr. Andri Eko Prabowo, S.Pd., M.Pd.'), h('p', null, 'Dosen Pendidikan Akuntansi, FKIP Universitas Islam Riau'),
