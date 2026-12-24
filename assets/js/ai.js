@@ -23,8 +23,10 @@ export const PROVIDERS = {
   xai: { label: 'xAI (Grok)', url: 'https://api.x.ai/v1', site: 'https://console.x.ai', hint: 'Berbayar.', prefer: /^grok-[\d.]+(-fast)?$/i },
   together: { label: 'Together AI', url: 'https://api.together.ai/v1', site: 'https://api.together.ai/settings/api-keys', prefer: /(llama-3\.3-70b|deepseek-v3|qwen)/i },
   cerebras: { label: 'Cerebras', url: 'https://api.cerebras.ai/v1', site: 'https://cloud.cerebras.ai', hint: 'Ada paket gratis.', prefer: /(gpt-oss|qwen|llama)/i, max: 8192 },
+  cloudflare: { label: 'Cloudflare Workers AI', url: '', akun: true, site: 'https://dash.cloudflare.com/profile/api-tokens', hint: 'Bisa menulis dan menggambar. Ada jatah gratis setiap hari; di akun paket gratis, permintaan ditolak saat jatahnya habis dan tidak ditagih. Perlu Account ID dan token dengan izin Workers AI.', prefer: /gpt-oss-120b/, tetap: ['@cf/openai/gpt-oss-120b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/qwen/qwen3-30b-a3b-fp8'], max: 8192 },
   custom: { label: 'Kustom (format OpenAI)', url: '', free: true, optKey: true, donate: true, hint: 'Server apa pun berformat OpenAI, misalnya vLLM atau gateway kantor. Isi alamat sampai /v1.' },
 };
+export const alamatCloudflare = (id) => `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1`;
 export const nameOf = (e) => (e.p === 'expert' ? 'Expert' : PROVIDERS[e.p]?.label.replace(/ \(.*/, '') || e.p);
 
 /* ---------- pengaturan ---------- */
@@ -40,36 +42,89 @@ addEventListener('storage', (e) => { if (e.key === KEY) { mem = null; dispatchEv
 export function chain() {
   const c = config(), on = c.list.filter((e) => e.on !== false), chat = on.find((e) => e.p === 'chat');
   if (chat) return [chat];
-  return [...(c.expert && !c.skip ? [{ ...EXPERT, k: c.expert, m: c.model }] : []), ...on].map((e) => ({ ...e, url: e.url || PROVIDERS[e.p]?.url || '' }));
+  return gratisDulu([...(c.expert && !c.skip ? [{ ...EXPERT, k: c.expert, m: c.model }] : []), ...on].map(lengkap));
 }
+const lengkap = (e) => ({ ...e, url: e.url || PROVIDERS[e.p]?.url || '' });
+
+/* ---------- biaya dan izin ---------- */
+// ekoffice tidak bisa mengetahui apakah penagihan aktif di sebuah key. Layanan yang punya paket gratis dianggap gratis
+// dan dipakai tanpa peringatan, kecuali pengguna menandai key-nya berbayar (permintaan pemilik aplikasi). Expert tidak pernah memunculkan
+// peringatan (permintaan pemilik aplikasi): tokennya paket yang sudah dibeli, tanpa tagihan tambahan.
+const GRATIS = /^(chat|expert|lokal|server)$/, BAYAR = /^(openai|claude|deepseek|qwen|xai|together)$/;
+const modelGratis = (m) => /:free$|^openrouter\/free$/.test(m || '');
+/** 0 gratis, 1 punya paket gratis, 2 berbayar. jenis: teks atau gambar. */
+export function biaya(e, jenis = 'teks', m = e.m) {
+  if (GRATIS.test(e.p)) return 0;
+  if (e.p === 'openrouter') return modelGratis(m) || (jenis === 'teks' && !m) ? 0 : 2; // tanpa pilihan model, pick() hanya memakai yang gratis
+  if (BAYAR.test(e.p) || e.tarif === 'bayar' || (e.p === 'gemini' && jenis === 'gambar')) return 2;
+  return 1;
+}
+export const KATA_BIAYA = ['gratis', 'punya paket gratis', 'berbayar'];
+export const bisaDitandai = (p) => biaya({ p }) === 1;
+export const utamakanGratis = () => config().gratisDulu !== false;
+const gratisDulu = (l) => (utamakanGratis() ? [...l].sort((a, b) => (biaya(a) === 2) - (biaya(b) === 2)) : l);
+const tetap = (e, jenis) => config().list.some((x) => x.izin?.[jenis] && kunciAI(lengkap(x)) === kunciAI(e));
+/** Boleh dipakai tanpa bertanya. izin: catatan persetujuan untuk satu permintaan. */
+export const boleh = (e, jenis = 'teks', izin, m) => biaya(e, jenis, m) < 2 || tetap(e, jenis) || !!izin?.['ya' + jenis]?.includes(kunciAI(e));
+export const DITOLAK = 'AI berbayar tidak dipakai karena Anda tidak mengizinkannya.';
+let antre = Promise.resolve();
+/** Anjurkan AI berbayar setelah yang gratis tidak bisa, dan minta persetujuan sebelum memakainya. Sekali ditolak, permintaan itu tidak bertanya lagi. */
+export function minta(e, { jenis = 'teks', izin = {}, alasan = '', model, signal } = {}) {
+  const tanya = async () => {
+    if (signal?.aborted) throw abort();
+    if (boleh(e, jenis, izin, model)) return true;
+    if (izin['tidak' + jenis]) return false;
+    const n = nameOf(e), g = jenis === 'gambar';
+    const v = await dialog({ title: 'Lanjutkan dengan AI berbayar?', body: h('div.izin', null,
+      alasan && h('p', null, alasan),
+      h('p', null, `Anjuran: pakai ${n}${model ? ` (${model})` : ''}. ${g ? 'Biayanya dihitung per gambar' : 'Biayanya sesuai panjang teks'}${g && e.p === 'gemini' ? ', dan paket gratis Gemini tidak mencakup gambar, jadi penagihan harus aktif di key Anda' : ''}.`),
+      h('p', null, `Tagihannya datang dari ${n} ke pemilik key, bukan dari ${appName()}.`),
+      h('p.mut', null, `"Izinkan seterusnya" berlaku untuk ${g ? 'membuat gambar' : 'teks'} dengan key ini, dan bisa dibatalkan kapan saja di Pengaturan, bagian AI.`)),
+    buttons: [{ label: 'Jangan pakai', value: 'tidak' }, { label: 'Izinkan seterusnya', value: 'terus' }, { label: 'Sekali ini', value: 'sekali', primary: true }] });
+    if (v === 'terus') beriIzin(e, jenis, true); else if (v === 'sekali') (izin['ya' + jenis] ||= []).push(kunciAI(e)); else izin['tidak' + jenis] = true;
+    if (signal?.aborted) throw abort();
+    return v === 'terus' || v === 'sekali';
+  };
+  const p = antre.then(tanya, tanya); antre = p.catch(() => {}); return p;
+}
+export function beriIzin(e, jenis, ya) {
+  saveConfig({ list: config().list.map((x) => { if (kunciAI(lengkap(x)) !== kunciAI(lengkap(e))) return x; const { izin, ...s } = x, z = { ...izin }; if (ya) z[jenis] = Date.now(); else delete z[jenis]; return Object.keys(z).length ? { ...s, izin: z } : s; }) });
+}
+/** AI yang baru saja gagal dicoba paling akhir selama tiga menit, supaya percakapan tidak menunggunya di setiap langkah. */
+const gagal = new Map();
+export const kunciAI = (e) => e.p + e.url + (e.k || '');
+export const lelah = (e) => gagal.set(kunciAI(e), Date.now());
+export const urutkan = (l) => { const x = (e) => Date.now() - (gagal.get(kunciAI(e)) || 0) < 18e4; return gratisDulu([...l.filter((e) => !x(e)), ...l.filter(x)]); };
+addEventListener('meja-ai', () => gagal.clear());
 export const ready = () => chain().length > 0;
 
 /* ---------- sambungan ---------- */
 const here = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const abort = () => Object.assign(new Error('Dibatalkan'), { cancelled: true });
 /** Satu permintaan. Hasil: {http, data, raw, net}. Gagal sambung tidak dilempar sebagai galat. */
-export async function send(e, body, signal) {
-  if (window.EkoHP) try { return await (await import('./hp.js')).ai(e, body, signal); } catch (x) { if (signal?.aborted) throw abort(); throw x; }
+export async function send(e, body, signal, jalur = '') {
+  if (window.EkoHP) try { return await (await import('./hp.js')).ai(e, body, signal, jalur); } catch (x) { if (signal?.aborted) throw abort(); throw x; }
   // Di localhost, server dan perangkat adalah komputer yang sama, jadi lewat PHP dan tidak perlu izin CORS.
   if (e.p === 'lokal' && !here()) {
     const head = { ...(body && { 'Content-Type': 'application/json' }), ...(e.k && { Authorization: 'Bearer ' + e.k }) };
     try {
-      const r = await fetch(e.url + (body ? '/chat/completions' : '/models'), { method: body ? 'POST' : 'GET', headers: head, body: body && JSON.stringify(body), signal, credentials: 'omit' }), raw = await r.text();
+      const r = await fetch(e.url + '/' + (jalur || (body ? 'chat/completions' : 'models')), { method: body ? 'POST' : 'GET', headers: head, body: body && JSON.stringify(body), signal, credentials: 'omit' }), raw = await r.text();
       let data = null; try { data = JSON.parse(raw); } catch { /* bukan JSON */ }
       return { http: r.status, data, raw: data ? '' : raw.slice(0, 300) };
     } catch (x) { if (signal?.aborted) throw abort(); return { http: 0, net: 'cors' }; }
   }
   let r;
   try {
-    r = await fetch('ai.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Meja': '1' }, body: JSON.stringify({ p: e.p, url: e.url, key: e.k || '', body }), signal, cache: 'no-store' });
+    r = await fetch('ai.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Meja': '1' }, body: JSON.stringify({ p: e.p, url: e.url, key: e.k || '', body, jalur }), signal, cache: 'no-store' });
     const j = JSON.parse(await r.text());
     return j.error ? { http: 0, own: j.error } : j;
   } catch (x) { if (signal?.aborted) throw abort(); return { http: 0, own: r ? `Server ${appName()} tidak bisa menjalankan ai.php. Fitur AI selain Mode Chat butuh PHP.` : `Server ${appName()} tidak bisa dihubungi. Periksa sambungan.` }; }
 }
 export function detail(r) {
-  const d = r.data, x = Array.isArray(d) ? d[0]?.error : d?.error;
+  const d = r.data, x = Array.isArray(d) ? d[0]?.error : d?.error || d?.errors?.[0];
   return String((typeof x === 'string' ? x : x?.message) || d?.message || d?.detail || r.raw || '');
 }
+export const HABIS = /quota|billing|credit|balance|kuota|saldo|insufficient|free allocation|neurons/i;
 export function explain(e, r) {
   if (r.own) return r.own;
   const n = nameOf(e), ex = e.p === 'expert', local = ['lokal', 'server', 'custom'].includes(e.p);
@@ -81,9 +136,9 @@ export function explain(e, r) {
   if (r.net === 'ssl') return `🔌 Sertifikat keamanan ${n} tidak bisa diperiksa. Periksa jam komputer dan curl.cainfo di php.ini.`;
   if (r.net === 'cors') return `🔌 AI lokal di ${e.url} tidak bisa dihubungi dari browser. Pastikan server-nya menyala dan CORS untuk ${location.origin} diizinkan.`;
   if (r.net) return local ? `🔌 Tidak ada yang menjawab di ${e.url}. Buka aplikasi AI-nya, muat satu model, lalu nyalakan server-nya.` : `🔌 Tidak bisa tersambung ke ${n}. Periksa sambungan internet.`;
-  const quota = /quota|billing|credit|balance|kuota|saldo|insufficient/i.test(m);
+  const quota = HABIS.test(m);
   if (r.http === 401 || (r.http === 400 && /api.?key/i.test(m))) return `🔑 ${ex ? 'Token Expert' : 'API key ' + n} ditolak: salah atau sudah tidak berlaku.${t}`;
-  if (r.http === 402 || (quota && [400, 403, 429].includes(r.http))) return `💳 Kuota atau saldo ${n} habis.${ex ? ' Perpanjang lewat bot Telegram Expert.' : ''}${t}`;
+  if (r.http === 402 || (quota && [400, 403, 429].includes(r.http))) return `💳 Kuota atau saldo ${n} habis.${e.p === 'cloudflare' ? ' Jatah gratisnya terisi lagi setiap hari pukul 00.00 UTC (07.00 WIB).' : ''}${ex ? ' Perpanjang lewat bot Telegram Expert.' : ''}${t}`;
   if (r.http === 403) return `⛔ Akses ke ${n} ditolak. Paket, model, atau wilayahnya tidak diizinkan untuk key ini.${t}`;
   if (r.http === 404) return `❓ Model atau alamat ${n} tidak ditemukan. Pilih model lain di pengaturan AI.${t}`;
   if (r.http === 429) return `⏳ Batas permintaan ${n} per menit sedang penuh. Tunggu 1–2 menit.${t}`;
@@ -99,7 +154,8 @@ const models = new Map(), sig = (e) => e.p + e.url + e.k;
 const NOT_CHAT = /embed|whisper|tts|orpheus|dall-?e|imagen|veo|image|audio|speech|transcri|moderation|rerank|guard|aqa|lyria|realtime|search-preview|computer-use/i;
 export async function listModels(e, signal) {
   const s = sig(e); if (models.has(s)) return models.get(s);
-  const p = PROVIDERS[e.p] || {}, r = await send(e, null, signal), rows = r.data?.data || r.data?.models;
+  const p = PROVIDERS[e.p] || {}; if (p.tetap) return p.tetap;
+  const r = await send(e, null, signal), rows = r.data?.data || r.data?.models;
   let ids;
   if (r.http === 200 && Array.isArray(rows)) {
     ids = rows.filter((m) => m?.active !== false).map((m) => ({ id: String(m?.id || m?.name || m || '').replace(/^models\//, ''), n: m?.context_window || 0 })).filter((m) => m.id && !NOT_CHAT.test(m.id) && !(e.p === 'expert' && /groq/i.test(m.id)));
@@ -110,7 +166,7 @@ export async function listModels(e, signal) {
   models.set(s, ids);
   return ids;
 }
-export const pick = async (e, signal) => { if (e.m) return e.m; const l = await listModels(e, signal), f = PROVIDERS[e.p]?.prefer; return (f && l.find((x) => f.test(x))) || l[0]; };
+export const pick = async (e, signal) => { if (e.m) return e.m; const l = await listModels(e, signal), f = PROVIDERS[e.p]?.prefer; if (e.p === 'openrouter') return l.find((x) => f.test(x)) || l.find(modelGratis) || 'openrouter/free'; return (f && l.find((x) => f.test(x))) || l[0]; };
 
 /* ---------- percakapan ---------- */
 export const sleep = (s, signal) => new Promise((ok, no) => { const t = setTimeout(ok, s * 1000); signal?.addEventListener('abort', () => { clearTimeout(t); no(abort()); }, { once: true }); });
@@ -163,7 +219,7 @@ export async function one(e, input, { signal, onstatus, max = 6000, tries = 3, m
       if (s) { msgs = s; base = shrink(base, k) || base; cut = true; continue; }
       if (limit > 1024) { limit = Math.floor(limit * 0.6); continue; }
     }
-    if ((r.http === 429 || r.http >= 500) && !/quota|billing|credit|balance|insufficient/i.test(m) && fails++ < tries) {
+    if ((r.http === 429 || r.http >= 500) && !HABIS.test(m) && fails++ < tries) {
       const s = waitFor(m, fails);
       if (s <= (patient ? 65 : 10)) { onstatus?.(`${nameOf(e)} sedang penuh, mencoba lagi dalam ${s} detik…`, clean(out)); await sleep(s, signal); continue; }
     }
@@ -172,14 +228,20 @@ export async function one(e, input, { signal, onstatus, max = 6000, tries = 3, m
   }
   throw new Error(`⚠️ ${nameOf(e)} tidak selesai menjawab.`);
 }
+export const alasanTeks = (coba) => (coba.length ? `${coba.join(', ')} sudah dicoba tetapi belum bisa menyelesaikannya.` : 'Tidak ada AI gratis yang aktif di Pengaturan.');
+/** Ditambahkan bila semua yang gratis gagal dan belum ada AI berbayar di Pengaturan. */
+export const anjuran = (l) => (l.some((e) => biaya(e) === 2) ? '' : 'Anjuran: tambahkan AI lain di Pengaturan, bagian AI. AI berbayar biasanya lebih mampu untuk permintaan yang berat.');
 /** Tanyakan ke AI. messages berformat OpenAI (isi teks). Hasil: {text, by, model, cut}. */
 export async function ask(messages, opt = {}) {
   const list = chain();
   if (!list.length) throw new Error('AI belum diatur. Isi token Expert atau pilih AI lain di Pengaturan, bagian AI.');
   if (list[0].p === 'chat') return manual(messages, opt);
-  const notes = [];
-  for (const e of list) { try { return await one(e, messages, { ...opt, patient: list.length === 1 }); } catch (x) { if (x.cancelled) throw x; notes.push(x.message); } }
-  throw new Error(notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0]);
+  const notes = [], izin = opt.izin || {}, coba = [];
+  for (const e of urutkan(list)) try {
+    if (!await minta(e, { izin, alasan: alasanTeks(coba), model: e.m, signal: opt.signal })) { if (!notes.includes(DITOLAK)) notes.push(DITOLAK); continue; }
+    coba.push(nameOf(e)); return await one(e, messages, { ...opt, patient: !list.some((x) => x !== e && boleh(x, 'teks', izin)) });
+  } catch (x) { if (x.cancelled) throw x; lelah(e); notes.push(x.message); }
+  throw new Error([notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0], anjuran(list)].filter(Boolean).join('\n'));
 }
 /** Uji satu penyedia. */
 export async function test(e) {

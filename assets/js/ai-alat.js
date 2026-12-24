@@ -2,7 +2,8 @@
 // Dipakai asisten di Dokumen, Spreadsheet, dan Presentasi, lewat editor/sdk.js.
 // Ada dua cara. "Asli": fitur tools berformat OpenAI. "Teks": perintah ditulis AI sebagai blok JSON di jawabannya,
 // sehingga model tanpa tools, Expert, dan Mode Chat pun bisa mengubah file.
-import { ask, chain, PROVIDERS, nameOf, one, send, detail, explain, tooBig, pick, sleep, clean, waitFor, manual } from './ai.js';
+import { ask, chain, urutkan, lelah, kunciAI, PROVIDERS, nameOf, one, send, detail, explain, tooBig, pick, sleep, clean, waitFor, manual, biaya, boleh, minta, alasanTeks, anjuran, DITOLAK, HABIS } from './ai.js';
+import { toast } from './core.js';
 
 const KEY = 'eko-ai-cara', HEMAT = /^(expert|groq|cerebras|lokal|server)$/;
 const cara = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -10,12 +11,14 @@ const ingat = (id, v) => { const c = cara(); if (v) c[id] = [v, Date.now()]; els
 /** Expert langsung memakai cara teks: batas per menitnya kecil, dan daftar alat lengkap Spreadsheet saja sudah melebihinya. */
 const caraUntuk = (e, id) => { const c = cara()[id]; return c && Date.now() - c[1] < 7 * 864e5 ? c[0] : e.p === 'expert' ? 'teks' : 'asli'; };
 
+const CATATAN = /\n+\((Dikerjakan oleh|Gambar dibuat oleh|Gambar dari|Anjuran:) [^\n]*\)\s*$/;
 /* ---------- merapikan percakapan ---------- */
 const teksDari = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (typeof x === 'string' ? x : x?.text ?? (typeof x?.content === 'string' ? x.content : ''))).filter(Boolean).join('\n') : c == null ? '' : String(c));
 /** Editor Puter menulis sebagian pesan dalam bentuk khusus Claude. Semuanya dijadikan format OpenAI. */
 export async function rapikan(messages) {
   const out = [];
-  for (const m of messages) {
+  for (let m of messages) {
+    if (m.role === 'assistant' && typeof m.content === 'string') m = { ...m, content: m.content.replace(CATATAN, '') };
     if (Array.isArray(m.content)) {
       const hasil = m.content.filter((c) => c?.type === 'tool_result'), sisa = m.content.filter((c) => c?.type !== 'tool_result');
       for (const t of hasil) out.push({ role: 'tool', tool_call_id: t.tool_use_id, content: teksDari(t.content) });
@@ -118,8 +121,8 @@ async function pesanTeks(msgs, defs, hemat) {
   return [{ role: 'system', content: kepala }, ...out];
 }
 let urut = 0; const idBaru = () => `eko_${Date.now().toString(36)}_${(++urut).toString(36)}`;
-async function caraTeks(e, msgs, defs, { signal, onstatus, max }) {
-  const nama = new Set(defs.map((t) => t.function.name)), pm = await pesanTeks(msgs, defs, HEMAT.test(e.p) || e.p === 'chat'), opt = { signal, onstatus, max: Math.min(max || 6000, 8000), patient: true, mentah: true };
+async function caraTeks(e, msgs, defs, { signal, onstatus, max, sabar = true }) {
+  const nama = new Set(defs.map((t) => t.function.name)), pm = await pesanTeks(msgs, defs, HEMAT.test(e.p) || e.p === 'chat'), opt = { signal, onstatus, max: Math.min(max || 6000, 8000), patient: sabar, mentah: true };
   let r = e.p === 'chat' ? await manual(pm, opt) : await one(e, pm, opt), u = uraikan(r.text, nama);
   if (u.rusak) {
     const ulang = [...pm, { role: 'assistant', content: r.text.slice(-3000) }, { role: 'user', content: `Your commands were not run: ${u.rusak}. Reply again with one complete, valid \`\`\`commands block, in smaller pieces if it was long.` }];
@@ -131,29 +134,53 @@ async function caraTeks(e, msgs, defs, { signal, onstatus, max }) {
 
 /* ---------- cara asli ---------- */
 const pindah = (tetap) => Object.assign(new Error('pindah'), { pindah: true, tetap });
-async function caraAsli(e, model, msgs, defs, { signal, onstatus, max }) {
-  let limit = Math.min(max || 4096, PROVIDERS[e.p]?.max || 16000), fails = 0, salah = 0; const uang = /quota|billing|credit|balance|insufficient/i;
+async function caraAsli(e, model, msgs, defs, { signal, onstatus, max, sabar = true }) {
+  let limit = Math.min(max || 4096, PROVIDERS[e.p]?.max || 16000), fails = 0, salah = 0;
   for (let guard = 0; guard < 12; guard++) {
     onstatus?.(`${nameOf(e)} sedang bekerja…`);
     const r = await send(e, { model, messages: msgs, [e.p === 'openai' ? 'max_completion_tokens' : 'max_tokens']: limit, ...(defs.length && { tools: defs }) }, signal), ch = r.data?.choices?.[0], m = detail(r);
     if (r.http === 200 && ch) return { text: clean(teksDari(ch.message?.content)), calls: (ch.message?.tool_calls || []).map((c) => ({ ...c, id: c.id || idBaru() })), cut: ch.finish_reason === 'length' };
     if (tooBig(r, m)) { if (limit > 4000) { limit = 4000; continue; } if (defs.length) throw pindah(true); if (limit > 900) { limit = Math.max(900, limit >> 1); continue; } }
-    if ((r.http === 429 || r.http >= 500) && !uang.test(m) && fails++ < 3) { const s = waitFor(m, fails); if (s <= 65) { onstatus?.(`${nameOf(e)} sedang penuh, mencoba lagi dalam ${s} detik…`); await sleep(s, signal); continue; } }
+    if ((r.http === 429 || r.http >= 500) && !HABIS.test(m) && fails++ < 3) { const s = waitFor(m, fails); if (s <= (sabar ? 65 : 10)) { onstatus?.(`${nameOf(e)} sedang penuh, mencoba lagi dalam ${s} detik…`); await sleep(s, signal); continue; } }
     if (defs.length && (r.http === 400 || r.http === 404 || r.http === 422) && /tool|function|schema/i.test(m)) { if (/failed_generation|failed to (call|parse)|validation failed/i.test(m + JSON.stringify(r.data || '').slice(0, 600)) && !salah++) continue; throw pindah(!salah); }
     throw new Error(explain(e, r));
   }
   throw new Error(`⚠️ ${nameOf(e)} tidak selesai menjawab.`);
 }
+/** Penyedia yang modelnya bisa melihat gambar. Yang lain hanya menerima teks hasil OCR. */
+const MATA = /^(gemini|openai|claude|xai|mistral)$/;
+/** Jawaban pendek yang isinya mengaku tidak mampu, bukan hasil kerja. */
+const TOLAK = /\b(tidak|belum|tak) (bisa|dapat|mampu|memiliki kemampuan|punya (kemampuan|akses))\b.{0,80}\b(gambar|menggambar|mengubah|mengedit|membuat|membuka|melihat|menjalankan|mengakses)|\b(can(?:no|')t|cannot|unable to|not able to|don't have (the ability|access))\b.{0,80}\b(draw|image|picture|edit|change|create|open|see|run|access)/i;
+/**
+ * Satu giliran, dari AI pertama yang sanggup. Bila AI utama gagal, menulis perintah yang rusak, atau mengaku tidak
+ * mampu, AI berikutnya di Pengaturan yang mengerjakan. r.oleh berisi siapa penggantinya dan mengapa.
+ */
 async function tanya(msgs, defs, opt) {
-  const list = chain(), notes = []; if (!list.length) throw new Error('AI belum diatur. Isi token Expert atau pilih AI lain di Pengaturan ekoffice, bagian AI.');
-  for (const e of list) try {
-    if (e.p === 'chat') return await caraTeks(e, msgs, defs, opt);
+  const asal = chain(), notes = []; if (!asal.length) throw new Error('AI belum diatur. Isi token Expert atau pilih AI lain di Pengaturan ekoffice, bagian AI.');
+  const lihat = msgs.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === 'image_url')), urut = [...urutkan(asal)].sort((a, b) => (kunciAI(b) === opt.pengganti) - (kunciAI(a) === opt.pengganti)), list = lihat ? [...urut.filter((e) => MATA.test(e.p)), ...urut.filter((e) => !MATA.test(e.p))] : urut;
+  const utama = asal[0], baru = msgs.at(-1)?.role === 'user', izin = opt.izin || {}, coba = [], o = { ...opt }; let cadangan = null, sebab = lihat && !MATA.test(utama.p) ? 'tidak bisa melihat gambar' : 'baru saja gagal';
+  const jadi = (r, e) => (e === utama ? r : { ...r, oleh: { kunci: kunciAI(e), nama: nameOf(e) + (biaya(e) === 2 ? ' (berbayar)' : ''), utama: nameOf(utama), sebab } });
+  const satu = async (e) => {
+    if (e.p === 'chat') return caraTeks(e, msgs, defs, o);
     const model = await pick(e, opt.signal), id = e.url + model, x = { ...e, m: model };
-    if (!defs.length || caraUntuk(e, id) === 'asli') try { return await caraAsli(x, model, msgs, defs, opt); } catch (z) { if (!z.pindah) throw z; if (z.tetap) ingat(id, 'teks'); }
-    return await caraTeks(x, msgs, defs, opt);
-  } catch (x) { if (x.cancelled) throw x; notes.push(x.message); }
-  throw new Error(notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0]);
+    if (!defs.length && lihat && MATA.test(e.p) || (defs.length ? caraUntuk(e, id) === 'asli' : e.p !== 'expert')) try { return await caraAsli(x, model, msgs, defs, o); } catch (z) { if (!z.pindah) throw z; if (z.tetap) ingat(id, 'teks'); }
+    return caraTeks(x, msgs, defs, o);
+  };
+  for (const [i, e] of list.entries()) try {
+    if (!boleh(e, 'teks', izin)) opt.onstatus?.('Menunggu persetujuan Anda…');
+    const alasan = cadangan ? `${coba.join(', ')} tidak bisa mengerjakan permintaan ini.` : lihat && MATA.test(e.p) && !coba.length ? 'Permintaan ini berisi gambar. AI gratis di Pengaturan hanya bisa membaca teksnya, tidak bisa melihat gambarnya.' : alasanTeks(coba);
+    if (!await minta(e, { izin, alasan, model: e.m, signal: opt.signal })) { if (!notes.includes(DITOLAK)) notes.push(DITOLAK); continue; }
+    coba.push(nameOf(e)); o.sabar = !list.some((x) => x !== e && boleh(x, 'teks', izin));
+    const r = await satu(e);
+    if (defs.length && baru && !r.calls.length && i < list.length - 1 && r.text.length < 600 && TOLAK.test(r.text)) { cadangan ||= r; sebab = 'tidak bisa mengerjakannya'; opt.onstatus?.(`${nameOf(e)} tidak bisa, mencoba AI berikutnya…`); continue; }
+    const tolak = defs.length && baru && !r.calls.length && r.text.length < 600 && TOLAK.test(r.text);
+    if (tolak) return { ...(cadangan || jadi(r, e)), anjuran: anjuran(list) };
+    return jadi(r, e);
+  } catch (x) { if (x.cancelled) throw x; lelah(e); notes.push(x.message); if (e === utama) sebab = singkatSebab(x.message); if (i < list.length - 1) opt.onstatus?.(`${nameOf(e)} gagal, mencoba AI berikutnya…`); }
+  if (cadangan) return { ...cadangan, anjuran: anjuran(list) };
+  throw new Error([notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0], anjuran(list)].filter(Boolean).join('\n'));
 }
+const singkatSebab = (m) => (/^💳/.test(m) ? 'kuotanya habis' : /^🔑/.test(m) ? 'token atau key-nya ditolak' : /^⏳/.test(m) ? 'batas per menitnya penuh' : /^🧩/.test(m) ? 'tidak bisa menjalankan perintahnya' : /^📏/.test(m) ? 'permintaannya terlalu panjang' : 'gagal menjawab');
 
 /* ---------- percakapan dari editor ---------- */
 const sesi = new WeakMap(), kunciPesan = (m) => m.tool_calls?.[0]?.id || 't:' + teksDari(m.content).trim().slice(0, 200);
@@ -162,13 +189,23 @@ const sesi = new WeakMap(), kunciPesan = (m) => m.tool_calls?.[0]?.id || 't:' + 
  * pengguna, host.status(teks) menampilkan kemajuan. Alat milik ekoffice (membaca file tambahan, membuat file baru) dijalankan
  * di sini; alat milik editor dikembalikan supaya dijalankan editor.
  */
-export async function chat(messages, { tools, max = 4096, signal } = {}, host = {}) {
-  if (!tools?.length && messages.every((m) => typeof m.content === 'string')) return ask(messages, { signal, max: Math.min(max || 6000, 8000), onstatus: host.status }).finally(() => host.status?.(''));
+export async function chat(messages, opt = {}, host = {}) {
+  if (messages.at(-1)?.role === 'user') { host.oleh = host.pelukis = null; host.gambarKe = 0; host.izin = {}; host.sumber = []; host.pilihAI = false; }
+  const r = await balas(messages, opt, host);
+  // jawaban penutup menyebut penggantinya, karena isi permintaan ikut terkirim ke penyedia itu
+  if (!opt.tools?.length || r.calls?.length) return r;
+  const catatan = [host.oleh && `Dikerjakan oleh ${host.oleh.nama} karena ${host.oleh.utama} ${host.oleh.sebab}.`, host.pelukis && !r.text.includes(host.pelukis) && `Gambar dibuat oleh ${host.pelukis}${host.pelukisBayar ? ' (berbayar)' : ''}.`, host.sumber?.length && `Gambar dari ${host.sumber.join('; ')}. Cantumkan sumber ini bila filenya dibagikan.`, r.anjuran].filter(Boolean);
+  return catatan.length ? { ...r, text: `${r.text}\n\n(${catatan.join(' ')})` } : r;
+}
+async function balas(messages, { tools, max = 4096, signal } = {}, host = {}) {
+  if (!tools?.length && messages.every((m) => typeof m.content === 'string')) return ask(messages, { signal, izin: host.izin, max: Math.min(max || 6000, 8000), onstatus: host.status }).finally(() => host.status?.(''));
   const msgs = await rapikan(messages), S = sesi.get(host) || { sisip: new Map(), tutup: new Map() }; sesi.set(host, S);
   const defs = (tools || []).map((t) => ({ type: 'function', function: { name: t.function?.name || t.name, description: t.function?.description || t.description, parameters: t.function?.parameters || t.input_schema || { type: 'object', properties: {} } } }));
-  const opt = { signal, max, onstatus: host.status };
+  // satu permintaan diselesaikan AI yang sama: sekali diganti, penggantinya meneruskan sampai selesai
+  const opt = { signal, max, onstatus: host.status, izin: host.izin, pengganti: host.oleh?.kunci };
   try {
-    if (!defs.length) return await tanya(msgs, defs, opt);
+    const catat = (r) => { if (r.oleh) { if (host.oleh?.kunci !== r.oleh.kunci) host.oleh = r.oleh; opt.pengganti = r.oleh.kunci; } return r; };
+    if (!defs.length) { const r = catat(await tanya(msgs, defs, opt)); if (r.oleh) toast(`Dikerjakan oleh ${r.oleh.nama} karena ${r.oleh.utama} ${r.oleh.sebab}.`); return r; }
     // perintah terakhir sudah menutup permintaan dan semuanya berhasil: tidak perlu bertanya lagi ke AI
     let i = msgs.length; while (i && msgs[i - 1].role === 'tool') i--;
     if (i < msgs.length && msgs[i - 1]?.tool_calls) { const t = S.tutup.get(msgs[i - 1].tool_calls.at(-1).id); if (t && msgs.slice(i).length === msgs[i - 1].tool_calls.length && !msgs.slice(i).some((m) => GAGAL.test(teksDari(m.content)))) return { text: t, calls: [], cut: false }; }
@@ -177,7 +214,7 @@ export async function chat(messages, { tools, max = 4096, signal } = {}, host = 
     const p = full.find((m) => m.role === 'system'), tambah = await B.petunjuk(host); if (p) full[full.indexOf(p)] = { ...p, content: teksDari(p.content) + '\n\n' + tambah }; else full.unshift({ role: 'system', content: tambah });
     const simpan = [];
     for (let putaran = 0; putaran < 14; putaran++) {
-      const r = await tanya(full, all, opt), kita = r.calls.filter((c) => nama.has(c.function?.name)), mereka = r.calls.filter((c) => !nama.has(c.function?.name));
+      const r = catat(await tanya(full, all, opt)), kita = r.calls.filter((c) => nama.has(c.function?.name)), mereka = r.calls.filter((c) => !nama.has(c.function?.name));
       if (kita.length) {
         const x = [{ role: 'assistant', content: mereka.length ? null : r.text || null, tool_calls: kita }]; let akhir = '';
         for (const c of kita) { let a = c.function.arguments; if (typeof a === 'string') a = longgar(a || '{}') || {}; const h = await B.jalankan(host, c.function.name, a, { signal }).catch((z) => { if (z.cancelled) throw z; return { teks: 'Error: ' + z.message }; }); if (h.selesai) akhir = h.selesai; x.push({ role: 'tool', tool_call_id: c.id, content: h.teks }); }
@@ -186,7 +223,7 @@ export async function chat(messages, { tools, max = 4096, signal } = {}, host = 
       }
       if (simpan.length) { S.sisip.set(mereka[0]?.id || 't:' + r.text.trim().slice(0, 200), simpan); if (S.sisip.size > 12) S.sisip.delete(S.sisip.keys().next().value); }
       if (r.done && mereka.length) S.tutup.set(mereka.at(-1).id, r.done);
-      return { text: r.text, calls: mereka, cut: r.cut };
+      return { text: r.text, calls: mereka, cut: r.cut, anjuran: r.anjuran };
     }
     return { text: 'Saya berhenti karena langkahnya terlalu banyak. Tulis "lanjutkan" bila ingin diteruskan.', calls: [], cut: false };
   } finally { host.status?.(''); }

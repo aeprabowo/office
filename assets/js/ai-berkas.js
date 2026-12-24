@@ -10,8 +10,12 @@ const MAKS = 5, UTUH = 3000, daftar = (host) => (host.berkas ||= []);
 const siap = (host) => daftar(host).filter((f) => f.isi);
 const T = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
 
+const TEMPAT = { documents: 'Paragraph label after which it goes, e.g. "P5". Leave out for the cursor position.', presentation: 'Slide number, e.g. "3". Leave out for the current slide.', spreadsheet: 'Cell for its top-left corner, e.g. "E2". Leave out for the active cell.', whiteboard: 'Not needed: free space on the board is found automatically.' };
+const kanvas = (host) => { try { return host.frame?.contentWindow?.ekoGambar; } catch { return null; } };
 export function alat(host) {
   const out = [];
+  if (kanvas(host)) out.push(T('create_picture', 'Put one picture (photo, illustration, logo, poster) into the open file. The app lets the user choose between an existing free picture from a search and a new one drawn by an image AI, so never say you cannot make or find pictures. Use it only when the user asks for a picture. For charts, diagrams and tables use the other commands.', {
+    description: { type: 'string', description: 'What to draw, in detail: subject, style, colours, mood. Avoid text inside the picture unless asked.' }, alt: { type: 'string', description: 'Short caption in the user\'s language.' }, search: { type: 'string', description: 'Required. 1 to 3 ENGLISH keywords for a visible thing a photo can show, never the slide title. For "Pengantar Budaya Melayu" use "Malay traditional house"; for "Kuliner khas Melayu" use "Malay food"; for "Pantai pagi" use "beach sunrise".' }, way: { type: 'string', enum: ['ask', 'draw'], description: '"draw" only when the user clearly wants a new picture drawn by AI; otherwise "ask".' }, shape: { type: 'string', enum: ['square', 'wide', 'tall'] }, place: { type: 'string', description: TEMPAT[host.app] || '' } }, ['description', 'alt', 'search']));
   if (siap(host).length) out.push(
     T('read_file', 'Read parts of a file the user added. Read only the parts you need; at most 3 parts per call.', { file: { type: 'integer', description: 'The file number from the list of added files.' }, parts: { type: 'array', items: { type: 'integer' }, description: 'Part numbers, starting at 1.' } }, ['file', 'parts']),
     T('search_files', 'Find words in all files the user added. Returns the matching lines with their file and part.', { query: { type: 'string', description: 'One or more words to look for.' } }, ['query']));
@@ -40,6 +44,25 @@ export async function jalankan(host, nama, a, { signal } = {}) {
     hit.sort((x, y) => y.s - x.s); return { teks: hit.length ? hit.slice(0, 15).map((x) => x.t).join('\n') + (hit.length > 15 ? `\n(${hit.length - 15} more lines match; use more specific words.)` : '') : 'Nothing found. Try other words, or read a part.' };
   }
   if (nama === 'create_file') return buat(host, a, signal);
+  if (nama === 'create_picture') {
+    const d = String(a.description || a.alt || '').trim(), pasangkan = kanvas(host); if (!d) return { teks: 'Error: description is missing.' }; if (!pasangkan) return { teks: 'Error: pictures cannot be placed here.' };
+    if ((host.gambarKe ||= 0) >= 4) return { teks: 'Error: at most 4 pictures per request. Tell the user; they can ask again for more.' }; host.gambarKe++;
+    const inggris = String(a.search || '').trim(); if (!inggris && a.way !== 'draw' && !host.mintaKata) { host.mintaKata = true; host.gambarKe--; return { teks: 'Error: search is missing. Call create_picture again with the same arguments plus search: 1 to 3 English keywords for a visible thing, not the title.' }; }
+    const { buatGambar, pelukis, ringan } = await import('./ai-gambar.js'); let g, asal = '';
+    if (a.way !== 'draw' && !host.pilihAI || !pelukis().length) {
+      host.status?.('Menunggu Anda memilih gambar…'); const C = await import('./ai-cari.js');
+      const v = await C.pilihGambar({ kata: String(inggris || a.alt || d).slice(0, 80), inggris: !!inggris, untuk: String(a.alt || d).slice(0, 120), ai: pelukis().length ? 'Buat dengan AI' : '' });
+      if (signal?.aborted) throw Object.assign(new Error('Dibatalkan'), { cancelled: true });
+      if (!v) return { teks: 'The user declined to choose a picture. Nothing was placed. Do not ask again; finish the rest of the request.' };
+      if (v.ai) host.pilihAI = true; else { g = { blob: await ringan(v.blob) }; asal = v.g ? C.kredit(v.g) : ''; if (v.g) (host.sumber ||= []).push(`${v.g.sumber}: "${v.g.judul}" oleh ${v.g.pembuat}, ${v.g.lisensi}, ${v.g.laman}`); }
+    }
+    if (!g) try { g = await buatGambar(d.slice(0, 3000), { bentuk: a.shape, signal, status: host.status, izin: host.izin }); } catch (x) { if (x.cancelled) throw x; return { teks: `Error: the picture was not made. Tell the user this, in full, and do not try again: ${x.message}` }; }
+    if (signal?.aborted) throw Object.assign(new Error('Dibatalkan'), { cancelled: true });
+    const alt = `${String(a.alt || d).slice(0, 200)}${asal && ` (${asal})`}`, W = host.frame.contentWindow, f = new W.File([await g.blob.arrayBuffer()], `${alt.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) || 'gambar'}.${/jpeg/.test(g.blob.type) ? 'jpg' : 'png'}`, { type: g.blob.type });
+    let ada; try { ada = await pasangkan(f, { alt, place: String(a.place || '').trim() }); } catch (x) { host.gambarKe = 4; console.warn('gambar', x); return { teks: `Error: the picture is ready but could not be placed. Do not try again; tell the user: ${x.message}` }; }
+    if (!g.oleh) return { teks: `${ada || 'The picture was placed.'} The user chose an existing picture${asal && `; its credit (${asal}) is in the caption or alternative text, keep it`}. Do not say it was drawn by AI.`, selesai: '' };
+    host.pelukisBayar = g.bayar; host.pelukis = g.oleh; return { teks: `${ada || 'The picture was placed.'} It was drawn by ${g.oleh}; mention that.`, selesai: '' };
+  }
   return { teks: `Error: unknown command ${nama}.` };
 }
 const cocok = (r) => r.every((x) => x == null || ['string', 'number', 'boolean'].includes(typeof x));
@@ -69,6 +92,7 @@ async function buat(host, a, signal) {
 const IDE = {
   documents: ['Ringkas file ini ke dalam dokumen', 'Buat presentasi dari file ini'],
   spreadsheet: ['Ambil datanya ke dalam tabel di lembar ini', 'Buat laporan Word dari file ini'],
+  whiteboard: ['Buat peta pikiran dari file ini', 'Buat catatan tempel dari isi file ini'],
   presentation: ['Buat slide dari isi file ini', 'Ringkas file ini menjadi satu slide'],
 };
 /* ---------- baris file di panel asisten ---------- */
@@ -84,7 +108,7 @@ async function tambah(host, l, gambar) {
 }
 /** Pasang baris "Tambah file" di atas kotak pesan asisten editor. Panel editor bisa digambar ulang, jadi letaknya terus dijaga. */
 export function pasang(host, frame, pilihDariEko) {
-  const d = frame.contentDocument; if (!d || d.__ekoBerkas) return; d.__ekoBerkas = true;
+  host.frame = frame; const d = frame.contentDocument; if (!d || d.__ekoBerkas) return; d.__ekoBerkas = true;
   const E = (tag, cls, ...k) => { const x = d.createElement(tag); if (cls) x.className = cls; x.append(...k.filter((y) => y != null)); return x; }, ic = (n, s = 14) => d.importNode(icon(n, s), true);
   const gaya = d.createElement('link'); gaya.rel = 'stylesheet'; gaya.href = '../asisten.css'; d.head.append(gaya);
   const kata = E('p', 'eko-status'); kata.setAttribute('role', 'status'); kata.hidden = true; host.status = (t) => { kata.textContent = t || ''; kata.hidden = !t; };

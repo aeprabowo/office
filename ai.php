@@ -20,6 +20,15 @@ const URLS = [
     'together' => ['https://api.together.ai/v1'],
     'cerebras' => ['https://api.cerebras.ai/v1'],
 ];
+// Jalur selain percakapan dan daftar model: membuat gambar.
+const JALUR = [
+    'openai' => '#^images/generations$#', 'xai' => '#^images/generations$#',
+    'openrouter' => '#^images(/models)?$#', 'gemini' => '#^models/[a-z0-9][a-z0-9.\-]{1,80}:generateContent$#',
+    'cloudflare' => '#^run/@cf/black-forest-labs/flux-1-schnell$#',
+    'lokal' => '#^images/generations$#', 'server' => '#^images/generations$#', 'custom' => '#^images/generations$#',
+];
+// Cloudflare memakai alamat berisi Account ID pengguna.
+const CLOUDFLARE = '#^https://api\.cloudflare\.com/client/v4/accounts/[0-9a-f]{32}/ai/v1$#D';
 // Penyedia dengan alamat bebas. Hanya dilayani bila ekoffice berjalan di komputer sendiri.
 const BEBAS = ['lokal', 'server', 'custom'];
 
@@ -60,19 +69,26 @@ if (preg_match('/[\x00-\x20\x7f-\xff]/', $key)) out(['error' => 'API key berisi 
 if (isset(URLS[$p])) {
     if ($url === '') $url = URLS[$p][0];
     if (!in_array($url, URLS[$p], true)) out(['error' => 'Alamat penyedia tidak dikenal.'], 400);
+} elseif ($p === 'cloudflare') {
+    if (!preg_match(CLOUDFLARE, $url)) out(['error' => 'Account ID Cloudflare tidak benar. Isinya 32 huruf dan angka.'], 400);
 } elseif (in_array($p, BEBAS, true)) {
     if (!server_lokal()) out(['error' => 'Alamat AI sendiri hanya bisa dipakai lewat server bila ekoffice dijalankan di komputer sendiri.'], 403);
     if (!preg_match('#^https?://[^\s@?\#]+$#i', $url)) out(['error' => 'Alamat AI harus diawali http:// atau https://, sampai /v1.'], 400);
 } else out(['error' => 'Penyedia tidak dikenal.'], 400);
 
 $body = isset($in['body']) && is_array($in['body']) ? $in['body'] : null;
+$jalur = (string)($in['jalur'] ?? '');
+if ($jalur !== '' && !preg_match(JALUR[$p] ?? '#^$#', $jalur)) out(['error' => 'Jalur AI tidak dikenal.'], 400);
+$asli = $p === 'gemini' && $jalur !== '';
+if ($asli) $url = substr($url, 0, -strlen('/openai'));
+if ($p === 'cloudflare' && $jalur !== '') $url = substr($url, 0, -strlen('/v1'));
 $hdr = ['Content-Type: application/json', 'Accept: application/json', 'Expect:'];
-if ($key !== '') $hdr[] = 'Authorization: Bearer ' . $key;
+if ($key !== '') $hdr[] = $asli ? 'x-goog-api-key: ' . $key : 'Authorization: Bearer ' . $key;
 if ($p === 'claude') { $hdr[] = 'x-api-key: ' . $key; $hdr[] = 'anthropic-version: 2023-06-01'; }
 
 @set_time_limit(0);
 $beat = microtime(true);
-$ch = curl_init($url . ($body ? '/chat/completions' : '/models'));
+$ch = curl_init($url . '/' . ($jalur !== '' ? $jalur : ($body ? 'chat/completions' : 'models')));
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 12,

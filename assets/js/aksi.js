@@ -102,10 +102,10 @@ export async function entries(blob, name) {
 }
 
 /* ---------- buka dengan ---------- */
-const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Editor teks', 'notebook-text'], view: ['Penampil', 'eye'], ebook: ['Baca sebagai ebook', 'book-open'], halaman: ['Pembaca halaman', 'book-open'] };
+const WITH = { documents: ['Dokumen', 'file-text'], spreadsheet: ['Spreadsheet', 'table-2'], presentation: ['Presentasi', 'presentation'], pdf: ['Editor PDF', 'file-pen'], pdflama: ['Editor PDF ringan', 'file-pen'], text: ['Editor teks', 'notebook-text'], view: ['Penampil', 'eye'], ebook: ['Baca sebagai ebook', 'book-open'], halaman: ['Pembaca halaman', 'book-open'], doc: ['Editor ringan (lama)', 'file-text'], sheet: ['Editor ringan (lama)', 'table-2'], slide: ['Editor ringan (lama)', 'presentation'], board: ['Editor ringan (lama)', 'pen-tool'] };
 export function openWith(n, run = async (a) => (await import('./apps.js')).openNode(n, a)) {
   const x = splitExt(n.name)[1], k = kindOf(n);
-  const l = k === 'pdf' ? ['pdf', 'pdflama'] : k === 'docx' ? ['documents'] : k === 'xlsx' ? (/csv|tsv/.test(x) ? ['spreadsheet', 'text', 'ebook'] : ['spreadsheet']) : k === 'pptx' ? ['presentation'] : k === 'text' ? ['text', ...(/^(txt|md|html?)$/.test(x) ? ['documents', 'ebook'] : [])] : ['image', 'video', 'audio'].includes(k) ? ['view'] : k === 'ebook' ? ['ebook'] : k === 'komik' || k === 'djvu' ? ['halaman'] : k === 'other' ? ['text'] : [];
+  const l = k === 'pdf' ? ['pdf', 'pdflama'] : k === 'docx' ? ['documents'] : k === 'xlsx' ? (/csv|tsv/.test(x) ? ['spreadsheet', 'text', 'ebook'] : ['spreadsheet']) : k === 'pptx' ? ['presentation'] : k === 'text' ? ['text', ...(/^(txt|md|html?)$/.test(x) ? ['documents', 'ebook'] : [])] : ['image', 'video', 'audio'].includes(k) ? ['view'] : k === 'ebook' ? ['ebook'] : k === 'komik' || k === 'djvu' ? ['halaman'] : k === 'other' ? ['text'] : OLD[k] ? [k] : [];
   return l.map((a) => ({ label: WITH[a][0], icon: WITH[a][1], run: () => run(a) }));
 }
 export const OLD = { doc: 'Word (.docx)', sheet: 'Excel (.xlsx)', slide: 'PowerPoint (.pptx)', board: 'papan tulis baru (.papan)' };
@@ -113,6 +113,15 @@ export async function convertOld(ns) {
   const { convertNode } = await import('./convert.js'), t = toast('Mengubah…', { sticky: true }), l = [];
   try { for (const n of ns) l.push(await convertNode(n, kindOf(n))); } finally { t.close(); }
   pushUndo('mengubah format', trashAll(l.map((n) => n.id))); toast(l.length === 1 ? `"${l[0].name}" dibuat. File lama tetap ada.` : `${l.length} file dibuat. File lama tetap ada.`); return l;
+}
+
+/** File format lama dibuka: salin ke format Office supaya memakai editor lengkap dan asistennya. File lama pindah ke Sampah, kecuali yang aslinya ada di folder perangkat. */
+export async function lengkapi(n) {
+  const k = kindOf(n), luar = await (await import('./folder.js')).diFolder(n), { convertNode } = await import('./convert.js');
+  const baru = await convertNode(luar ? { ...n, parent: undefined } : n, k);
+  if (!luar) { await post('trash', { ids: [n.id] }); pushUndo('mengubah format', async () => { await post('trash', { ids: [baru.id] }); await post('restore', { ids: [n.id] }); }); }
+  changed(); toast(`"${n.name.replace(/\.[^.]+$/, '')}" dibuat dengan ekoffice versi awal. File diubah ke format ${OLD[k]} supaya bisa memakai editor lengkap dan asisten AI. ${luar ? 'File lama tetap di foldernya.' : 'File lama ada di Sampah.'}`, { long: true });
+  return baru;
 }
 
 /* ---------- latar desktop ---------- */

@@ -5,7 +5,7 @@ import { KINDS, kindOf, label, isPack } from './types.js';
 import { openFiles, uploadPick, downloadNodes, paste, clip } from './files.js';
 import { receiveFile } from './transfer.js';
 import { tulis, buka as bukaAsli, folderBaru, diFolder } from './folder.js';
-import { isArchive, unpack, newFolder, pushUndo } from './aksi.js';
+import { isArchive, unpack, newFolder, pushUndo, OLD, lengkapi } from './aksi.js';
 
 const mods = { doc: () => import('./doc.js'), sheet: () => import('./sheet.js'), slide: () => import('./slide.js'), text: () => import('./text.js'), view: () => import('./view.js'), pdf: () => import('./pdf-edit.js'), board: () => import('./board.js'), ebook: () => import('./ebook.js'), halaman: () => import('./halaman.js') };
 const BLANK = { doc: 'kosong.docx', sheet: 'kosong.xlsx', slide: 'kosong.pptx' };
@@ -30,6 +30,10 @@ export async function openNode(n, withApp) {
     if (!app) {
       const { namaBenar } = await import('./kenali.js'), nm = await namaBenar(n.name, (await read(n.id)).blob); if (nm === n.name) return await downloadPrompt(n);
       const r = { ...n, ...(await post('rename', { id: n.id, name: nm })).node }; await (await import('./asal.js')).akhiranBaru(r); changed(); opening.delete(n.id); wait.close(); return await openNode(r);
+    }
+    if (!withApp && OLD[kind]) {
+      let r = null; try { r = await lengkapi(n); } catch (e) { console.error(e); toast('File format lama ini belum bisa diubah, jadi dibuka dengan editor ringan.', { error: true }); }
+      if (r) { opening.delete(n.id); wait.close(); return await openNode(r); }
     }
     const O = await import('./office.js');
     if (O.APPS[app]) return await O.open(app, n);

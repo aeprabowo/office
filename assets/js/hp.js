@@ -40,11 +40,12 @@ export function equip(w) {
   new w.MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) for (const f of n.localName === 'iframe' ? [n] : n.querySelectorAll?.('iframe') || []) { const put = () => { try { if (f.contentWindow?.document && !f.eko) f.contentWindow.print = () => print(f.contentWindow); } catch { /* asal lain */ } }; put(); f.addEventListener('load', put); } }).observe(w.document, { childList: true, subtree: true });
 }
 /** AI langsung dari HP, tanpa ai.php. Hasilnya berbentuk sama dengan ai.php. */
-export async function ai(e, body, signal) {
-  const head = { 'Content-Type': 'application/json', Accept: 'application/json', ...(e.k ? { Authorization: 'Bearer ' + e.k } : {}), ...(e.p === 'claude' ? { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' } : {}) };
+export async function ai(e, body, signal, jalur = '') {
+  const asli = jalur.endsWith(':generateContent'), dasar = asli ? e.url.replace(/\/openai\/*$/, '') : jalur.startsWith('run/@cf/') ? e.url.replace(/\/v1\/*$/, '') : e.url.replace(/\/+$/, '');
+  const head = { 'Content-Type': 'application/json', Accept: 'application/json', ...(asli ? { 'x-goog-api-key': e.k } : e.k ? { Authorization: 'Bearer ' + e.k } : {}), ...(e.p === 'claude' ? { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' } : {}) };
   let id; const stop = () => A.stop(id);
   try {
-    const t = await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.http(id, e.url.replace(/\/+$/, '') + (body ? '/chat/completions' : '/models'), JSON.stringify(head), body ? JSON.stringify(body) : ''); });
+    const t = await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.http(id, dasar + '/' + (jalur || (body ? 'chat/completions' : 'models')), JSON.stringify(head), body ? JSON.stringify(body) : ''); });
     const r = JSON.parse(t); let data = null; try { data = JSON.parse(r.body); } catch { /* bukan JSON */ }
     return { http: r.http, data, raw: data ? '' : r.body.replace(/<[^>]*>/g, ' ').trim().slice(0, 500), net: '' };
   } catch (x) { if (signal?.aborted) throw x; return { http: 0, net: x.message === 'timeout' || x.message === 'ssl' ? x.message : 'gagal' }; }

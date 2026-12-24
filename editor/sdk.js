@@ -109,6 +109,12 @@
     })();
   }
 
+  /** Gambar dari kalimat, sebagai elemen <img> seperti SDK Puter. */
+  async function txt2img(prompt, opt = {}) {
+    const g = await host.gambar(String(prompt?.prompt ?? prompt), { signal: opt.signal }), i = new Image();
+    i.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(g.blob); }); await i.decode(); return i;
+  }
+
   /** Dialog yang bisa dibatalkan: SDK Puter menaruh janji kedua yang selesai dengan undefined saat batal. */
   const asked = (work) => { let ok; const p = new Promise((r) => { ok = r; }); p.undefinedOnCancel = work.then((x) => { if (x) ok(x); return x || undefined; }, () => undefined); return p; };
 
@@ -163,7 +169,7 @@
   const user = { username: host.user, uuid: 'lokal', email: '', email_confirmed: true, is_temp: false };
   window.puter = {
     env: 'app', appID: 'ekoffice', auth: { isSignedIn: () => !wb || masuk, signIn: async () => (masuk = true), signOut() { masuk = false; }, getUser: async () => ({ ...user, uuid: await siapa() }), getProfilePicture: async () => null },
-    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
+    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat, txt2img }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
     ui: {
       setWindowTitle: async (t) => host.title(t),
       onLaunchedWithItems(f) { if (host.items?.length) { const l = host.items; host.items = null; f(l); } },

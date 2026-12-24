@@ -129,7 +129,7 @@ export async function exportPptx(d, name, blobOnly) {
       const shape = e.t === 'shape' ? P.ShapeType[sh?.pptx || 'rect'] : e.t === 'ellipse' ? P.ShapeType.ellipse : P.ShapeType.rect, fill = e.bg ? { color: C(e.bg), ...(e.op < 1 ? { transparency: Math.round((1 - e.op) * 100) } : {}) } : undefined;
       if (e.text == null || e.text === '') { if (fill || line) p.addShape(shape, { ...pos, fill, line }); continue; }
       const ls = String(e.text).split('\n');
-      p.addText(ls.map((l, i) => ({ text: l, options: { bullet: e.bullet && l.trim() ? (e.bullet === 'n' ? { type: 'number' } : true) : undefined, breakLine: i < ls.length - 1 } })), { ...pos, shape, fill, line, margin: 4, strike: e.strike ? 'sngStrike' : undefined, lineSpacingMultiple: +e.lh || undefined, fontSize: e.fs * 0.75, color: C(e.color || 'fg'), bold: !!e.bold, italic: !!e.italic, underline: e.under ? { style: 'sng' } : undefined, align: e.al || 'left', valign: e.va || 'top', fontFace: e.font || t.font });
+      p.addText(ls.map((l, i) => ({ text: l, options: { bullet: e.bullet && l.trim() ? (e.bullet === 'n' ? { type: 'number' } : true) : undefined, breakLine: i < ls.length - 1 } })), { ...pos, shape, fill, line, lang: 'id-ID', margin: 4, strike: e.strike ? 'sngStrike' : undefined, lineSpacingMultiple: +e.lh || undefined, fontSize: e.fs * 0.75, color: C(e.color || 'fg'), bold: !!e.bold, italic: !!e.italic, underline: e.under ? { style: 'sng' } : undefined, align: e.al || 'left', valign: e.va || 'top', fontFace: e.font || t.font });
     }
     if (s.notes) p.addNotes(s.notes);
   }

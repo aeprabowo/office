@@ -24,7 +24,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
     focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
     pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
-    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
+    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), gambar: async (t, o) => (await import('./ai-gambar.js')).buatGambar(t, { status: host.status, ...o }), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
   };
   const items = async (n) => { host.items = [{ path: await pathOf(n), name: n.name, size: n.size, uid: n.id, is_dir: false }]; };
   if (node) await items(node);
@@ -55,7 +55,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   };
   const t0 = Date.now(), tick = setInterval(() => { if (Date.now() - t0 > 15000 || frame.contentDocument?.querySelector('[role=toolbar], [role=tablist], [role=menubar], main, nav')) { clearInterval(tick); load.remove(); } }, 150);
   win.el.classList.add('owin');
-  if (['documents', 'spreadsheet', 'presentation'].includes(app)) frame.addEventListener('load', guard(async () => { if (/\/editor\//.test(frame.contentWindow?.location.pathname || '')) (await import('./ai-berkas.js')).pasang(host, frame, (accept) => pickOpen({ accept, tanpaAmbil: true })); }));
+  if (['documents', 'spreadsheet', 'presentation', 'whiteboard'].includes(app)) frame.addEventListener('load', guard(async () => { if (/\/editor\//.test(frame.contentWindow?.location.pathname || '')) (await import('./ai-berkas.js')).pasang(host, frame, (accept) => pickOpen({ accept, tanpaAmbil: true })); }));
   frame.src = url;
   win.body.append(frame, load);
   if (app === 'pdf' && node && !tamu) CT = await (await import('./catatan-pdf.js')).pasang(win, node, frame).catch((e) => { console.error(e); return null; });

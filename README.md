@@ -11,11 +11,16 @@ Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PD
 
 ## Asisten AI di editor
 
-Asisten di Dokumen, Spreadsheet, dan Presentasi mengubah file yang sedang dibuka sesuai permintaan, dengan AI pilihan pengguna (Pengaturan > AI).
+Asisten di Dokumen, Spreadsheet, Presentasi, dan Papan tulis mengubah file yang sedang dibuka sesuai permintaan, dengan AI pilihan pengguna (Pengaturan > AI).
 
 - Dokumen: perubahan ditandai sebagai Lacak Perubahan atas nama "Asisten AI", lalu bisa diterima atau diurungkan sekaligus. Penghapusan besar ditanyakan dulu.
 - **Tambah file** di atas kotak pesan: AI membaca Word, Excel, PowerPoint, PDF (termasuk hasil pindai), teks, dan CSV. File dibaca di perangkat (`assets/js/berkas-teks.js`), hanya bagian yang diperlukan dikirim ke AI, dan file itu tidak diubah.
 - Asisten bisa membuat presentasi, dokumen, atau spreadsheet baru setelah kerangkanya disetujui (`assets/js/ai-berkas.js`).
+- Papan tulis menerima perintah bebas (catatan, bagan alur, peta pikiran, tabel, ubah warna, atur letak). Satu permintaan bisa diurungkan sekaligus.
+- **AI cadangan**: bila AI utama gagal, kuotanya habis, atau tidak mampu, permintaan diteruskan ke AI lain yang key-nya sudah diisi, dan jawabannya menyebut AI yang mengerjakan.
+- **Membuat gambar** (`assets/js/ai-gambar.js`): AI utama menulis, AI yang bisa menggambar (Cloudflare Workers AI, Google Gemini, OpenAI, OpenRouter, xAI) membuat gambarnya.
+- **Biaya**: AI gratis didahulukan. AI berbayar baru dianjurkan bila yang gratis tidak bisa, dan dipakai setelah pengguna menyetujuinya, sekali atau seterusnya. Izinnya bisa dibatalkan di Pengaturan > AI > Biaya dan izin. ekoffice tidak bisa memeriksa apakah penagihan aktif di sebuah key, jadi layanan yang punya paket gratis dianggap gratis kecuali ditandai berbayar.
+- **Mencari gambar** (`assets/js/ai-cari.js`): saat diminta gambar, pengguna bisa memilih gambar berlisensi bebas dari Wikimedia Commons dan Flickr (lewat Openverse, 10 pencarian per hari), dari Pexels, Pixabay, atau Unsplash dengan key gratis milik pengguna (disimpan di browser), menyeret atau menyalin gambar dari Google Gambar, Burst, Pixnio, atau Free-Images, atau membuatnya dengan AI. Pencarian dikirim langsung dari browser ke layanan yang dipilih.
 - `assets/js/ai-alat.js` menjalankan perintah AI dengan dua cara: fitur tools bila didukung, atau perintah tertulis di jawaban untuk Expert, model kecil, dan Mode Chat.
 
 ## Memasang di hosting (Hostinger atau lainnya)
