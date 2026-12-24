@@ -147,6 +147,8 @@ function rapikanMedia(): void
     $pakai = array_column(array_column(kampanye(), 'media'), 'f');
     foreach ((array)glob(KAMPANYE . '/media/*') as $f) if (!in_array(basename($f), $pakai, true)) @unlink($f);
 }
+/** Apakah "Pindah ke alamat web baru" sedang ditampilkan untuk semua pengguna. */
+function alamatTerbuka(): bool { return (json_decode((string)@file_get_contents(KAMPANYE . '/setelan.json'), true)['alamat'] ?? false) === true; }
 function waktu(string $kolom): int
 {
     $d = DateTime::createFromFormat('!Y-m-d\TH:i', substr((string)($_POST[$kolom] ?? ''), 0, 16));
@@ -186,15 +188,22 @@ function bacaForm(string $jenis, ?array $lama): array
 $siap = mb_strlen(KELOLA_SANDI) >= 12;
 $salah = '';
 $masuk = false;
-if ($siap && ($aman || $lokal)) {
+// GET ?a=menu -> {alamat: bool}. Dipakai jendela Pindah data: bolehkah browser ini melihat "Pindah ke alamat web baru".
+// Browser yang belum pernah masuk tidak diberi cookie.
+$menu = ($_GET['a'] ?? '') === 'menu';
+if ($siap && ($aman || $lokal) && (!$menu || isset($_COOKIE['ekokelola']))) {
     session_name('ekokelola');
     session_set_cookie_params(['lifetime' => 0, 'path' => rtrim(dirname((string)$_SERVER['SCRIPT_NAME']), '/\\') . '/', 'secure' => $aman, 'httponly' => true, 'samesite' => 'Strict']);
     ini_set('session.use_strict_mode', '1');
     session_start();
     $cap = hash('sha256', 'ekokelola' . KELOLA_SANDI); // mengganti kata sandi mengeluarkan semua yang sedang masuk
     $masuk = hash_equals($cap, (string)($_SESSION['cap'] ?? '')) && time() - (int)($_SESSION['at'] ?? 0) < LAMA_MASUK;
-    if ($masuk) $_SESSION['at'] = time();
+    if ($masuk && !$menu) $_SESSION['at'] = time();
     $_SESSION['kunci'] ??= bin2hex(random_bytes(16));
+}
+if ($menu) {
+    header('Content-Type: application/json; charset=utf-8');
+    exit(json_encode(['alamat' => $masuk || alamatTerbuka()]));
 }
 $aksi = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)($_POST['aksi'] ?? '') : '';
 $jenis = is_string($_REQUEST['jenis'] ?? null) && isset(JENIS[$_REQUEST['jenis']]) ? $_REQUEST['jenis'] : '';
@@ -212,7 +221,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $siap && ($aman || $lokal)) {
         } else { gagalMasuk('tambah'); $salah = 'Kata sandi salah.'; }
     } elseif (!$masuk) $salah = 'Silakan masuk lagi.';
     elseif ($aksi === 'keluar') { $_SESSION = []; session_destroy(); pindah(); }
-    elseif ($jenis !== '') {
+    elseif ($aksi === 'alamat') {
+        try {
+            catatFile('.', 'setelan', fn($j) => ['alamat' => ($_POST['buka'] ?? '') === '1'] + $j);
+            pindah('?ok=alamat');
+        } catch (RuntimeException $x) { $salah = $x->getMessage(); }
+    } elseif ($jenis !== '') {
         $id = (string)($_POST['id'] ?? '');
         try {
             if ($aksi === 'simpan') {
@@ -256,7 +270,7 @@ if (!$form && $masuk && $jenis !== '') {
     }
 }
 $kunci = '<input type="hidden" name="kunci" value="' . e($_SESSION['kunci'] ?? '') . '">';
-$kabar = ['simpan' => 'Tersimpan.', 'henti' => 'Sudah dihentikan.', 'hapus' => 'Sudah dihapus.'][$_GET['ok'] ?? ''] ?? '';
+$kabar = ['simpan' => 'Tersimpan.', 'henti' => 'Sudah dihentikan.', 'hapus' => 'Sudah dihapus.', 'alamat' => 'Tersimpan. Berlaku saat jendela Pindah data dibuka lagi.'][$_GET['ok'] ?? ''] ?? '';
 
 /** Nama iklan di daftar dan laporan. */
 function judul(array $x): string { return ['logo' => 'Logo ' . ($x['pengiklan'] ?: 'sementara'), 'tulisan' => $x['teks']][$x['jenis']] ?? $x['judul']; }
@@ -440,6 +454,10 @@ B.onchange = async () => {
 <?php foreach (JENIS as $j => [$n, $ket]): ?>
 <section><h2><?= $n ?></h2><p class="mut"><?= $ket ?></p><a class="b pri" href="?jenis=<?= $j ?>">Tambah <?= strtolower($n) ?></a><?php daftar($j, array_values(array_filter($d, fn($x) => $x['jenis'] === $j)), $kunci) ?></section>
 <?php endforeach ?>
+<section><h2>Pindah alamat web</h2><p class="mut">Bila ekoffice pindah domain atau hosting, file pengguna tidak ikut dengan sendirinya karena tersimpan di browser per alamat. Pilihan "Pindah ke alamat web baru" di jendela Pindah data mengirimkannya ke alamat baru.</p>
+<?php $buka = alamatTerbuka(); ?><p>Sekarang tampil untuk: <b><?= $buka ? 'semua pengguna' : 'Anda saja, selama masuk di browser ini' ?></b></p>
+<form method="post"><?= $kunci ?><input type="hidden" name="buka" value="<?= $buka ? '0' : '1' ?>"><button class="b" name="aksi" value="alamat"><?= $buka ? 'Tampilkan untuk saya saja' : 'Tampilkan untuk semua pengguna' ?></button></form>
+<p class="mut">Nyalakan untuk semua pengguna hanya saat ekoffice benar-benar pindah, dan biarkan alamat lama tetap hidup sampai mereka selesai memindahkan filenya.</p></section>
 <p class="mut">Perangkat yang tersambung internet memeriksa perubahan setiap dibuka dan setiap setengah jam. Jadwal dikirim ke perangkat dua hari sebelum mulai. Perangkat yang sedang tanpa internet tetap mengikuti tanggal yang sudah diterimanya, tetapi baru tahu soal Hentikan sekarang setelah tersambung lagi.</p>
 <?php endif ?>
 </main>

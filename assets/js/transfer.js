@@ -104,8 +104,14 @@ export function awaitMove() {
   });
   o.postMessage('eko-siap', '*'); // hanya tanda siap, tanpa data
 }
+/** Pindah alamat hanya untuk pengelola yang sedang masuk di kelola.php, kecuali dibuka di sana untuk semua pengguna. */
+async function bolehAlamat() {
+  if (window.EkoHP || !navigator.onLine) return false;
+  try { const r = await fetch('kelola.php?a=menu', { cache: 'no-store' }); return r.ok && (await r.json()).alamat === true; } catch { return false; } // server tanpa PHP
+}
 export async function moveDialog() {
-  const v = await dialog({ title: 'Pindah data', body: h('div.ways', null, way('upload', 'Kirim dari perangkat ini', 'Semua file, Sampah, dan riwayat versi.', 'send'), way('download', 'Terima di perangkat ini', 'Dengan kode atau file .aep dari perangkat lain.', 'get'), !window.EkoHP && way('link', 'Pindah ke alamat web baru', 'Bila ekoffice pindah domain atau hosting. Dibuka di perangkat ini.', 'addr')) });
+  const alamat = way('link', 'Pindah ke alamat web baru', 'Bila ekoffice pindah domain atau hosting. Dibuka di perangkat ini.', 'addr'); alamat.hidden = true; bolehAlamat().then((ya) => { alamat.hidden = !ya; });
+  const v = await dialog({ title: 'Pindah data', body: h('div.ways', null, way('upload', 'Kirim dari perangkat ini', 'Semua file, Sampah, dan riwayat versi.', 'send'), way('download', 'Terima di perangkat ini', 'Dengan kode atau file .aep dari perangkat lain.', 'get'), alamat) });
   if (v === 'send') return sendDialog();
   if (v === 'addr') return moveAddress();
   if (v !== 'get') return;

@@ -42,7 +42,7 @@ Data pengguna aman saat diperbarui, karena tersimpan di perangkat masing-masing.
 
 Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain atau subfolder mana pun tanpa mengubah apa-apa.
 
-**Ganti alamat web:** data tersimpan per alamat. Setelah pindah, buka alamat lama, lalu Pindah data > pindah ke alamat baru. Lakukan di setiap perangkat, sebelum alamat lama dimatikan.
+**Ganti alamat web:** data tersimpan per alamat. Pilihan "Pindah ke alamat web baru" di jendela Pindah data hanya tampil bagi pengelola yang sedang masuk di `kelola.php`. Saat benar-benar pindah, nyalakan "Tampilkan untuk semua pengguna" di `kelola.php` pada alamat lama, lalu setiap pengguna membuka alamat lama > Pindah data > Pindah ke alamat web baru. Lakukan di setiap perangkat, sebelum alamat lama dimatikan.
 
 ## Folder asli komputer dan HP
 

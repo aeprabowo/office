@@ -1,7 +1,7 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 77, name: '4.27' };
+const VERSI = { code: 78, name: '4.28' };
 const ISI = {
   '.': '6d13ee83348dadb3',
   'lembar.html': 'd333f04619ec8fae',
@@ -32,7 +32,7 @@ const ISI = {
   'assets/js/catatan.js': '7324d7c4cff1f8a1',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': '58be398a2454d797',
+  'assets/js/core.js': '4ba289c877ec8139',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
   'assets/js/donasi.js': '14a3562f627a83ec',
@@ -73,7 +73,7 @@ const ISI = {
   'assets/js/teks-jenis.js': 'd9b133bdb1e7e00e',
   'assets/js/templates.js': '6e502e9015febaa5',
   'assets/js/text.js': '472ebf1b095b8526',
-  'assets/js/transfer.js': '3a9e36c02cc1af64',
+  'assets/js/transfer.js': '0b7b328804ff1501',
   'assets/js/types.js': 'cf83642ac855a292',
   'assets/js/view.js': '6c827bede477374e',
   'assets/js/wm.js': 'ffef85caa0f3dc99',
@@ -104,7 +104,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = 'df3814f5cc4011db', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = '092347668b917142', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
