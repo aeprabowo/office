@@ -116,14 +116,14 @@ const ambilSatu = async (url) => { const r = await fetch(url, { credentials: 'om
 const ambil = async (g) => { for (const u of [g.besar, ...(g.cadangan || [])]) try { return await ambilSatu(u); } catch (x) { console.info('gambar', x.message); } throw new Error('Gambar itu tidak bisa diunduh. Pilih yang lain, atau periksa sambungan.'); };
 
 /** Jendela pilihan. Hasil: {ai: true}, {blob, g} dari Commons, {blob} dari pengguna, atau undefined bila dibatalkan. */
-export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false } = {}) {
+export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false, saran } = {}) {
   const input = h('input.f', { value: kata, 'aria-label': 'Cari gambar', placeholder: 'Misalnya: pantai saat matahari terbit', enterKeyHint: 'search' }), hasil = h('div.gcari', { role: 'group', 'aria-label': 'Hasil pencarian' }), say = h('p.mut', { role: 'status' }), lagi = h('button.b', { type: 'button', hidden: true, onclick: () => muat(true) }, 'Tampilkan lagi');
   const PETUNJUK = 'Gambar bebas pakai. Klik satu untuk memilih, klik dua kali untuk langsung memakainya.', NAMA = { wikimedia: 'Wikimedia', flickr: 'Flickr', ...Object.fromEntries(Object.entries(FOTO).map(([k, x]) => [k, x.label])) };
-  let sumber = config().sumberFoto, ac, lanjut, dipilih, keLuar = false, salinan = ''; if (!NAMA[sumber] || (FOTO[sumber] && !kunciFoto()[sumber])) sumber = 'wikimedia';
+  let sumber = config().sumberFoto, kataInggris = new Set(inggris ? [kata] : []), ac, lanjut, dipilih, keLuar = false, salinan = ''; if (!NAMA[sumber] || (FOTO[sumber] && !kunciFoto()[sumber])) sumber = 'wikimedia';
   const chip = Object.entries(NAMA).map(([k, l]) => h('button.b', { type: 'button', 'data-s': k, onclick: () => { sumber = k; if (k !== 'flickr') saveConfig({ sumberFoto: k }); // jatah Flickr sedikit, jadi tidak dijadikan pilihan tetap
     tandai(); muat(); } }, l)), tandai = () => chip.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === sumber)));
   const situs = SITUS.map(([l, f, en]) => h('a.b', { target: '_blank', rel: 'noopener', onclick: (e) => {
-    const q = input.value.trim() || untuk; keLuar = true; e.currentTarget.href = f(encodeURIComponent(en && !(inggris && q === kata) ? terjemah(inti(q)) || inti(q) : q)); if (isPhone()) return; e.preventDefault();
+    const q = input.value.trim() || untuk; keLuar = true; e.currentTarget.href = f(encodeURIComponent(en && !kataInggris.has(q) ? terjemah(inti(q)) || inti(q) : q)); if (isPhone()) return; e.preventDefault();
     // jendela kecil di samping, supaya gambarnya bisa langsung diseret ke sini
     const w = Math.min(720, Math.round(screen.availWidth * 0.5)); window.open(e.currentTarget.href, '_blank', `popup,noopener,width=${w},height=${screen.availHeight},left=${(screen.availLeft || 0) + screen.availWidth - w},top=0`);
   }, href: f('') }, icon('external-link', 15), l));
@@ -134,7 +134,7 @@ export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false } 
   const kartu = (g) => { const b = h('button.gsatu', { type: 'button', 'aria-pressed': 'false', title: `${g.judul} · ${kredit(g)}`, onclick: () => { tekan(b); dipilih = g; say.replaceChildren(`${g.judul} · oleh `, g.profil ? luar(g.profil, g.pembuat) : g.pembuat, ` · ${g.lisensi} · `, luar(g.laman, `lihat di ${g.sumber}`)); }, ondblclick: langsung }, h('img', { src: g.kecil, alt: g.judul, loading: 'lazy' }), h('small', null, `${g.pembuat} · ${g.lisensi}`)); return b; };
   /** Fungsi yang memberi halaman berikutnya dari satu sumber. */
   const buka = async (s, q, signal) => {
-    const en = inggris && q === kata; if (s === 'wikimedia') return cari(q, signal, en); if (s === 'flickr') return async (sg) => ({ l: await flickr(q, sg), lagi: false });
+    const en = kataInggris.has(q); if (s === 'wikimedia') return cari(q, signal, en); if (s === 'flickr') return async (sg) => ({ l: await flickr(q, sg), lagi: false });
     let hal = 0; return async (sg) => FOTO[s].cari(q, { k: kunciFoto()[s], hal: ++hal, signal: sg, inggris: en });
   };
   function mintaKunci(s, galat = '') {
@@ -176,7 +176,8 @@ export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false } 
     try { for (const i of await navigator.clipboard.read()) { const t = i.types.find((x) => /^image\//.test(x)); if (t) return await pakai(await i.getType(t)); } say.textContent = 'Belum ada gambar yang disalin. Klik kanan gambarnya lalu pilih Salin gambar.'; }
     catch { say.textContent = 'Browser tidak mengizinkan. Tekan Ctrl+V di jendela ini, atau pakai Dari perangkat.'; }
   } }, icon('clipboard-paste', 15), 'Tempel gambar');
-  const kunci = h('div.gkunci'), badan = h('div.gpilih', null, untuk && h('p', null, 'Untuk: ', h('b', null, untuk)), h('div.srow', null, input, h('button.b', { type: 'button', onclick: () => muat() }, icon('search', 15), 'Cari')), h('div.srow.wrap.gsumber', { role: 'group', 'aria-label': 'Sumber gambar' }, chip), say, kunci, hasil, lagi,
+  const usul = h('div.srow.wrap.gsaran', { hidden: true }); saran?.then((l) => { if (!l?.length || !badan.isConnected) return; l.forEach((k) => kataInggris.add(k)); usul.hidden = false; usul.replaceChildren(h('span.mut', null, 'Kata lain:'), ...l.map((k) => h('button.b', { type: 'button', onclick: () => { input.value = k; muat(); } }, k))); });
+  const kunci = h('div.gkunci'), badan = h('div.gpilih', null, untuk && h('p', null, 'Untuk: ', h('b', null, untuk)), h('div.srow', null, input, h('button.b', { type: 'button', onclick: () => muat() }, icon('search', 15), 'Cari')), usul, h('div.srow.wrap.gsumber', { role: 'group', 'aria-label': 'Sumber gambar' }, chip), say, kunci, hasil, lagi,
     h('p.mut.gluar', null, 'Atau cari di situs lain:'), h('div.srow.wrap', null, situs), h('p.mut', null, isPhone() ? 'Salin gambarnya di sana lalu kembali ke sini, atau unduh lalu pilih Dari perangkat. Gambar di Google biasanya ada pemiliknya, jadi periksa izin pakainya.' : 'Situsnya terbuka di jendela samping. Seret gambarnya ke sini, atau klik kanan, Salin gambar, lalu kembali ke sini. Gambar di Google biasanya ada pemiliknya, jadi periksa izin pakainya.'),
     h('div.srow.wrap', null, tempel, h('button.b', { type: 'button', onclick: async () => { const f = (await pickFiles('image/png,image/jpeg,image/webp,image/gif'))?.[0]; if (f) pakai(f).catch((x) => { say.textContent = x.message; }); } }, icon('upload', 15), 'Dari perangkat')));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); muat(); } });

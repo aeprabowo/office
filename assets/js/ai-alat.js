@@ -210,8 +210,10 @@ async function balas(messages, { tools, max = 4096, signal } = {}, host = {}) {
     let i = msgs.length; while (i && msgs[i - 1].role === 'tool') i--;
     if (i < msgs.length && msgs[i - 1]?.tool_calls) { const t = S.tutup.get(msgs[i - 1].tool_calls.at(-1).id); if (t && msgs.slice(i).length === msgs[i - 1].tool_calls.length && !msgs.slice(i).some((m) => GAGAL.test(teksDari(m.content)))) return { text: t, calls: [], cut: false }; }
     const B = await import('./ai-berkas.js'), milik = B.alat(host), nama = new Set(milik.map((t) => t.function.name)), all = [...defs, ...milik];
+    if (msgs.at(-1)?.role === 'user' && typeof msgs.at(-1).content === 'string') { const t = await B.gambarCepat(host, msgs.at(-1).content, signal); if (t) return { text: t, calls: [], cut: false }; }
     const full = []; for (const m of msgs) { if (m.role === 'assistant') full.push(...(S.sisip.get(kunciPesan(m)) || [])); full.push(m); }
     const p = full.find((m) => m.role === 'system'), tambah = await B.petunjuk(host); if (p) full[full.indexOf(p)] = { ...p, content: teksDari(p.content) + '\n\n' + tambah }; else full.unshift({ role: 'system', content: tambah });
+    const tanyaan = msgs.at(-1)?.role === 'user' && B.mintaGambar(teksDari(msgs.at(-1).content).replace(/^[\s\S]*(<\/\w+_state>|\n\[Request\]\n)\s*/, '')) && nama.has('create_picture'); let ditegur = false;
     const simpan = [];
     for (let putaran = 0; putaran < 14; putaran++) {
       const r = catat(await tanya(full, all, opt)), kita = r.calls.filter((c) => nama.has(c.function?.name)), mereka = r.calls.filter((c) => !nama.has(c.function?.name));
@@ -221,6 +223,8 @@ async function balas(messages, { tools, max = 4096, signal } = {}, host = {}) {
         full.push(...x); simpan.push(...x);
         if (!mereka.length) { if (r.done && !x.some((m) => m.role === 'tool' && GAGAL.test(m.content)) || akhir) { const t = r.done || akhir; S.sisip.set('t:' + t.trim().slice(0, 200), simpan); return { text: t, calls: [], cut: false }; } continue; }
       }
+      // diminta gambar tetapi hanya dijawab dengan kata-kata: AI diingatkan sekali
+      if (tanyaan && !ditegur && !r.calls.length && !simpan.length && !/\?\s*$/.test(r.text)) { ditegur = true; full.push({ role: 'assistant', content: r.text || '-' }, { role: 'user', content: 'No picture has been added yet. Call create_picture now for the picture I asked for; choose the subject from the open file.' }); continue; }
       if (simpan.length) { S.sisip.set(mereka[0]?.id || 't:' + r.text.trim().slice(0, 200), simpan); if (S.sisip.size > 12) S.sisip.delete(S.sisip.keys().next().value); }
       if (r.done && mereka.length) S.tutup.set(mereka.at(-1).id, r.done);
       return { text: r.text, calls: mereka, cut: r.cut, anjuran: r.anjuran };

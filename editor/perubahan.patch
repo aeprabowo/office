@@ -2198,7 +2198,7 @@ index c5e95067..b3dfac2e 100644
        emit({ type: "text", text: note });
        return { stopped: false, steps };
 diff --git a/src/presentation/src/main.js b/src/presentation/src/main.js
-index 5b639d24..b6bef6e7 100644
+index 5b639d24..9b189f38 100644
 --- a/src/presentation/src/main.js
 +++ b/src/presentation/src/main.js
 @@ -5212,6 +5212,7 @@ function updateStatusBar() {
@@ -2221,7 +2221,7 @@ index 5b639d24..b6bef6e7 100644
    }
  }
  const languageName = (code = deckLanguage()) =>
-@@ -7954,6 +7955,47 @@ async function showObjects(part, ids = []) {
+@@ -7954,6 +7955,75 @@ async function showObjects(part, ids = []) {
    updateSelectionUi();
    renderInspector();
  }
@@ -2236,24 +2236,52 @@ index 5b639d24..b6bef6e7 100644
 +  const size = P.getSlideSize(doc.pres) || { width: 12192000, height: 6858000 },
 +    part = P.getSlidePartName(target),
 +    filled = P.getSlideShapes(target).length > 0,
-+    before = P.getSlideShapes(target).map((s) => P.getShapeId(s));
++    before = P.getSlideShapes(target).map((s) => P.getShapeId(s)),
++    // An empty placeholder is where the picture belongs: the selected one,
++    // then one made for pictures, then the largest.
++    chosen = new Set(selectedShapes().map(P.getShapeId)),
++    rank = (s) =>
++      chosen.has(P.getShapeId(s))
++        ? 2
++        : P.getShapePlaceholderType(s) === "pic"
++          ? 1
++          : 0,
++    [slot] = P.getSlideShapes(target)
++      .filter(
++        (s) =>
++          P.isPlaceholderEmpty(s) &&
++          !/title|sldnum|ftr|dt/i.test(P.getShapePlaceholderType(s) || ""),
++      )
++      .map((shape) => ({
++        shape,
++        bounds: P.getShapeBoundsResolved(doc.pres, shape),
++      }))
++      .filter((s) => s.bounds?.w && s.bounds?.h)
++      .sort(
++        (a, b) =>
++          rank(b.shape) - rank(a.shape) ||
++          b.bounds.w * b.bounds.h - a.bounds.w * a.bounds.h,
++      );
 +  await insertImageFile(
 +    file,
 +    {
 +      part,
-+      bounds: filled
-+        ? {
-+            x: size.width * 0.56,
-+            y: size.height * 0.24,
-+            w: size.width * 0.39,
-+            h: size.height * 0.66,
-+          }
-+        : {
-+            x: size.width * 0.1,
-+            y: size.height * 0.1,
-+            w: size.width * 0.8,
-+            h: size.height * 0.8,
-+          },
++      ...(slot && { id: P.getShapeId(slot.shape) }),
++      bounds: slot
++        ? slot.bounds
++        : filled
++          ? {
++              x: size.width * 0.56,
++              y: size.height * 0.24,
++              w: size.width * 0.39,
++              h: size.height * 0.66,
++            }
++          : {
++              x: size.width * 0.1,
++              y: size.height * 0.1,
++              w: size.width * 0.8,
++              h: size.height * 0.8,
++            },
 +    },
 +    { describe: false },
 +  );

@@ -4,7 +4,7 @@ import { h, icon, menu, dialog, toast, guard, read, get, pickFiles, createFile }
 import { baca, TERIMA } from './berkas-teks.js';
 import { slidePreview, cellPreview } from './ai-panel.js';
 import { toHtml, toNodes } from './ai-format.js';
-import { chain, nameOf } from './ai.js';
+import { chain, nameOf, one, biaya } from './ai.js';
 
 const MAKS = 5, UTUH = 3000, daftar = (host) => (host.berkas ||= []);
 const siap = (host) => daftar(host).filter((f) => f.isi);
@@ -14,8 +14,8 @@ const TEMPAT = { documents: 'Paragraph label after which it goes, e.g. "P5". Lea
 const kanvas = (host) => { try { return host.frame?.contentWindow?.ekoGambar; } catch { return null; } };
 export function alat(host) {
   const out = [];
-  if (kanvas(host)) out.push(T('create_picture', 'Put one picture (photo, illustration, logo, poster) into the open file. The app lets the user choose between an existing free picture from a search and a new one drawn by an image AI, so never say you cannot make or find pictures. Use it only when the user asks for a picture. For charts, diagrams and tables use the other commands.', {
-    description: { type: 'string', description: 'What to draw, in detail: subject, style, colours, mood. Avoid text inside the picture unless asked.' }, alt: { type: 'string', description: 'Short caption in the user\'s language.' }, search: { type: 'string', description: 'Required. 1 to 3 ENGLISH keywords for a visible thing a photo can show, never the slide title. For "Pengantar Budaya Melayu" use "Malay traditional house"; for "Kuliner khas Melayu" use "Malay food"; for "Pantai pagi" use "beach sunrise".' }, way: { type: 'string', enum: ['ask', 'draw'], description: '"draw" only when the user clearly wants a new picture drawn by AI; otherwise "ask".' }, shape: { type: 'string', enum: ['square', 'wide', 'tall'] }, place: { type: 'string', description: TEMPAT[host.app] || '' } }, ['description', 'alt', 'search']));
+  if (kanvas(host)) out.push(T('create_picture', 'Put one picture (photo, illustration, logo, poster) into the open file. The app first shows the user free pictures found with your search words, and there the user can also have an image AI draw a new one, so never say you cannot make or find pictures and never ask which of the two they want. Call it as soon as the user asks for a picture; nothing is added until you call it. For charts, diagrams and tables use the other commands.', {
+    description: { type: 'string', description: 'What to draw, in detail: subject, style, colours, mood. Avoid text inside the picture unless asked.' }, alt: { type: 'string', description: 'Short caption in the user\'s language.' }, search: { type: 'string', description: 'Required. 1 to 3 ENGLISH keywords for a visible thing a photo can show, never the slide title. For "Pengantar Budaya Melayu" use "Malay traditional house"; for "Kuliner khas Melayu" use "Malay food"; for "Pantai pagi" use "beach sunrise".' }, shape: { type: 'string', enum: ['square', 'wide', 'tall'] }, place: { type: 'string', description: TEMPAT[host.app] || '' } }, ['description', 'alt', 'search']));
   if (siap(host).length) out.push(
     T('read_file', 'Read parts of a file the user added. Read only the parts you need; at most 3 parts per call.', { file: { type: 'integer', description: 'The file number from the list of added files.' }, parts: { type: 'array', items: { type: 'integer' }, description: 'Part numbers, starting at 1.' } }, ['file', 'parts']),
     T('search_files', 'Find words in all files the user added. Returns the matching lines with their file and part.', { query: { type: 'string', description: 'One or more words to look for.' } }, ['query']));
@@ -47,21 +47,22 @@ export async function jalankan(host, nama, a, { signal } = {}) {
   if (nama === 'create_picture') {
     const d = String(a.description || a.alt || '').trim(), pasangkan = kanvas(host); if (!d) return { teks: 'Error: description is missing.' }; if (!pasangkan) return { teks: 'Error: pictures cannot be placed here.' };
     if ((host.gambarKe ||= 0) >= 4) return { teks: 'Error: at most 4 pictures per request. Tell the user; they can ask again for more.' }; host.gambarKe++;
-    const inggris = String(a.search || '').trim(); if (!inggris && a.way !== 'draw' && !host.mintaKata) { host.mintaKata = true; host.gambarKe--; return { teks: 'Error: search is missing. Call create_picture again with the same arguments plus search: 1 to 3 English keywords for a visible thing, not the title.' }; }
+    const inggris = String(a.search || '').trim(); if (!inggris && !a.cari && !host.mintaKata) { host.mintaKata = true; host.gambarKe--; return { teks: 'Error: search is missing. Call create_picture again with the same arguments plus search: 1 to 3 English keywords for a visible thing, not the title.' }; }
     const { buatGambar, pelukis, ringan } = await import('./ai-gambar.js'); let g, asal = '';
-    if (a.way !== 'draw' && !host.pilihAI || !pelukis().length) {
+    // gambar gratis selalu ditawarkan dulu; AI menggambar hanya setelah pengguna memilihnya
+    if (!host.pilihAI || !pelukis().length) {
       host.status?.('Menunggu Anda memilih gambar…'); const C = await import('./ai-cari.js');
-      const v = await C.pilihGambar({ kata: String(inggris || a.alt || d).slice(0, 80), inggris: !!inggris, untuk: String(a.alt || d).slice(0, 120), ai: pelukis().length ? 'Buat dengan AI' : '' });
+      const v = await C.pilihGambar({ kata: String(inggris || a.cari || a.alt || d).slice(0, 80), inggris: !!inggris, untuk: String(a.alt || d).slice(0, 120), saran: a.saran, ai: pelukis().length ? 'Buat dengan AI' : '' });
       if (signal?.aborted) throw Object.assign(new Error('Dibatalkan'), { cancelled: true });
-      if (!v) return { teks: 'The user declined to choose a picture. Nothing was placed. Do not ask again; finish the rest of the request.' };
+      if (!v) return { batal: true, teks: 'The user declined to choose a picture. Nothing was placed. Do not ask again; finish the rest of the request.' };
       if (v.ai) host.pilihAI = true; else { g = { blob: await ringan(v.blob) }; asal = v.g ? C.kredit(v.g) : ''; if (v.g) (host.sumber ||= []).push(`${v.g.sumber}: "${v.g.judul}" oleh ${v.g.pembuat}, ${v.g.lisensi}, ${v.g.laman}`); }
     }
     if (!g) try { g = await buatGambar(d.slice(0, 3000), { bentuk: a.shape, signal, status: host.status, izin: host.izin }); } catch (x) { if (x.cancelled) throw x; return { teks: `Error: the picture was not made. Tell the user this, in full, and do not try again: ${x.message}` }; }
     if (signal?.aborted) throw Object.assign(new Error('Dibatalkan'), { cancelled: true });
     const alt = `${String(a.alt || d).slice(0, 200)}${asal && ` (${asal})`}`, W = host.frame.contentWindow, f = new W.File([await g.blob.arrayBuffer()], `${alt.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) || 'gambar'}.${/jpeg/.test(g.blob.type) ? 'jpg' : 'png'}`, { type: g.blob.type });
     let ada; try { ada = await pasangkan(f, { alt, place: String(a.place || '').trim() }); } catch (x) { host.gambarKe = 4; console.warn('gambar', x); return { teks: `Error: the picture is ready but could not be placed. Do not try again; tell the user: ${x.message}` }; }
-    if (!g.oleh) return { teks: `${ada || 'The picture was placed.'} The user chose an existing picture${asal && `; its credit (${asal}) is in the caption or alternative text, keep it`}. Do not say it was drawn by AI.`, selesai: '' };
-    host.pelukisBayar = g.bayar; host.pelukis = g.oleh; return { teks: `${ada || 'The picture was placed.'} It was drawn by ${g.oleh}; mention that.`, selesai: '' };
+    if (!g.oleh) return { ada: true, teks: `${ada || 'The picture was placed.'} The user chose an existing picture${asal && `; its credit (${asal}) is in the caption or alternative text, keep it`}. Do not say it was drawn by AI.`, selesai: '' };
+    host.pelukisBayar = g.bayar; host.pelukis = g.oleh; return { ada: true, teks: `${ada || 'The picture was placed.'} It was drawn by ${g.oleh}; mention that.`, selesai: '' };
   }
   return { teks: `Error: unknown command ${nama}.` };
 }
@@ -142,4 +143,44 @@ export function pasang(host, frame, pilihDariEko) {
   d.addEventListener('submit', terkirim, true); d.addEventListener('keydown', terkirim, true);
   // file yang diseret ke panel ikut ditambahkan; gambar dibiarkan untuk editor
   d.addEventListener('drop', (e) => { if (!e.target.closest?.('.ai-panel, .as-pane')) return; const l = [...(e.dataTransfer?.files || [])], x = l.filter((f) => TERIMA.some((t) => f.name.toLowerCase().endsWith(t))); if (!x.length || x.length !== l.length) return; e.preventDefault(); e.stopImmediatePropagation(); tambah(host, x.map((f) => ({ nama: f.name, blob: async () => f })), gambar); }, true);
+}
+
+/* ---------- permintaan gambar yang jelas: jendela pilihan langsung terbuka, tanpa menunggu AI ---------- */
+const GAMBAR = /\b(gambar|foto|ilustrasi|image|picture|photo)(nya)?\b/i, SURUH = /\b((di)?(tambah|sisip|masuk|letak|lengkap)(kan|i)?|carikan?|cari|buat(kan)?|beri(kan)?|kasih|pasang(kan)?|taruh|ambil(kan)?|minta|perlu|butuh|insert|add|find|put|create|make)\b/i;
+/** Pesan pengguna meminta sebuah gambar ditambahkan (bukan grafik, dan bukan mengubah gambar yang sudah ada). */
+export const mintaGambar = (t) => GAMBAR.test(t) && SURUH.test(t) && !/\b(hapus|ganti|ubah|pindah\w*|perbesar|perkecil|geser|putar|potong|jelaskan|grafik|chart|diagram|bagan|tabel|table|kotak|lingkaran|panah|garis|smartart|delete|remove|replace|resize|keterangan|caption|jangan|tanpa)\b/i.test(t);
+/** Yang perlu dipikirkan AI dulu: beberapa gambar, tugas lain dalam pesan yang sama, atau letak tertentu. */
+const RUMIT = /\b(semua|setiap|tiap|seluruh|masing|beberapa|sebuah slide|slide baru|dua|tiga|empat|lima|\d+ (gambar|foto|ilustrasi)|lalu|kemudian|serta|juga|dan|and|sambil|ringkas\w*|warna\w*|teks|paragraf|tulis\w*|isi|poin|kiri|kanan|atas|bawah|pojok|sudut|latar|background|setelah|sebelum|akhir|awal|all|every|each|then|left|right|above|below)\b/i;
+const BUANG = /\b(tolong|coba|mohon|bisa|saya|aku|kamu|ini|itu|sebuah|satu|yang|dan|sesuai|cocok|tepat|relevan|menarik|bagus|bebas|gratis|baru|dengan|berdasarkan|menurut|untuk|tentang|mengenai|terkait|pada|ke|di|dalam|dari|sini|placeholder|tempat|kosong|judul(nya)?|topik(nya)?|tema(nya)?|slide(nya)?|halaman|lembar|sel|dokumen(nya)?|spreadsheet|presentasi(nya)?|file|kursor|internet|google|ai|please|a|an|the|this|to|on|in|of|for|slides?|title|matching|suitable)\b/gi;
+/** {kata, untuk, place, judul} bila gambarnya bisa langsung dicarikan, atau null. */
+export function gambarLangsung(isi, app) {
+  const m = /^(?:<(\w+_state)>[\s\S]*<\/\1>|\[Document now\][\s\S]*\n\[Request\]\n)\s*/.exec(isi), keadaan = m?.[0] || '', t = isi.slice(keadaan.length).trim();
+  if (t.length > 160 || /[\n;]/.test(t) || !mintaGambar(t) || RUMIT.test(t) || !['presentation', 'documents', 'spreadsheet'].includes(app)) return null;
+  const nomor = [...t.matchAll(/\bslide\s*(?:ke\s*-?\s*|nomor\s*)?(\d+)/gi)].map((x) => x[1]), sel = app === 'spreadsheet' ? t.match(/\b[A-Z]{1,2}[1-9]\d{0,4}\b/gi) || [] : []; if (nomor.length > 1 || sel.length > 1 || /\d\s*(-|,|dan|sampai|and|to)\s*\d/i.test(t)) return null;
+  const kata = t.replace(/\bslide\s*(ke\s*-?\s*|nomor\s*)?\d+/gi, ' ').replace(sel[0] || /$^/, ' ').replace(new RegExp(GAMBAR, 'gi'), ' ').replace(new RegExp(SURUH, 'gi'), ' ').replace(BUANG, ' ').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim(), letak = nomor[0] || sel[0]?.toUpperCase() || '';
+  if (kata) return kata.split(' ').length > 6 ? null : { kata, untuk: kata, place: letak };
+  if (app !== 'presentation') return null;
+  const n = letak || /The user is on slide (\d+)/.exec(keadaan)?.[1], judul = n && new RegExp(`^${n}\\. (.+?)( \\[hidden\\])?$`, 'm').exec(keadaan)?.[1];
+  return judul && judul !== '(no text)' ? { kata: judul.replace(/…$/, ''), untuk: judul, place: n, judul: true } : null;
+}
+/** Kata pencarian bahasa Inggris dari AI gratis, menyusul di jendela yang sudah terbuka. Gagal pun tidak mengganggu. */
+async function saranKata(x, signal) {
+  const e = chain()[0]; if (!e || e.p === 'chat' || biaya(e) === 2) return [];
+  const r = await one(e, [{ role: 'user', content: `Give 3 different search phrases for a stock photo site, for a picture that fits ${x.judul ? 'a slide titled' : 'this'}: "${x.untuk}". Each phrase: 1 to 3 English words naming a visible thing. Answer only with the phrases, separated by semicolons.` }], { signal, max: 900, tries: 1 });
+  return [...new Set(r.text.replace(/["*.\n]+/g, ';').split(';').map((s) => s.replace(/^\s*(\d+[).]|-)\s*/, '').trim()).filter((s) => s && s.length < 40 && s.split(' ').length < 5))].slice(0, 3);
+}
+/** Tambahkan satu gambar tanpa bertanya ke AI. Hasilnya kalimat untuk pengguna, atau null bila AI yang harus mengerjakan. */
+export async function gambarCepat(host, isi, signal) {
+  if (!kanvas(host)) return null; const t = isi.replace(/^[\s\S]*(<\/\w+_state>|\n\[Request\]\n)\s*/, '').trim(), tunda = host.gambarTunda; host.gambarTunda = null;
+  let x = gambarLangsung(isi, host.app);
+  // jawaban setelah jendela ditutup tanpa memilih: "buat dengan AI"
+  if (tunda && t.length < 60 && /\b(dengan|pakai|oleh|with|by) ai\b|^(ya|iya|oke|boleh)\W*$/i.test(t) && (!x || /^(ya|iya|)$/i.test(x.kata) || x.judul)) { x = tunda; host.pilihAI = true; }
+  if (!x) return null;
+  const ac = new AbortController(), batal = () => ac.abort(); signal?.addEventListener('abort', batal, { once: true });
+  try {
+    const h = await jalankan(host, 'create_picture', { description: x.judul ? `An illustration that fits a presentation slide titled "${x.untuk}". Clean and modern, no text inside the picture.` : `${x.untuk}. No text inside the picture.`, alt: x.untuk, cari: x.kata, place: x.place, shape: 'square', saran: host.pilihAI ? null : saranKata(x, ac.signal).catch(() => []) }, { signal });
+    if (h.ada) return `Gambar untuk **${x.untuk}** sudah ditambahkan${host.app === 'presentation' && x.place ? ` di slide ${x.place}` : ''}.`;
+    if (h.batal) { host.gambarTunda = x; return 'Belum ada gambar yang ditambahkan, karena tidak ada yang dipilih. Tulis "buat dengan AI" bila ingin AI yang menggambarnya, atau sebutkan gambar yang dicari.'; }
+    return h.teks.replace(/^Error: (the picture was not made[^:]*: |the picture is ready[^:]*: )?/, '');
+  } finally { ac.abort(); signal?.removeEventListener('abort', batal); }
 }

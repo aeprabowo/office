@@ -1,7 +1,7 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 76, name: '4.26' };
+const VERSI = { code: 77, name: '4.27' };
 const ISI = {
   '.': '6d13ee83348dadb3',
   'lembar.html': 'd333f04619ec8fae',
@@ -9,9 +9,9 @@ const ISI = {
   'assets/css/meja.css': '5f740c6291fe3c2c',
   'assets/img/ikon.svg': '7ddddb474e5f12e0',
   'assets/img/ikon-192.png': 'b41f3baa334fa982',
-  'assets/js/ai-alat.js': '073efe2100a26474',
-  'assets/js/ai-berkas.js': 'e5b17b7c29fc0c54',
-  'assets/js/ai-cari.js': '63a3f5cd40c81eaa',
+  'assets/js/ai-alat.js': 'e5438db5b30759c4',
+  'assets/js/ai-berkas.js': '9cce9655594cf93b',
+  'assets/js/ai-cari.js': '30ac37928834f8e3',
   'assets/js/ai-format.js': 'b469024fba057868',
   'assets/js/ai-gambar.js': '11ff6033bc479139',
   'assets/js/ai-panel.js': '0dc1452bcd38c03e',
@@ -32,7 +32,7 @@ const ISI = {
   'assets/js/catatan.js': '7324d7c4cff1f8a1',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': 'd0a1892d2359a6ae',
+  'assets/js/core.js': '58be398a2454d797',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
   'assets/js/donasi.js': '14a3562f627a83ec',
@@ -104,7 +104,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = '2f84dec7bc9e4add', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = 'df3814f5cc4011db', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
