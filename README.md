@@ -1,13 +1,7 @@
+https://office.andrieko.my.id
+
 # ekoffice
-
 Ruang kerja kantor di browser: file, dokumen, spreadsheet, presentasi, editor PDF, papan tulis, ebook, dan asisten AI. Tanpa login. Data tersimpan di browser tiap perangkat dan bisa dipindahkan ke komputer atau HP lain.
-
-## Memasang
-
-1. Taruh folder ini di `C:\xampp\htdocs\office`.
-2. Jalankan **Apache** di XAMPP Control Panel. MySQL tidak diperlukan.
-3. Buka <http://localhost/office/>.
-4. Klik ikon HP di bilah atas untuk mendapatkan kode QR yang dibuka dari HP (WiFi yang sama).
 
 ## Asisten AI di editor
 
@@ -22,27 +16,6 @@ Asisten di Dokumen, Spreadsheet, Presentasi, dan Papan tulis mengubah file yang 
 - **Biaya**: AI gratis didahulukan. AI berbayar baru dianjurkan bila yang gratis tidak bisa, dan dipakai setelah pengguna menyetujuinya, sekali atau seterusnya. Izinnya bisa dibatalkan di Pengaturan > AI > Biaya dan izin. ekoffice tidak bisa memeriksa apakah penagihan aktif di sebuah key, jadi layanan yang punya paket gratis dianggap gratis kecuali ditandai berbayar.
 - **Mencari gambar** (`assets/js/ai-cari.js`): saat diminta gambar, pengguna bisa memilih gambar berlisensi bebas dari Wikimedia Commons dan Flickr (lewat Openverse, 10 pencarian per hari), dari Pexels, Pixabay, atau Unsplash dengan key gratis milik pengguna (disimpan di browser), menyeret atau menyalin gambar dari Google Gambar, Burst, Pixnio, atau Free-Images, atau membuatnya dengan AI. Pencarian dikirim langsung dari browser ke layanan yang dipilih.
 - `assets/js/ai-alat.js` menjalankan perintah AI dengan dua cara: fitur tools bila didukung, atau perintah tertulis di jawaban untuk Expert, model kecil, dan Mode Chat.
-
-## Memasang di hosting (Hostinger atau lainnya)
-
-1. Di hPanel buka **File Manager**, lalu masuk ke `public_html` (atau buat folder di dalamnya, misalnya `public_html/office`).
-2. Unggah `ekoffice-4.11-hosting.zip`, klik kanan, pilih **Extract** ke folder itu. Pastikan `index.html` dan `.htaccess` langsung ada di folder tersebut.
-3. Aktifkan SSL di hPanel, lalu buka alamatnya dengan `https://`. Tanpa https, ekoffice tidak bisa dipasang sebagai aplikasi dan tidak bisa dibuka saat offline.
-
-### Bersambung dengan GitHub
-
-Isi repo langsung bisa dijalankan, tanpa proses build di server.
-
-1. Siapkan domain atau subdomain yang masih kosong untuk ekoffice. **File yang tidak ada di repo akan dihapus dari folder tujuan**, jadi jangan arahkan ke folder yang berisi situs lain.
-2. Di hPanel buka situs itu, lalu **Advanced > Git**, klik **Connect with GitHub**, dan izinkan repo ekoffice.
-3. Pilih cabang `main`, source directory `./`, dan root directory folder situs tadi. Klik **Deploy**, lalu aktifkan SSL.
-4. Setelah itu setiap perubahan di cabang `main` terpasang otomatis (Auto-deployment).
-
-Data pengguna aman saat diperbarui, karena tersimpan di perangkat masing-masing. Hanya kiriman Pindah data yang sedang berjalan yang bisa terputus. Kunci tanda tangan Android dan token tidak boleh masuk repo.
-
-Semua alamat di dalam aplikasi relatif, jadi folder ini bisa dipindah ke domain atau subfolder mana pun tanpa mengubah apa-apa.
-
-**Ganti alamat web:** data tersimpan per alamat. Pilihan "Pindah ke alamat web baru" di jendela Pindah data hanya tampil bagi pengelola yang sedang masuk di `kelola.php`. Saat benar-benar pindah, nyalakan "Tampilkan untuk semua pengguna" di `kelola.php` pada alamat lama, lalu setiap pengguna membuka alamat lama > Pindah data > Pindah ke alamat web baru. Lakukan di setiap perangkat, sebelum alamat lama dimatikan.
 
 ## Folder asli komputer dan HP
 
@@ -59,23 +32,6 @@ Tiap pengguna bisa mengganti warna tema, nama aplikasi, dan ikon di perangkatnya
 
 - **Komputer dan browser HP**: nama dan ikon pilihan ikut dipakai saat aplikasi dipasang. Yang sudah terpasang perlu dicopot lalu dipasang lagi.
 - **Aplikasi Android**: nama dan ikon di daftar aplikasi dikunci Android. Tombol **Taruh di layar utama** membuat pintasan dengan nama dan ikon pilihan (Android 8 ke atas).
-
-## Iklan dan sponsor
-
-Pemilik situs bisa memasang empat jenis iklan di semua perangkat, diatur di `https://alamat-anda/kelola.php`. Tiap jenis berdiri sendiri: punya pengiklan, tautan, tanggal mulai dan selesai, dan laporan sendiri.
-
-- **Logo aplikasi** dan **nama aplikasi** diganti sementara, lalu kembali sendiri.
-- **Tulisan berjalan** di bilah atas (di HP: di beranda, di bawah nama aplikasi). Berhenti bergerak selama pengguna mengetik, dan tidak bergerak bila perangkat diatur untuk mengurangi gerakan.
-- **Kartu iklan** di layar utama, berisi gambar, GIF, WebP bergerak (paling besar 3 MB), atau video MP4/WebM (paling lama 30 detik dan 5 MB). Video diputar tanpa suara paling banyak tiga kali, dan berhenti saat tidak terlihat. Saat perangkat memakai data seluler, yang tampil gambar diam sampai tombol putar ditekan. Berkasnya ada di `data/kampanye/media` di server.
-
-Mengaktifkan, sekali saja: di File Manager hPanel, buka folder `data`, buat file `kelola.config.php` dengan isi seperti `kelola.config.contoh.php`, lalu isi kata sandi (paling sedikit 12 huruf). Folder `data` tidak bisa dibuka dari browser dan tidak ikut ke GitHub.
-
-- Jadwal dibaca dari `kampanye.php` dan disimpan di perangkat, jadi mulai dan selesai sesuai tanggal walaupun tanpa internet (`assets/js/kampanye.js`). Aplikasi HP dan localhost membaca dari `SITUS`.
-- Nama dan logo sementara menutupi pilihan pengguna di Personalisasi. Setelah selesai, pilihan pengguna dipakai lagi.
-- Yang berganti adalah tampilan di dalam ekoffice. Nama dan ikon di daftar aplikasi HP dikunci Android. Di komputer, Chrome dan Edge meminta persetujuan tiap pengguna untuk mengganti nama atau ikon aplikasi terpasang, jadi logo dan nama sementara sengaja tidak menyentuhnya supaya tidak tertinggal setelah masanya habis.
-- Statistik: jumlah tayang, klik, dan perangkat per hari ada di tombol **Laporan** pada tiap iklan, bisa dicetak atau diunduh sebagai CSV. Perangkat hanya mengirim angka, tanpa identitas. Server membatasi hitungan per kiriman dan per alamat internet, dan tidak menyimpan alamat internet aslinya. Catatannya ada di `data/kampanye/statistik` di server, tidak ikut ke GitHub.
-- Jumlah pengguna: `kelola.php` menampilkan perangkat aktif per hari dan per bulan, menurut jenisnya (`data/kampanye/statistik/pakai.json`). Yang dihitung perangkat, bukan orang. Perangkat sendiri yang tahu apakah ini pertama kalinya di hari atau bulan itu, jadi tidak ada nomor pengenal yang dikirim. Pengguna bisa mematikannya di Pengaturan > Penyimpanan.
-- Iklan hanya berisi gambar, teks, dan tautan https. Tidak ada skrip dari pengiklan. Letaknya di layar utama, tidak menutupi dokumen. Pengguna bisa menutup satu iklan sampai besok.
 
 ## Kerja bersama
 
@@ -102,10 +58,6 @@ Tanpa pendaftaran dan tanpa kunci API. Pengiriman ke cloud dikerjakan aplikasi c
 - File `.gdoc`, `.gsheet`, dan `.gslides` di komputer hanya tautan, jadi harus diunduh dulu sebagai file Office.
 - Bila file asli sudah diubah dari tempat lain, ekoffice tidak menimpanya.
 
-### Membangun ekoffice.apk
-
-`alat-build/android/bangun.sh` (Ubuntu, paket yang dibutuhkan tertulis di dalamnya). Naikkan `versionCode` di `AndroidManifest.xml` setiap versi. Kunci tanda tangan **tidak** ada di folder ini dan tidak boleh ikut ke GitHub. Simpan baik-baik: tanpa kunci yang sama, HP menolak pembaruan aplikasi.
-
 ### Pembaruan otomatis di HP
 
 Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `SITUS` di `assets/js/core.js`, bisa diganti pengguna di Pengaturan > Aplikasi). Bila `code` di sana lebih besar, `ekoffice.apk` dari alamat yang sama diunduh, dicocokkan dengan `sha256`, lalu dipasang. `versi.json` dibuat oleh `bangun.sh`, jadi **selalu unggah `ekoffice.apk` dan `versi.json` bersamaan**.
@@ -113,8 +65,6 @@ Aplikasi Android memeriksa `versi.json` di alamat web ekoffice (bawaan: `SITUS` 
 Di komputer (browser atau aplikasi yang dipasang dari Chrome/Edge), `sw.js` memeriksa versi baru saat dibuka, saat kembali ke jendela, dan tiap 30 menit. Semua berkas diunduh dan dicocokkan sidiknya dulu, lalu dipakai sekaligus: otomatis bila tidak ada jendela terbuka, atau lewat tombol **Perbarui** (dokumen disimpan dan dibuka lagi). Tidak perlu copot-pasang.
 
 **Penting:** setelah mengubah berkas apa pun, jalankan `node alat-build/versi.mjs` (sudah termasuk di `bangun.sh`). Tanpa itu, komputer yang sudah memakai ekoffice tidak melihat perubahannya.
-
-Pindah alamat web: di alamat lama, biarkan `versi.json` berisi `{"pindah":"https://alamat-baru/"}` supaya HP yang sudah terpasang mengikuti ke alamat baru.
 
 ## Lokasi penyimpanan
 
@@ -173,18 +123,6 @@ File tanpa akhiran nama (atau akhirannya tidak dikenal) dikenali dari isinya ole
 - PDF dan DJVU hasil pindaian tanpa teks perlu dibaca dulu dengan Pindai & OCR.
 - Pustaka: `alat-build/mobi.js` (foliate-js, MIT), `alat-build/djvu` (DjVu.js, GPL-2.0 atau lebih baru, berjalan sebagai worker terpisah), libarchive.js (MIT) dengan libarchive (BSD).
 
-## Donasi
-
-Menu Donasi menampilkan halaman tentang ekoffice; isinya ada di `assets/js/donasi.js`. Tombol **Donasi sekarang** menampilkan QRIS dan rekening langsung di ekoffice (`assets/js/bayar.js`), lewat `payhub.php` di server.
-
-Mengaktifkan pembayaran langsung, sekali saja:
-
-1. Di panel PayHub, buka **Website** lalu tambah website `ekoffice`. Isi Callback URL dengan `https://alamat-anda/payhub-callback.php`.
-2. Di File Manager hPanel, salin `payhub.config.contoh.php` menjadi `payhub.config.php` di folder yang sama, lalu isi key dan secret dari panel itu.
-3. Tekan **Uji callback** di panel PayHub.
-
-`payhub.config.php` hanya boleh ada di server. File itu ada di `.gitignore`, dan tidak ikut ke browser maupun APK. Tanpa file itu, tombol donasi membuka halaman PayHub seperti biasa (alamatnya di `donasi.js`, `frame-src` pada `index.html`, dan `sed` di `alat-build/android/bangun.sh`). Aplikasi HP dan localhost memakai server di `SITUS` (`assets/js/core.js`).
-
 ## Data
 
 - File ada di IndexedDB browser, bukan di folder ini. Memperbarui atau menghapus folder ini tidak menghapus file pengguna.
@@ -194,7 +132,7 @@ Mengaktifkan pembayaran langsung, sekali saja:
 ## Pindah data
 
 - **Kirim langsung**: pengirim mendapat kode 12 karakter dan QR. Paket dititipkan sementara di folder `data` server, dihapus setelah diterima atau setelah satu jam (saat ada pengiriman berikutnya).
-- **File .aep**: bisa dipindahkan lewat flashdisk atau pesan, tanpa server. File `.meja` dari versi lama tetap bisa diterima. Ekstensi `.aep` juga dipakai Adobe After Effects; bila keduanya terpasang, Windows memakai aplikasi yang dipilih sebagai default.
+- **File .aep**: bisa dipindahkan lewat flashdisk atau pesan, tanpa server. 
 - Data digabung, tidak menimpa. Bila satu file berubah di dua perangkat, yang terbaru dipakai dan yang lain masuk Riwayat versi.
 
 Lewat http biasa, isi kiriman tidak dienkripsi di jaringan. Pakai HTTPS bila aplikasi dibuka lewat internet.
