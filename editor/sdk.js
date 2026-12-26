@@ -8,6 +8,7 @@
   if (!host) { location.replace(new URL('../../', document.baseURI)); return; }
   host.hias?.(document); // warna pilihan pengguna
   host.equip?.(window); // aplikasi Android: unduhan dan cetak lewat aplikasi
+  if (host.sisipGambar) window.ekoPilihGambar = () => host.sisipGambar(); // dipanggil dari menu gambar tiap editor
   // Di http biasa (HP lewat WiFi) browser tidak menyediakan randomUUID
   if (!crypto.randomUUID) crypto.randomUUID = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); };
   // Tema mengikuti ekoffice, sampai diubah sendiri di dalam editor
@@ -118,6 +119,14 @@
     i.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(g.blob); }); await i.decode(); return i;
   }
 
+  // Editor foto menampilkan sendiri kemajuan AI di panel asistennya
+  if (/\/foto\//.test(location.pathname)) host.status = (t) => dispatchEvent(new CustomEvent('eko-ai-status', { detail: t || '' }));
+  /** Pengguna memilih gambar bebas pakai, atau AI yang menggambarnya. Hasilnya Blob, atau undefined bila dibatalkan. */
+  async function pickImage({ search = '', description = '', ratio, signal } = {}) {
+    const v = await host.pilihGambar({ kata: search.slice(0, 80), inggris: true, untuk: description.slice(0, 120), perintah: description, rasio: ratio });
+    return signal?.aborted ? undefined : v?.blob;
+  }
+
   /** Video, suara, dan teks dari suara. Hasilnya berupa alamat sementara, seperti SDK Puter. */
   const sumber = (b) => ({ src: URL.createObjectURL(b), dataset: { mimeType: b.type }, getAttribute: () => null });
   const bidang = (x) => (x instanceof Blob ? dataURL(x) : x);
@@ -182,7 +191,7 @@
   const user = { username: host.user, uuid: 'lokal', email: '', email_confirmed: true, is_temp: false };
   window.puter = {
     env: 'app', appID: 'ekoffice', auth: { isSignedIn: () => !wb || masuk, signIn: async () => (masuk = true), signOut() { masuk = false; }, getUser: async () => ({ ...user, uuid: await siapa() }), getProfilePicture: async () => null },
-    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat, txt2img, txt2vid, txt2speech, speech2txt, videographers: () => host.videoAda || [], painters: () => host.pelukisAda || [] }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
+    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat, pickImage, txt2img, txt2vid, txt2speech, speech2txt, videographers: () => host.videoAda || [], painters: () => host.pelukisAda || [] }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
     ui: {
       setWindowTitle: async (t) => host.title(t),
       onLaunchedWithItems(f) { if (host.items?.length) { const l = host.items; host.items = null; f(l); } },

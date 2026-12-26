@@ -45,7 +45,7 @@ export function chain() {
   if (chat) return [chat];
   return gratisDulu([...(c.expert && !c.skip ? [{ ...EXPERT, k: c.expert, m: c.model }] : []), ...on].map(lengkap));
 }
-const lengkap = (e) => ({ ...e, url: e.url || PROVIDERS[e.p]?.url || '' });
+export const lengkap = (e) => ({ ...e, url: e.url || PROVIDERS[e.p]?.url || '' });
 
 /* ---------- biaya dan izin ---------- */
 // ekoffice tidak bisa mengetahui apakah penagihan aktif di sebuah key. Layanan yang punya paket gratis dianggap gratis
@@ -244,6 +244,13 @@ export const alasanTeks = (coba) => (coba.length ? `${coba.join(', ')} sudah dic
 /** Ditambahkan bila semua yang gratis gagal dan belum ada AI berbayar di Pengaturan. */
 export const anjuran = (l) => (l.some((e) => biaya(e) === 2) ? '' : 'Anjuran: tambahkan AI lain di Pengaturan, bagian AI. AI berbayar biasanya lebih mampu untuk permintaan yang berat.');
 /** Tanyakan ke AI. messages berformat OpenAI (isi teks). Hasil: {text, by, model, cut}. */
+/** Satu AI diberi waktu terbatas, supaya yang diam tidak menahan pengguna dan giliran pindah ke AI berikutnya. */
+export async function berbatas(e, detik, signal, kerja) {
+  if (e.p === 'chat') return kerja(signal);
+  const ac = new AbortController(), batal = () => ac.abort(); let habis = false; if (signal?.aborted) batal(); signal?.addEventListener('abort', batal);
+  const t = setTimeout(() => { habis = true; ac.abort(); }, detik * 1000);
+  try { return await kerja(ac.signal); } catch (x) { if (habis && !signal?.aborted) throw new Error(`⏱️ ${nameOf(e)} tidak selesai menjawab dalam ${detik} detik.`); throw x; } finally { clearTimeout(t); signal?.removeEventListener('abort', batal); }
+}
 export async function ask(messages, opt = {}) {
   const list = chain();
   if (!list.length) throw new Error('AI belum diatur. Isi token Expert atau pilih AI lain di Pengaturan, bagian AI.');
@@ -251,8 +258,9 @@ export async function ask(messages, opt = {}) {
   const notes = [], izin = opt.izin || {}, coba = [];
   for (const e of urutkan(list)) try {
     if (!await minta(e, { izin, alasan: alasanTeks(coba), model: e.m, signal: opt.signal })) { if (!notes.includes(DITOLAK)) notes.push(DITOLAK); continue; }
-    coba.push(nameOf(e)); return await one(e, messages, { ...opt, patient: !list.some((x) => x !== e && boleh(x, 'teks', izin)) });
-  } catch (x) { if (x.cancelled) throw x; lelah(e); notes.push(x.message); }
+    coba.push(nameOf(e)); const patient = !list.some((x) => x !== e && boleh(x, 'teks', izin));
+    return await berbatas(e, patient ? 240 : 90, opt.signal, (signal) => one(e, messages, { ...opt, signal, patient }));
+  } catch (x) { if (x.cancelled) throw x; lelah(e); notes.push(x.message); if (e !== list.at(-1)) opt.onstatus?.(`${nameOf(e)} gagal, mencoba AI berikutnya…`); }
   throw new Error([notes.length > 1 ? `Semua AI yang dicoba gagal:\n${notes.map((n) => '• ' + n).join('\n')}` : notes[0], anjuran(list)].filter(Boolean).join('\n'));
 }
 /** Uji satu penyedia. */

@@ -186,3 +186,7 @@ export function printSheet(b, id, name) {
   const land = W > 720, fit = Math.min(1, (land ? 1040 : 700) / W);
   printHTML(name, `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:12mm}body{margin:0;font:10pt Arial,sans-serif;zoom:${fit};-webkit-print-color-adjust:exact;print-color-adjust:exact}table{border-collapse:collapse;table-layout:fixed}td{padding:2px 4px;overflow:hidden}tr{break-inside:avoid}`, t);
 }
+
+const typed = (x) => (typeof x === 'number' ? { v: x, t: 2 } : typeof x === 'boolean' ? { v: x ? 1 : 0, t: 3 } : x[0] === '=' ? { f: x } : { v: x, t: 1 });
+/** Baris dari AI menjadi isi sel. null berarti sel dibiarkan. */
+export const cellData = (rows, start = { r: 0, c: 0 }) => Object.fromEntries(rows.map((r, i) => [start.r + i, Object.fromEntries(r.map((x, j) => [start.c + j, x]).filter(([, x]) => x != null).map(([j, x]) => [j, typed(x)]))]));

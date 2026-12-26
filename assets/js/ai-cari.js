@@ -1,7 +1,9 @@
 // Mencari gambar yang sudah ada, sebagai pilihan selain menggambar dengan AI.
 // Sumber utamanya Wikimedia Commons (dibantu Wikipedia untuk kata Indonesia), tambahannya foto Flickr lewat Openverse. Semua berlisensi bebas dan tanpa akun. Pexels, Pixabay, dan Unsplash memakai key gratis milik pengguna.
 // Google tidak menyediakan pencarian gambar untuk aplikasi lain, jadi dan menolak tampil di dalam halaman lain. Google Gambar dibuka di jendela samping, lalu gambarnya diseret atau disalin.
-import { config, saveConfig } from './ai.js';
+import { config, saveConfig, nameOf, biaya } from './ai.js';
+import { buatGambar, siapGambar, bisaGambar } from './ai-gambar.js';
+import { bukaGenerator, terimaKe, titipan } from './perchance.js';
 import { h, icon, dialog, toast, pickFiles, isPhone } from './core.js';
 
 const DASAR = 'https://commons.wikimedia.org/w/', API = DASAR + 'api.php', JENIS = /^image\/(jpeg|png|webp|gif|svg\+xml|tiff)$/;
@@ -115,8 +117,12 @@ export const kredit = (g) => `${g.pembuat}, ${g.lisensi}${g.lisensi.endsWith(g.s
 const ambilSatu = async (url) => { const r = await fetch(url, { credentials: 'omit' }), b = await r.blob(); if (!r.ok || !/^image\//.test(b.type)) throw new Error('bukan gambar'); return b; };
 const ambil = async (g) => { for (const u of [g.besar, ...(g.cadangan || [])]) try { return await ambilSatu(u); } catch (x) { console.info('gambar', x.message); } throw new Error('Gambar itu tidak bisa diunduh. Pilih yang lain, atau periksa sambungan.'); };
 
-/** Jendela pilihan. Hasil: {ai: true}, {blob, g} dari Commons, {blob} dari pengguna, atau undefined bila dibatalkan. */
-export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false, saran } = {}) {
+/** Penyedia yang bisa menggambar bila key-nya diisi, dan keterangan biayanya. */
+const PELUKIS = ['cloudflare', 'puter', 'gemini', 'openai', 'openrouter', 'xai'], TARIF = { cloudflare: 'Jatah gratis tiap hari', puter: 'Jatah gratis kecil tiap bulan', gemini: 'Berbayar', openai: 'Berbayar', openrouter: 'Umumnya berbayar', xai: 'Berbayar' };
+const tarif = (e) => (TARIF[e.p] ? (biaya(e, 'gambar') === 2 && /^Jatah/.test(TARIF[e.p]) ? 'Berbayar' : TARIF[e.p]) : 'Gratis, bila modelnya bisa menggambar');
+/** Jendela pilihan. Hasil: {blob, g} dari sumber foto, {blob} dari pengguna, {blob, oleh, p, bayar, kata} dari AI, atau undefined bila dibatalkan. app, bentuk, rasio: supaya gambarnya dibuat dengan bentuk yang cocok.
+ * perintah: kalimat lengkap untuk AI, dipakai selama pengguna tidak mengubah tulisannya. */
+export function pilihGambar({ kata = '', untuk = '', perintah = '', inggris = false, saran, app, bentuk, rasio, izin = {} } = {}) {
   const input = h('input.f', { value: kata, 'aria-label': 'Cari gambar', placeholder: 'Misalnya: pantai saat matahari terbit', enterKeyHint: 'search' }), hasil = h('div.gcari', { role: 'group', 'aria-label': 'Hasil pencarian' }), say = h('p.mut', { role: 'status' }), lagi = h('button.b', { type: 'button', hidden: true, onclick: () => muat(true) }, 'Tampilkan lagi');
   const PETUNJUK = 'Gambar bebas pakai. Klik satu untuk memilih, klik dua kali untuk langsung memakainya.', NAMA = { wikimedia: 'Wikimedia', flickr: 'Flickr', ...Object.fromEntries(Object.entries(FOTO).map(([k, x]) => [k, x.label])) };
   let sumber = config().sumberFoto, kataInggris = new Set(inggris ? [kata] : []), ac, lanjut, dipilih, keLuar = false, salinan = ''; if (!NAMA[sumber] || (FOTO[sumber] && !kunciFoto()[sumber])) sumber = 'wikimedia';
@@ -129,7 +135,7 @@ export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false, s
   }, href: f('') }, icon('external-link', 15), l));
   const tutup = (v) => badan.closest('form').done(v), langsung = () => badan.closest('form').requestSubmit();
   const pakai = async (blob) => { if (!/^image\/(png|jpeg|webp|gif)$/.test(blob?.type || '')) throw new Error('Yang dipilih bukan gambar.'); tutup({ blob }); };
-  const tekan = (b) => { hasil.querySelectorAll('[aria-pressed="true"]').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); };
+  const tekan = (b) => { badan.querySelectorAll('.gsatu[aria-pressed="true"]').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); };
   const luar = (u, t) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t);
   const kartu = (g) => { const b = h('button.gsatu', { type: 'button', 'aria-pressed': 'false', title: `${g.judul} · ${kredit(g)}`, onclick: () => { tekan(b); dipilih = g; say.replaceChildren(`${g.judul} · oleh `, g.profil ? luar(g.profil, g.pembuat) : g.pembuat, ` · ${g.lisensi} · `, luar(g.laman, `lihat di ${g.sumber}`)); }, ondblclick: langsung }, h('img', { src: g.kecil, alt: g.judul, loading: 'lazy' }), h('small', null, `${g.pembuat} · ${g.lisensi}`)); return b; };
   /** Fungsi yang memberi halaman berikutnya dari satu sumber. */
@@ -177,13 +183,51 @@ export function pilihGambar({ kata = '', untuk = '', ai = '', inggris = false, s
     catch { say.textContent = 'Browser tidak mengizinkan. Tekan Ctrl+V di jendela ini, atau pakai Dari perangkat.'; }
   } }, icon('clipboard-paste', 15), 'Tempel gambar');
   const usul = h('div.srow.wrap.gsaran', { hidden: true }); saran?.then((l) => { if (!l?.length || !badan.isConnected) return; l.forEach((k) => kataInggris.add(k)); usul.hidden = false; usul.replaceChildren(h('span.mut', null, 'Kata lain:'), ...l.map((k) => h('button.b', { type: 'button', onclick: () => { input.value = k; muat(); } }, k))); });
-  const kunci = h('div.gkunci'), badan = h('div.gpilih', null, untuk && h('p', null, 'Untuk: ', h('b', null, untuk)), h('div.srow', null, input, h('button.b', { type: 'button', onclick: () => muat() }, icon('search', 15), 'Cari')), usul, h('div.srow.wrap.gsumber', { role: 'group', 'aria-label': 'Sumber gambar' }, chip), say, kunci, hasil, lagi,
+  // AI menggambar: lewat generator di Perchance, atau AI milik pengguna di Pengaturan. Jendela ini tetap terbuka, hasilnya muncul di sini.
+  let acAI; const tulis = h('textarea.f.ta', { rows: 3, maxLength: 3000, placeholder: 'Misalnya: kebun teh saat pagi berkabut, gaya cat air', 'aria-label': 'Gambar yang ingin dibuat' }), kabar = h('p.gkabar', { role: 'status' }), jadi = h('div.gcari', { role: 'group', 'aria-label': 'Gambar buatan AI' }), daftar = h('div');
+  const ukuran = h('select.f', { 'aria-label': 'Bentuk gambar' }, [['', 'Bentuk: otomatis'], ['square', 'Persegi'], ['wide', 'Mendatar'], ['tall', 'Tegak']].map(([v, t]) => h('option', { value: v }, t)));
+  const teksAI = () => { const t = tulis.value.trim(); if (!t) { kabar.textContent = 'Tulis dulu gambar yang ingin dibuat di kolom ini.'; tulis.focus(); } return t; };
+  const generator = () => {
+    const teks = teksAI(); if (!teks) return; keLuar = true;
+    if (!bukaGenerator({ teks, app, bentuk: ukuran.value || bentuk, rasio: ukuran.value ? undefined : rasio })) kabar.textContent = 'Browser menahan jendela baru. Izinkan pop-up untuk ekoffice, lalu ulangi.';
+    else kabar.textContent = window.EkoHP ? 'Setelah gambarnya jadi: ketuk Unduh di sana, kembali ke sini, lalu Dari perangkat.' : 'Generator terbuka di jendela lain. Klik Buat gambar di sana, lalu Masukkan ke ekoffice pada gambar yang Anda suka.';
+  };
+  const gambarkan = async (e) => {
+    const kata = teksAI(); if (!kata || acAI) return; const a = acAI = new AbortController(), teks = h('span'), status = (t) => { teks.textContent = t; }; delete izin.tidakgambar; // dipilih lagi berarti boleh ditanya lagi
+    status(`${nameOf(e)} sedang bersiap…`); buatAI.scrollIntoView({ block: 'start', behavior: 'smooth' }); kabar.replaceChildren(teks, ' ', h('button.b', { type: 'button', onclick: () => a.abort() }, 'Batalkan')); daftar.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    try {
+      const g = await buatGambar(kata === awal && perintah ? perintah.slice(0, 3000) : kata, { pakai: e.p, bentuk: ukuran.value || bentuk || (app === 'presentation' || app === 'video' ? 'wide' : 'square'), rasio: ukuran.value ? undefined : rasio, asli: app === 'foto' || app === 'video', signal: a.signal, status, izin });
+      if (a.signal.aborted) throw new Error('Dibatalkan.');
+      const o = { ...g, p: e.p, kata }, b = h('button.gsatu', { type: 'button', 'aria-pressed': 'false', title: kata, onclick: () => { tekan(b); dipilih = o; }, ondblclick: langsung }, h('img', { src: URL.createObjectURL(g.blob), alt: kata }), h('small', null, `Buatan ${g.oleh}`));
+      jadi.prepend(b); tekan(b); dipilih = o; kabar.textContent = 'Gambar sudah jadi. Klik Pakai gambar ini, atau ubah tulisannya lalu buat lagi.'; b.scrollIntoView({ block: 'nearest' });
+    } catch (x) { kabar.textContent = x.cancelled || a.signal.aborted ? 'Dibatalkan.' : x.message; } finally { acAI = null; daftar.querySelectorAll('button').forEach((x) => { x.disabled = false; }); }
+  };
+  const satuAI = (ikon, nama, ket, klik) => h('button.b.gai', { type: 'button', onclick: klik }, icon(ikon, 16), h('span', null, h('b', null, nama), h('small', null, ket)));
+  const isiKey = (p) => async () => { try { await (await import('./ai-settings.js')).tambahAI(p); } catch (x) { kabar.textContent = x.message; } };
+  /** Semua AI yang bisa menggambar: yang siap, lalu yang key-nya belum diisi. Digambar ulang saat Pengaturan berubah. */
+  const susun = () => {
+    const c = config(), mati = c.gambar === '-', siap = mati ? [] : [...new Map(siapGambar().reverse().map((e) => [e.p, e])).values()].reverse().sort((a, b) => /^Berbayar|^Umum/.test(tarif(a)) - /^Berbayar|^Umum/.test(tarif(b))), padam = c.list.filter((e) => e.on === false && bisaGambar(e.p));
+    const belum = mati ? [] : PELUKIS.filter((p) => !c.list.some((e) => e.p === p)), penulis = [...new Set([c.expert && !c.skip && 'Expert', ...c.list.filter((e) => e.on !== false && e.p !== 'chat' && !bisaGambar(e.p)).map(nameOf)].filter(Boolean))];
+    daftar.replaceChildren(h('p.mut', null, 'Pilih AI yang menggambar:'), h('div.gais', null, satuAI('external-link', 'perchance.org', 'Gratis, terbuka di jendela lain', generator), siap.map((e) => satuAI('sparkles', nameOf(e), tarif(e), () => gambarkan(e))), mati ? [] : padam.map((e) => satuAI('sparkles', nameOf(e), 'Sedang dimatikan. Klik untuk menyalakan', () => saveConfig({ list: config().list.map((x) => (x.p === e.p && x.k === e.k ? { ...x, on: true } : x)) })))),
+      belum.length ? h('p.mut', null, 'Belum diisi. Klik untuk memasukkan key Anda:') : '', belum.length ? h('div.gais', null, belum.map((p) => satuAI('plus', nameOf({ p }), TARIF[p], isiKey(p)))) : '',
+      mati ? h('p.mut', null, 'Membuat gambar dengan AI lain sedang dimatikan di Pengaturan, bagian AI.') : penulis.length ? h('p.mut', null, `${penulis.join(', ').replace(/, ([^,]+)$/, ' dan $1')} hanya bisa menulis teks, jadi tidak ada di daftar ini.`) : '',
+      h('p.mut', null, 'perchance.org dibiayai iklan dan untuk usia 18 tahun ke atas. Jangan menulis data pribadi atau rahasia.'));
+    if (acAI) daftar.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+  };
+  // kolomnya terisi dari kotak pencarian; kata Inggris buatan asisten tidak dipakai bila ada keterangannya
+  let awal = ''; const panelAI = h('div.gbuat', { hidden: true }, h('label', null, h('span', null, 'Gambar apa yang ingin dibuat?'), tulis), ukuran, kabar, jadi, daftar), buatAI = h('button.b', { type: 'button', 'aria-expanded': 'false', onclick: () => {
+    panelAI.hidden = !panelAI.hidden; buatAI.setAttribute('aria-expanded', String(!panelAI.hidden)); if (panelAI.hidden) return;
+    const q = input.value.trim(); if (!tulis.value.trim() || tulis.value === awal) tulis.value = awal = q && q !== kata && !kataInggris.has(q) ? q : untuk || q; susun(); tulis.focus({ preventScroll: true }); buatAI.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  } }, icon('sparkles', 15), 'Buat dengan AI');
+  const tiba = h('div.gcari', { role: 'group', 'aria-label': 'Gambar dari Perchance' }, titipan.map((g) => { const b = h('button.gsatu', { type: 'button', 'aria-pressed': 'false', onclick: () => { tekan(b); dipilih = g; }, ondblclick: langsung }, h('img', { src: URL.createObjectURL(g.blob), alt: 'Gambar dari Perchance' }), h('small', null, 'Dari Perchance')); return b; }));
+  const kunci = h('div.gkunci'), badan = h('div.gpilih', null, untuk && h('p', null, 'Untuk: ', h('b', null, untuk)), h('div.srow', null, input, h('button.b', { type: 'button', onclick: () => muat() }, icon('search', 15), 'Cari')), usul, h('div.srow.wrap.gsumber', { role: 'group', 'aria-label': 'Sumber gambar' }, chip), say, kunci, tiba, hasil, lagi,
+    h('p.mut.gluar', null, 'Tidak ada yang cocok?'), h('div.srow.wrap', null, buatAI), panelAI,
     h('p.mut.gluar', null, 'Atau cari di situs lain:'), h('div.srow.wrap', null, situs), h('p.mut', null, isPhone() ? 'Salin gambarnya di sana lalu kembali ke sini, atau unduh lalu pilih Dari perangkat. Gambar di Google biasanya ada pemiliknya, jadi periksa izin pakainya.' : 'Situsnya terbuka di jendela samping. Seret gambarnya ke sini, atau klik kanan, Salin gambar, lalu kembali ke sini. Gambar di Google biasanya ada pemiliknya, jadi periksa izin pakainya.'),
     h('div.srow.wrap', null, tempel, h('button.b', { type: 'button', onclick: async () => { const f = (await pickFiles('image/png,image/jpeg,image/webp,image/gif'))?.[0]; if (f) pakai(f).catch((x) => { say.textContent = x.message; }); } }, icon('upload', 15), 'Dari perangkat')));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); muat(); } });
   const saatTempel = (e) => { if (!badan.isConnected) return; const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); pakai(f).catch((x) => { say.textContent = x.message; }); } };
-  addEventListener('paste', saatTempel); addEventListener('focus', kembali);
-  const p = dialog({ title: 'Pilih gambar', wide: true, body: badan, buttons: [{ label: 'Batal' }, ai && { label: ai, run: () => ({ ai: true }) }, { label: 'Pakai gambar ini', primary: true, run: async () => { if (!dipilih) throw new Error('Klik satu gambar dulu.'); if (dipilih.blob) return { blob: dipilih.blob }; const g = dipilih, blob = await ambil(g); g.dipakai?.(); return { blob, g }; } }].filter(Boolean) });
-  const kotak = badan.closest('form'); kotak.addEventListener('dragover', (e) => e.preventDefault()); kotak.addEventListener('drop', seret); tandai(); if (kata) muat();
-  return p.finally(() => { ac?.abort(); removeEventListener('paste', saatTempel); removeEventListener('focus', kembali); });
+  addEventListener('paste', saatTempel); addEventListener('focus', kembali); addEventListener('meja-ai', susun);
+  const p = dialog({ title: 'Pilih gambar', wide: true, body: badan, buttons: [{ label: 'Batal' }, { label: 'Pakai gambar ini', primary: true, run: async () => { if (!dipilih) throw new Error('Klik satu gambar dulu.'); if (dipilih.blob) { const i = titipan.indexOf(dipilih); if (i >= 0) titipan.splice(i, 1); return dipilih.oleh ? dipilih : { blob: dipilih.blob }; } const g = dipilih, blob = await ambil(g); g.dipakai?.(); return { blob, g }; } }] });
+  const kotak = badan.closest('form'); kotak.addEventListener('dragover', (e) => e.preventDefault()); kotak.addEventListener('drop', seret); tandai(); const lepas = terimaKe((blob) => { tutup({ blob }); toast('Gambar dari Perchance diterima.'); }); if (kata) muat(); else input.focus();
+  return p.finally(() => { ac?.abort(); acAI?.abort(); removeEventListener('meja-ai', susun); lepas(); removeEventListener('paste', saatTempel); removeEventListener('focus', kembali); });
 }

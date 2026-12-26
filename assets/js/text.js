@@ -209,8 +209,23 @@ export async function open(node) {
   if (buku) t.extra.prepend(btn('book-open', 'Baca sebagai ebook', bacaBuku));
   s.more = () => [buku && { label: 'Baca sebagai ebook', icon: 'book-open', run: bacaBuku }, original(s.node), { label: 'Cetak atau simpan PDF', icon: 'printer', run: () => printHTML(s.node.name, 'pre{font:11pt/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}', h('pre', null, semua())) }];
   const put = (x, a, b) => { t.view.dispatch({ changes: { from: a, to: b, insert: x }, selection: { anchor: a + t.view.state.toText(x).length }, scrollIntoView: true, userEvent: 'input' }); t.view.focus(); };
+  /** Baris pertama jawaban AI menyebut ke mana hasilnya ditulis. */
+  const TANDA = /^\s*(?:```\w*\s*\n)?\s*\[(GANTI|SISIP|TAMBAH)\][ \t]*\r?\n?/i;
+  const langsung = (r, { utuh }) => {
+    const m = TANDA.exec(r); if (!m) return null; let x = r.slice(m[0].length); if (/^\s*```/.test(m[0])) x = x.replace(/\n?```\s*$/, '');
+    const pagar = /^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$/.exec(x); if (pagar) x = pagar[1]; if (!md && !t.bahasa) x = plain(x); x = x.replace(/\s+$/, '');
+    const S = T1(), q = S.selection.main, n = S.doc.length, cara = m[1].toUpperCase();
+    // jawaban terpotong atau file yang tidak terbaca utuh tidak pernah menimpa isi
+    if (S.readOnly || !x || cara === 'GANTI' && !utuh) return { teks: x };
+    let [a, b, y] = cara === 'GANTI' ? q.empty ? [0, n, x] : [q.from, q.to, x] : cara === 'SISIP' ? [q.to, q.to, x] : [n, n, (n && !/\n$/.test(S.sliceDoc(Math.max(0, n - 1))) ? '\n' : '') + x];
+    const lama = S.sliceDoc(a, b), isiBaru = S.toText(y); if (lama === isiBaru.toString()) return { teks: x };
+    t.view.dispatch({ changes: { from: a, to: b, insert: isiBaru }, selection: { anchor: a + isiBaru.length }, scrollIntoView: true, userEvent: 'input.ai' });
+    const hasil = T1().doc.toString();
+    return { teks: x, selesai: cara === 'GANTI' ? lama ? q.empty ? 'Isi file sudah diganti dengan hasil AI.' : 'Teks yang dipilih sudah diganti.' : 'Hasil AI sudah ditulis ke file.' : cara === 'SISIP' ? 'Hasil AI sudah disisipkan di kursor.' : 'Hasil AI sudah ditambahkan di akhir file.', urung: () => { if (T1().doc.toString() !== hasil) return false; t.view.dispatch({ changes: { from: a, to: a + isiBaru.length, insert: lama }, selection: { anchor: a, head: a + t.view.state.toText(lama).length }, userEvent: 'undo.ai' }); return true; } };
+  };
   attach(t, {
-    rules: md ? 'Tulis hasil dalam Markdown.' : t.bahasa ? `Isi file ini kode ${t.bahasa}. Bila diminta mengubahnya, tulis kodenya saja tanpa penjelasan dan tanpa pagar kode.` : 'Tulis hasil sebagai teks biasa tanpa tanda Markdown.',
+    langsung,
+    rules: `Aplikasi ini bisa menulis langsung ke file. Bila pengguna meminta mengubah, memperbaiki, menerjemahkan, menulis, atau menambah isi file, baris pertama jawaban harus tepat salah satu tanda ini: [GANTI] bila hasil Anda menggantikan teks yang dipilih, atau seluruh isi file bila tidak ada pilihan (tulis isi lengkapnya, jangan dipotong); [SISIP] bila ditulis di kursor; [TAMBAH] bila ditambahkan di akhir file. Setelah tanda itu tulis hanya isinya, tanpa penjelasan. Bila pengguna hanya bertanya, minta penjelasan, atau minta ringkasan untuk dibaca, jawab biasa tanpa tanda.\n` + (md ? 'Tulis hasil dalam Markdown.' : t.bahasa ? `Isi file ini kode ${t.bahasa}. Bila diminta mengubahnya, tulis kodenya saja tanpa penjelasan dan tanpa pagar kode.` : 'Tulis hasil sebagai teks biasa tanpa tanda Markdown.'),
     actions: t.bahasa && !md ? [['Jelaskan kode', 'Jelaskan kode ini dalam bahasa Indonesia yang sederhana.'], ['Cari kesalahan', 'Cari kesalahan pada kode ini, lalu jelaskan cara memperbaikinya.'], ['Tambahkan komentar', 'Tambahkan komentar singkat berbahasa Indonesia pada kode ini. Tulis kodenya saja.'], ['Rapikan kode', 'Rapikan kode ini tanpa mengubah cara kerjanya. Tulis kodenya saja.'], ['Tulis kode untuk…', `Tulis kode ${t.bahasa} untuk:`]] : [['Rapikan catatan', 'Rapikan catatan ini: perbaiki ejaan dan susun menurut topik. Tulis hasilnya saja.'], ['Ringkas', 'Ringkas isi ini menjadi poin-poin penting.'], ['Ambil daftar tugas', 'Ambil daftar tugas dari isi ini, lengkap dengan penanggung jawab dan tenggat bila disebut.'], ['Ubah jadi notulen', 'Ubah catatan ini menjadi notulen rapat yang rapi.'], ['Terjemahkan ke Inggris', 'Terjemahkan isi ini ke bahasa Inggris. Tulis hasilnya saja.'], ['Tulis tentang…', 'Tulis catatan tentang:']],
     source: () => { const x = pilihan(), y = semua(); return x ? { title: 'Teks yang dipilih pengguna', text: x, note: `Membaca pilihan: ${x.length.toLocaleString('id-ID')} huruf` } : { text: y, note: y ? 'Membaca seluruh isi file' : 'File masih kosong' }; },
     apply: (r) => { const pagar = /^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$/.exec(r), x = md ? r : t.bahasa ? (pagar ? pagar[1] : r) : plain(r), m = T1().selection.main, sel = !m.empty; return [

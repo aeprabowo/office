@@ -62,9 +62,11 @@ function fotoTab(redraw) {
   return [h('h3', null, 'Sumber foto'), h('p.mut', null, 'Saat memilih gambar, Wikimedia dan Flickr langsung bisa dipakai. Pexels, Pixabay, dan Unsplash juga gratis, tetapi memerlukan key milik Anda sendiri.'),
     ...Object.entries(FOTO).map(([n, x]) => { const [k, eye] = secret(isi[n], `Tempel key ${x.label}`); return field(x.label, h('div.srow.wrap', null, k, eye, h('button.b', { type: 'button', onclick: () => { simpanKunci(n, k.value.trim()); toast(k.value.trim() ? `Key ${x.label} disimpan di browser ini` : `Key ${x.label} dihapus`); redraw(); } }, 'Simpan'), out(x.site, 'Buat key'))); })];
 }
-async function edit(i) {
+/** Isi key satu penyedia dari jendela lain, tanpa membuka Pengaturan. */
+export function tambahAI(p) { if (config().list.length >= MAX) throw new Error(`Daftar AI di Pengaturan sudah penuh (${MAX}). Hapus satu dulu, lalu tambahkan ${nameOf({ p })}.`); return edit(-1, p); }
+async function edit(i, awal) {
   const c = config(), old = c.list[i] || {}, say = h('p.aisay', { role: 'status' }), box = h('div');
-  const kind = h('select.f', { 'aria-label': 'Penyedia', onchange: () => draw() }, Object.entries(PROVIDERS).filter(([k]) => k !== 'chat' || !c.list.some((e) => e.p === 'chat')).map(([k, p]) => h('option', { value: k, selected: k === old.p }, p.label)));
+  const kind = h('select.f', { 'aria-label': 'Penyedia', onchange: () => draw() }, Object.entries(PROVIDERS).filter(([k]) => k !== 'chat' || !c.list.some((e) => e.p === 'chat')).map(([k, p]) => h('option', { value: k, selected: k === (old.p || awal) }, p.label)));
   let key, url, model, dl, tarif;
   const value = () => { const p = kind.value, P = PROVIDERS[p], e = { p, on: old.on !== false }; if (p === 'chat') return e; const k = key.value.trim(), u = (url?.value || '').trim().replace(/\/+$/, '').replace(/\/(chat\/completions|models)$/i, '');
     if (!k && !P.optKey) throw new Error(P.masuk ? 'Masuk ke Puter dulu, atau tempel tokennya.' : 'API key belum diisi.'); if (P.akun) { const id = u.toLowerCase().match(/[0-9a-f]{32}/)?.[0]; if (!id) throw new Error('Account ID belum benar. Isinya 32 huruf dan angka, ada di dasbor Cloudflare.'); e.url = alamatCloudflare(id); } if (P.free && !/^https?:\/\/\S+$/i.test(u)) throw new Error('Isi alamat AI, misalnya http://localhost:1234/v1');

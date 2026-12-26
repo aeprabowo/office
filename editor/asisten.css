@@ -23,3 +23,21 @@
 @media (prefers-reduced-motion: reduce) { .eko-status::before { animation: none; } }
 .eko-fab { display: none; }
 @media (max-width: 700px) { .eko-fab:not([hidden]) { position: fixed; right: 14px; bottom: 112px; z-index: 30; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid #0f6b3f55; border-radius: 50%; background: #fff; color: #0f6b3f; box-shadow: 0 4px 14px rgb(0 0 0 / .22); } }
+/* Pemandu langkah demi langkah */
+.eko-pandu { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2147483000; box-sizing: border-box; width: min(420px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 12px 14px 14px; border: 1px solid #0f6b3f55; border-radius: 14px; background: #fff; color: #1b2420; font: 14px/1.5 system-ui, sans-serif; text-align: left; box-shadow: 0 12px 40px rgb(0 0 0 / .32); }
+.eko-pandu.atas { bottom: auto; top: 14px; }
+.eko-pandu header { display: flex; align-items: center; gap: 10px; }
+.eko-pandu header b { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.eko-pandu header span { flex: none; font-size: 12px; color: #55635c; white-space: nowrap; }
+.eko-pandu p { margin: 8px 0 12px; font-size: 14.5px; overflow-wrap: anywhere; }
+.eko-pandu small { display: block; margin: -4px 0 10px; font-size: 12.5px; color: #8a4b00; }
+.eko-pandu small[hidden] { display: none; }
+.eko-pandu footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.eko-pandu button { min-height: 36px; padding: 0 12px; border: 1px solid #0f6b3f66; border-radius: 9px; background: transparent; color: #0f6b3f; font: inherit; font-weight: 600; cursor: pointer; }
+.eko-pandu button.utama { background: #0f6b3f; color: #fff; }
+.eko-pandu button.eko-pandu-x { display: grid; place-items: center; flex: none; width: 34px; min-height: 34px; padding: 0; border: 0; color: inherit; }
+.eko-pandu button:focus-visible { outline: 2px solid #0f6b3f; outline-offset: 2px; }
+.eko-sorot { position: fixed; z-index: 2147482000; box-sizing: border-box; border: 3px solid #e0a100; border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 4px rgb(224 161 0 / .3); animation: eko-sorot .8s ease-in-out infinite alternate; }
+@keyframes eko-sorot { to { box-shadow: 0 0 0 10px rgb(224 161 0 / .12); } }
+@media (pointer: coarse) { .eko-pandu button { min-height: 42px; } }
+@media (prefers-reduced-motion: reduce) { .eko-sorot { animation: none; } }

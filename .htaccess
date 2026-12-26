@@ -64,7 +64,7 @@ RewriteRule ^((?:assets/vendor|editor)/.+)\.(js|mjs|css|json|wasm)$ $1.$2.gz [L]
 </FilesMatch>
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options nosniff
-  <FilesMatch "\.(js|mjs|css|woff2|png|svg|gz)$">
+  <FilesMatch "\.(html|js|mjs|css|json|woff2|png|svg|gz)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

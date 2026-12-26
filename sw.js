@@ -1,30 +1,30 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 79, name: '4.29' };
+const VERSI = { code: 87, name: '4.34.2' };
 const ISI = {
   '.': 'f5ed33306c421e62',
-  'lembar.html': 'd333f04619ec8fae',
   'manifest.webmanifest': '084dbe4f91d52815',
-  'assets/css/meja.css': 'b04d2760dee64568',
+  'assets/css/meja.css': '2a93f0b788ce6c15',
   'assets/img/ikon.svg': '7ddddb474e5f12e0',
   'assets/img/ikon-192.png': 'b41f3baa334fa982',
-  'assets/js/ai-alat.js': 'e5438db5b30759c4',
-  'assets/js/ai-berkas.js': '9cce9655594cf93b',
-  'assets/js/ai-cari.js': '30ac37928834f8e3',
+  'assets/js/ai-alat.js': '7381a448dff100cc',
+  'assets/js/ai-berkas.js': '3b17e3f19d3bb4eb',
+  'assets/js/ai-cari.js': '1cb569e94237bfef',
   'assets/js/ai-format.js': 'b469024fba057868',
-  'assets/js/ai-gambar.js': '81073d5bcfbfc675',
+  'assets/js/ai-gambar.js': '5407be2abd48abf2',
   'assets/js/ai-media.js': 'd3cf23cc728c8970',
-  'assets/js/ai-panel.js': '0dc1452bcd38c03e',
+  'assets/js/ai-panel.js': 'abcce9de0040b33f',
+  'assets/js/ai-pdf.js': '0c73a162ec25110f',
   'assets/js/ai-puter.js': '331c5374cfdd196d',
-  'assets/js/ai-settings.js': 'dcd2ebc3e6aab905',
-  'assets/js/ai.js': 'b61e708392300738',
-  'assets/js/aksi.js': 'ca1e6c6c3cd9ac02',
-  'assets/js/apps.js': 'fc75697930d206eb',
+  'assets/js/ai-settings.js': 'a4c622398302f29c',
+  'assets/js/ai.js': 'decfd16c70455ac2',
+  'assets/js/aksi.js': '5481c59dfe8fd85f',
+  'assets/js/apps.js': '3ac4eceb5508aa7d',
   'assets/js/asal.js': 'ad10279dc3edfda1',
   'assets/js/awal.js': '8addfaa12e173fda',
   'assets/js/awan.js': 'be004160a87af490',
-  'assets/js/baru.js': 'e49ea46bd51a27fe',
+  'assets/js/baru.js': 'bedae6c277cdb58f',
   'assets/js/bayar.js': '633380892ca1d54f',
   'assets/js/berkas-teks.js': 'd08bd5fa38ff351e',
   'assets/js/bersama.js': '8c25f9b78ac54558',
@@ -34,7 +34,7 @@ const ISI = {
   'assets/js/catatan.js': '7324d7c4cff1f8a1',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': '3824f01e96d6cb72',
+  'assets/js/core.js': 'c803ce9f14e9257d',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
   'assets/js/donasi.js': '9222644f24c28c35',
@@ -45,6 +45,7 @@ const ISI = {
   'assets/js/files.js': 'cf54296ac323e4ba',
   'assets/js/folder.js': 'eda564d359a0cce2',
   'assets/js/fonts.js': 'a795c1fc4d4a223b',
+  'assets/js/gambar-editor.js': '03beafffd50ce429',
   'assets/js/gaya.js': 'f63fad95e47ec042',
   'assets/js/halaman-isi.js': 'b8d080b239505196',
   'assets/js/halaman.js': 'def9814ac46d91d1',
@@ -53,11 +54,13 @@ const ISI = {
   'assets/js/kenali.js': '1164a7e0497a3534',
   'assets/js/kindle.js': '3cc95e0fda814760',
   'assets/js/main.js': '1c76516dcb8c860a',
-  'assets/js/office.js': '72491f717158eda9',
+  'assets/js/office.js': 'aaad97dc4c418554',
   'assets/js/pasang.js': '67d28ff1a49edacd',
   'assets/js/pdf-bake.js': 'a5ad5d6cc59bb23f',
   'assets/js/pdf-edit.js': '955fbd6d054b67eb',
+  'assets/js/pemandu.js': 'e769b2d5da2f3918',
   'assets/js/perbarui.js': '6fd4970504fdaeac',
+  'assets/js/perchance.js': 'eb1ac270e6d049e7',
   'assets/js/pindai-olah.js': 'aaa049166fab8603',
   'assets/js/pindai-simpan.js': '120fe6b5d7f6f77d',
   'assets/js/pindai-teks.js': '42b1b4d2061f061b',
@@ -67,20 +70,18 @@ const ISI = {
   'assets/js/sambung.js': 'ab3510315eeb3bee',
   'assets/js/session.js': '40aa7396fa0d8007',
   'assets/js/settings.js': 'e615f684f6055ae2',
-  'assets/js/sheet-frame.js': 'a561f777cf72bf4a',
-  'assets/js/sheet.js': '1ca693c33259d126',
   'assets/js/slide-tools.js': 'a796ef4b2583bcc2',
   'assets/js/slide.js': 'b69adcd820ae7d2f',
   'assets/js/store.js': '1ce1270078045e62',
   'assets/js/teks-jenis.js': 'd9b133bdb1e7e00e',
   'assets/js/templates.js': '6e502e9015febaa5',
-  'assets/js/text.js': '472ebf1b095b8526',
+  'assets/js/text.js': '39f1b8db9ff13d63',
   'assets/js/transfer.js': '0b7b328804ff1501',
   'assets/js/types.js': 'd91c8b5a5a79bc6d',
-  'assets/js/unduhan.js': '487f9f291199a10b',
+  'assets/js/unduhan.js': '7b332159eb722457',
   'assets/js/view.js': 'e9988c3c7d250dde',
   'assets/js/wm.js': 'ffef85caa0f3dc99',
-  'assets/js/xlsx.js': '19b441ec11187d95',
+  'assets/js/xlsx.js': 'cb1b129ad728b369',
   'assets/vendor/icons.js': '7c42d8c99dce4f2f',
   'assets/vendor/google-fonts.json': 'f5f3c604caab85d0',
   'assets/vendor/alegreya-800.woff2': '6017cab559acc723',
@@ -105,7 +106,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = '3f8d820944d21b8e', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = 'cd3f13b2c1523ae9', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
@@ -146,7 +147,8 @@ self.addEventListener('fetch', (e) => {
     if (Object.hasOwn(ISI, f)) { const r = await c.match(f === BIASA ? './' : f); if (r) return r; }
     // Berkas editor bernama unik per versi, jadi cadangannya selalu benar
     const tetap = /\/editor\/[a-z]+\/assets\//.test(u.pathname), t = tetap ? await caches.open(EDITOR) : c; if (tetap) { const r = await t.match(e.request); if (r) return r; }
-    try { const r = await fetch(e.request); if (r.ok && r.status === 200) t.put(e.request, r.clone()); return r; } catch (err) { const r = await t.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
+    // Halaman editor selalu ditanyakan ke server, supaya editor lama yang tersimpan di browser tidak terpakai
+    try { const r = await fetch(/\/editor\/.*\.(html|js|css|txt|json)$/.test(u.pathname) && !tetap ? new Request(u.href, { cache: 'no-cache' }) : e.request); if (r.ok && r.status === 200) t.put(e.request, r.clone()); return r; } catch (err) { const r = await t.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
   })());
 });
 self.addEventListener('message', (e) => {

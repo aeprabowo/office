@@ -6,7 +6,7 @@ const out = '../assets/vendor/';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: { doc: 'doc.entry.js', docx: 'docx.entry.js', sheet: 'sheet.entry.js', qr: 'qr.entry.js', pdflib: 'pdflib.entry.js', woff2: 'woff2.entry.js', kode: 'kode.entry.js', tesseract: 'tesseract.entry.js' },
+  entryPoints: { doc: 'doc.entry.js', docx: 'docx.entry.js', qr: 'qr.entry.js', pdflib: 'pdflib.entry.js', woff2: 'woff2.entry.js', kode: 'kode.entry.js', tesseract: 'tesseract.entry.js' },
   bundle: true, minify: true, format: 'esm', target: 'es2021', outdir: out, legalComments: 'none',
   define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.woff2': 'dataurl' },
 });
@@ -24,6 +24,6 @@ const icons = `clapperboard folder folder-plus file file-text table-2 presentati
 const m = {};
 for (const i of icons) m[i] = readFileSync(`${nm}lucide-static/icons/${i}.svg`, 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/^[\s\S]*?<svg[\s\S]*?>|<\/svg>\s*$/g, '').replace(/\s*\n\s*/g, '');
 writeFileSync(out + 'icons.js', 'export default ' + JSON.stringify(m) + ';\n');
-const lic = { 'Univer (@univerjs)': 'Apache-2.0', 'Tiptap & ProseMirror': 'MIT', 'React': 'MIT', 'RxJS': 'Apache-2.0', 'ExcelJS': 'MIT', 'docx': 'MIT', 'mammoth.js': 'BSD-2-Clause', 'PptxGenJS': 'MIT', 'PDF.js': 'Apache-2.0', 'Lucide': 'ISC', 'qrcode-generator': 'MIT', 'pdf-lib': 'MIT', '@pdf-lib/fontkit': 'MIT', 'brotli.js': 'MIT', 'libarchive.js': 'MIT', 'libarchive': 'BSD-2-Clause', 'CodeMirror & Lezer (kode.js)': 'MIT', 'foliate-js (mobi.js)': 'MIT', 'tesseract.js & tesseract.js-core (OCR)': 'Apache-2.0', 'Data bahasa Tesseract (ind, eng)': 'Apache-2.0', 'DjVu.js': 'GPL-2.0-or-later (kode sumber: alat-build/djvu)', 'Alegreya & Alegreya Sans': 'OFL-1.1' };
+const lic = { 'Tiptap & ProseMirror': 'MIT', 'ExcelJS': 'MIT', 'docx': 'MIT', 'mammoth.js': 'BSD-2-Clause', 'PptxGenJS': 'MIT', 'PDF.js': 'Apache-2.0', 'Lucide': 'ISC', 'qrcode-generator': 'MIT', 'pdf-lib': 'MIT', '@pdf-lib/fontkit': 'MIT', 'brotli.js': 'MIT', 'libarchive.js': 'MIT', 'libarchive': 'BSD-2-Clause', 'CodeMirror & Lezer (kode.js)': 'MIT', 'foliate-js (mobi.js)': 'MIT', 'tesseract.js & tesseract.js-core (OCR)': 'Apache-2.0', 'Data bahasa Tesseract (ind, eng)': 'Apache-2.0', 'DjVu.js': 'GPL-2.0-or-later (kode sumber: alat-build/djvu)', 'Alegreya & Alegreya Sans': 'OFL-1.1' };
 writeFileSync(out + 'LISENSI.txt', 'Pustaka pihak ketiga yang dipakai:\n\n' + Object.entries(lic).map(([a, b]) => `- ${a}: ${b}`).join('\n') + '\n');
-for (const f of ['doc.js', 'docx.js', 'sheet.js', 'sheet.css', 'exceljs.js', 'mammoth.js', 'pptxgen.js', 'pdf.mjs', 'pdf.worker.mjs', 'pdflib.js', 'kode.js']) writeFileSync(out + f + '.gz', gzipSync(readFileSync(out + f), { level: 9 }));
+for (const f of ['doc.js', 'docx.js', 'exceljs.js', 'mammoth.js', 'pptxgen.js', 'pdf.mjs', 'pdf.worker.mjs', 'pdflib.js', 'kode.js']) writeFileSync(out + f + '.gz', gzipSync(readFileSync(out + f), { level: 9 }));

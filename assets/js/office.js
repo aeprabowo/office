@@ -1,5 +1,5 @@
 // Editor Office dari Puter (folder editor/) di dalam jendela ekoffice. Penyimpanan dan AI dilayani editor/sdk.js.
-import { h, icon, btn, menu, dialog, toast, changed, post, get, read, state, guard, createFile, confirmBox, appName, pickFiles } from './core.js';
+import { VERSI, h, icon, btn, menu, dialog, toast, changed, post, get, read, state, guard, createFile, confirmBox, appName, pickFiles } from './core.js';
 import { Win, windows } from './wm.js';
 import { pickFolder, fileIcon, versionsDialog } from './files.js';
 import { sendDialog } from './transfer.js';
@@ -34,7 +34,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
     focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
     pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
-    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), gambar, video: media('buatVideo', 'video'), bacakan: media('bacakan', 'suara'), dengar: media('dengar', 'dengar'), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
+    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), gambar, pilihGambar: async (o) => (await import('./ai-cari.js')).pilihGambar({ app, ...o }), video: media('buatVideo', 'video'), bacakan: media('bacakan', 'suara'), dengar: media('dengar', 'dengar'), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
   };
   const items = async (n) => { host.items = [{ path: await pathOf(n), name: n.name, size: n.size, uid: n.id, is_dir: false }]; };
   if (node) await items(node);
@@ -43,7 +43,9 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     win.extra.append(win.bersama.tombol);
     host.bagikan = () => win.bersama.tombol.click();
   }
-  const url = `editor/${app}/index.html${tamu ? tamu.hash : start ? '#/home' : ''}`;
+  if (!tamu && app !== 'pdf') host.sisipGambar = guard(async () => (await import('./gambar-editor.js')).sisipkan(host, frame));
+  // nomor versi di alamat: browser tidak bisa memakai halaman editor lama yang masih tersimpan
+  const url = `editor/${app}/index.html?v=${VERSI.code}${tamu ? tamu.hash : start ? '#/home' : ''}`;
   /** Muat ulang isi jendela, misalnya setelah filenya diubah dari perangkat lain. */
   win.muat = async () => { if (!node) return; await items((await get('info', { id: node.id })).node); host.onclose = null; await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.src = 'about:blank'; }); frame.src = url; };
   let CT = null; // catatan bacaan, hanya untuk PDF
@@ -67,10 +69,14 @@ export async function open(app, node, parent = null, start = false, tamu = null)
   };
   const t0 = Date.now(), tick = setInterval(() => { if (Date.now() - t0 > 15000 || frame.contentDocument?.querySelector('[role=toolbar], [role=tablist], [role=menubar], main, nav')) { clearInterval(tick); load.remove(); } }, 150);
   win.el.classList.add('owin');
-  if (['documents', 'spreadsheet', 'presentation', 'whiteboard'].includes(app)) frame.addEventListener('load', guard(async () => { if (/\/editor\//.test(frame.contentWindow?.location.pathname || '')) (await import('./ai-berkas.js')).pasang(host, frame, (accept) => pickOpen({ accept, tanpaAmbil: true })); }));
+  if (['documents', 'spreadsheet', 'presentation', 'whiteboard', 'video'].includes(app)) frame.addEventListener('load', guard(async () => { if (/\/editor\//.test(frame.contentWindow?.location.pathname || '')) (await import('./ai-berkas.js')).pasang(host, frame, (accept) => pickOpen({ accept, tanpaAmbil: true })); }));
   frame.src = url;
   win.body.append(frame, load);
   if (app === 'pdf' && node && !tamu) CT = await (await import('./catatan-pdf.js')).pasang(win, node, frame).catch((e) => { console.error(e); return null; });
+  if (app === 'pdf' && node && !tamu) {
+    host.frame = frame; frame.addEventListener('load', () => { const d = frame.contentDocument; if (d?.head && /\/editor\//.test(d.location.pathname)) d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: '../asisten.css' })); });
+    (await import('./ai-pdf.js')).pasang(win, node, host);
+  }
   if (tamu?.papan) (async () => { for (let i = 0; i < 200 && !frame.contentWindow?.ekoBersama; i++) await new Promise((ok) => setTimeout(ok, 150)); await frame.contentWindow.ekoBersama.gabung(tamu.papan); })().catch((e) => toast(e.message, { error: true }));
   return win;
 }

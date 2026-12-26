@@ -15,6 +15,7 @@ async function siap(w) {
   if (!kini && v.code === VERSI.code) { diam = true; w.postMessage('pakai'); return; } // halaman ini sudah versi baru, tinggal pengurusnya yang diganti
   baru = { ...v, w }; kabar();
   if (windows.length) toast(`ekoffice ${v.name} siap dipakai. Dokumen yang terbuka disimpan dulu, lalu dibuka lagi.`, { long: true, action: 'Perbarui', run: terapkan });
+  else if (performance.now() < 45000) otomatis(true); // baru dimuat ulang: pengguna mengharapkan versi terbaru
 }
 const pantau = (w) => { if (!w) return; if (w.state === 'installed') siap(w); else w.addEventListener('statechange', () => { if (w.state === 'installed' && SW.controller) siap(w); }); };
 
@@ -31,8 +32,8 @@ export const terapkan = guard(async () => {
   } finally { jalan = false; }
 });
 /** Dipakai sendiri bila tidak ada jendela, dialog, atau tab lain yang sedang bekerja. */
-function otomatis() {
-  if (!baru || jalan || windows.length || layers.length || (!document.hidden && Date.now() - gerak < 20000)) return;
+function otomatis(segera) {
+  if (!baru || jalan || windows.length || layers.length || (!segera && !document.hidden && Date.now() - gerak < 20000)) return;
   if (navigator.locks) navigator.locks.request('eko-kerja', { ifAvailable: true }, (l) => (l && !windows.length ? void terapkan() : null)); else terapkan();
 }
 /** Tandai tab yang sedang membuka jendela, supaya tab lain tidak memuat ulang semuanya. */
@@ -53,7 +54,7 @@ export async function start() {
   for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { gerak = Date.now(); }, { capture: true, passive: true });
   try { reg = await SW.register('sw.js', { updateViaCache: 'none' }); } catch (e) { return console.info('pembaruan', e.message); }
   if (!reg) return; reg.addEventListener('updatefound', () => pantau(reg.installing)); if (reg.waiting && SW.controller) siap(reg.waiting); else pantau(reg.installing);
-  last = Date.now(); setInterval(diamkan, JEDA); setInterval(otomatis, 5000);
+  last = Date.now(); setInterval(diamkan, JEDA); setInterval(() => otomatis(), 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) otomatis(); else diamkan(); }); addEventListener('online', diamkan);
 }
 /** Tombol di bilah atas, tampil hanya bila versi baru sudah siap. */

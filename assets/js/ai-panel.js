@@ -48,9 +48,12 @@ export function panel(ctx, onclose) {
       const system = [BASE, ctx.rules, full && `${s.title || 'Isi file'}${full.length > LIMIT ? ' (bagian awal saja)' : ''}:\n<isi>\n${body}\n</isi>`].filter(Boolean).join('\n\n');
       const r = await ask([{ role: 'system', content: system }, ...log.slice(-6), { role: 'user', content: text }], { signal: ac.signal, onstatus: (x) => { status = x; } });
       log.push({ role: 'user', content: text.slice(0, 6000) }, { role: 'assistant', content: r.text.slice(0, 6000) });
-      const acts = ctx.apply?.(r.text) || [];
+      // permintaan mengubah file: hasilnya langsung ditulis, dan bisa diurungkan
+      const kerja = ctx.langsung?.(r.text, { utuh: !r.cut && full.length <= LIMIT }); if (kerja?.teks) r.text = kerja.teks;
+      const acts = kerja?.selesai ? [] : ctx.apply?.(r.text) || [];
       const by = [r.by, r.cut && 'jawaban mungkin terpotong', full.length > LIMIT && 'hanya bagian awal file yang dibaca'].filter(Boolean).join(' · ');
-      out.replaceChildren(h('div.aitext', null, ctx.preview?.(r.text) || toNodes(r.text)), h('div.aido', null,
+      const urung = kerja?.urung && h('button.b', { type: 'button', onclick: guard(() => { const ok = kerja.urung(); kabar.textContent = ok ? 'Perubahan diurungkan.' : 'File sudah berubah lagi setelah itu. Pakai tombol Urungkan di editor.'; urung.remove(); }) }, icon('undo-2', 15), 'Urungkan'), kabar = kerja?.selesai && h('p.aikabar', { role: 'status' }, kerja.selesai);
+      out.replaceChildren(kabar || '', kerja?.selesai && (r.text.length > 400 || kerja.pandu) ? h('details', null, h('summary', null, kerja.pandu ? 'Lihat semua langkah' : 'Lihat yang ditulis AI'), h('div.aitext', null, toNodes(r.text))) : h('div.aitext', null, ctx.preview?.(r.text) || toNodes(r.text)), h('div.aido', null, urung,
         acts.map((a, i) => h('button.b', { type: 'button', class: i ? '' : 'pri', onmousedown: (e) => e.preventDefault(), onclick: guard(a.run) }, icon(a.icon || 'check', 15), a.label)),
         btn('copy', 'Salin jawaban', () => copyText(plain(r.text)))), h('small.mut', null, by));
       last = out;
@@ -108,7 +111,7 @@ export function open() {
     preview: (t) => previewSlides(t) || previewCells(t),
     apply: (t) => {
       const sl = slidesOf(t); if (sl) return [{ label: 'Buka sebagai presentasi', icon: 'presentation', run: async () => { const { fromAI } = await import('./slide.js'); await make(titleOf('# ' + sl.slides[0].judul, 'Presentasi') + '.mslide', { v: 1, theme: 'kertas', slides: sl.slides.map(fromAI) }); } }];
-      const c = cellsOf(t); if (c?.start) return [{ label: 'Buka sebagai spreadsheet', icon: 'table-2', run: async () => { const { blank } = await import('./templates.js'), { cellData } = await import('./sheet.js'), b = blank('sheet'); Object.values(b.sheets)[0].cellData = cellData(c.rows, c.start); await make(`Tabel AI ${stamp()}.msheet`, b); } }];
+      const c = cellsOf(t); if (c?.start) return [{ label: 'Buka sebagai spreadsheet', icon: 'table-2', run: async () => { const { blank } = await import('./templates.js'), { cellData } = await import('./xlsx.js'), b = blank('sheet'); Object.values(b.sheets)[0].cellData = cellData(c.rows, c.start); await make(`Tabel AI ${stamp()}.msheet`, b); } }];
       return [{ label: 'Jadikan dokumen', icon: 'file-text', run: async () => { const { fromHtml } = await import('./doc.js'); await make(titleOf(t, 'Dokumen AI ' + stamp()) + '.mdoc', fromHtml(toHtml(t))); toast('Dokumen dibuat'); } }];
     },
   });

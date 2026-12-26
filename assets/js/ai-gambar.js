@@ -1,7 +1,7 @@
 // Membuat gambar dari kalimat. AI penulis (misalnya Expert) biasanya tidak bisa menggambar, jadi ekoffice
 // memakai AI lain yang sudah diisi pengguna di Pengaturan dan memang bisa, lalu menyebut siapa yang mengerjakan.
 // Dengan `acuan` (gambar yang dikirim), AI mengubah gambar itu sesuai kalimatnya. Dipakai Editor foto dan Editor video.
-import { config, chain, send, kode64, detail, explain, nameOf, PROVIDERS, sleep, waitFor, biaya, boleh, minta as mintaIzin, utamakanGratis, DITOLAK, HABIS } from './ai.js';
+import { config, chain, lengkap, send, kode64, detail, explain, nameOf, PROVIDERS, sleep, waitFor, biaya, boleh, minta as mintaIzin, utamakanGratis, DITOLAK, HABIS } from './ai.js';
 
 /** Urutan pilihan model tiap penyedia, dari yang termurah. Daftar model diambil dari penyedianya. */
 const MODEL = {
@@ -26,6 +26,8 @@ export function pelukis() {
   const l = chain().filter((e) => bisaGambar(e.p)), bebas = (e) => !MODEL[e.p];
   return (c.gambar ? l.filter((e) => e.p === c.gambar) : l).sort((a, b) => bebas(a) - bebas(b));
 }
+/** Semua AI yang aktif di Pengaturan dan bisa menggambar, tanpa melihat pilihan otomatis. Dipakai saat pengguna memilih sendiri. */
+export const siapGambar = () => config().list.filter((e) => e.on !== false && bisaGambar(e.p)).map(lengkap);
 export const TANPA = 'Belum ada AI yang bisa menggambar di Pengaturan ekoffice, bagian AI. Tambahkan Cloudflare Workers AI atau Puter, yang punya jatah gratis, atau Google Gemini, OpenAI, OpenRouter, atau xAI yang berbayar.';
 
 const ids = new Map(), versi = (s) => (s.match(/\d+(\.\d+)?/g) || ['0']).map(Number);
@@ -102,7 +104,7 @@ export async function ringan(url) {
 /** Buat satu gambar. Hasil: {blob, oleh, model}. bentuk: square, wide, atau tall; atau rasio {w, h}.
  * acuan: gambar (data URL) yang diubah. pakai: penyedia pilihan pengguna. asli: jangan dikecilkan. */
 export async function buatGambar(prompt, { bentuk = 'square', rasio, acuan = [], mutu, pakai, asli, signal, status, izin = {} } = {}) {
-  let l = pelukis(); if (pakai) l = l.filter((e) => e.p === pakai); const ubah = acuan.length > 0, minta1 = (e) => minta(e, prompt, { bentuk, rasio, acuan, mutu }, signal); const notes = [], coba = [];
+  let l = pelukis(); if (pakai && config().gambar !== '-') l = siapGambar().filter((e) => e.p === pakai); if (typeof rasio === 'string') { const [w, h] = rasio.split(':').map(Number); rasio = w > 0 && h > 0 ? { w, h } : undefined; } const ubah = acuan.length > 0, minta1 = (e) => minta(e, prompt, { bentuk, rasio, acuan, mutu }, signal); const notes = [], coba = [];
   if (!l.length) throw new Error(config().gambar === '-' ? 'Membuat gambar dimatikan di Pengaturan ekoffice, bagian AI.' : TANPA);
   if (l.length > 1 && utamakanGratis()) { // OpenRouter bisa gratis atau berbayar, tergantung model yang tersedia hari itu
     const b = await Promise.all(l.map(async (e) => biaya(e, 'gambar', e.p === 'openrouter' ? await model(e, signal, ubah).catch(() => '') : undefined)));
@@ -111,7 +113,7 @@ export async function buatGambar(prompt, { bentuk = 'square', rasio, acuan = [],
   for (const e of l) try {
     const m = await model(e, signal, ubah), harga = biaya(e, 'gambar', m);
     if (!boleh(e, 'gambar', izin, m)) status?.('Menunggu persetujuan Anda…');
-    if (!await mintaIzin(e, { jenis: 'gambar', izin, model: m, signal, alasan: coba.length ? `${coba.join(', ')} sudah dicoba tetapi belum bisa.` : 'Tidak ada AI gratis di Pengaturan yang bisa menggambar.' })) { if (!notes.includes(DITOLAK)) notes.push(DITOLAK); continue; }
+    if (!await mintaIzin(e, { jenis: 'gambar', izin, model: m, signal, alasan: coba.length ? `${coba.join(', ')} sudah dicoba tetapi belum bisa.` : pakai ? '' : 'Tidak ada AI gratis di Pengaturan yang bisa menggambar.' })) { if (!notes.includes(DITOLAK)) notes.push(DITOLAK); continue; }
     coba.push(nameOf(e));
     status?.(`${nameOf(e)} sedang ${ubah ? 'mengubah gambar' : 'menggambar'}…`);
     let h = await minta1(e);

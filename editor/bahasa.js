@@ -52,7 +52,7 @@
     [/^Insert (?:an? )?(.+)$/, (m) => sub(m[1], (x) => `Sisipkan ${x.toLowerCase()}`)],
     [/^(Light|Dark|Accent) (\d)(, (\d+)% (lighter|darker))?$/, (m) => `${{ Light: 'Terang', Dark: 'Gelap', Accent: 'Aksen' }[m[1]]} ${m[2]}${m[3] ? `, ${m[4]}% lebih ${m[5] === 'lighter' ? 'terang' : 'gelap'}` : ''}`],
     [/^Saved(?: to Puter)? · (.+)$/, (m) => `Tersimpan · ${m[1]}`], [/^Puter › (.+)$/, (m) => `ekoffice › ${m[1]}`],
-    [/^([^:]{2,60}): (.{1,80})$/, (m) => { const x = one(m[1]), y = one(m[2]); return x === m[1] && y === m[2] ? null : `${x}: ${y}`; }],
+    [/^([^:]{2,60}): (.{1,80})$/, (m) => { if (POLA.some((p) => p[2] > 12 && p[0].test(m.input))) return null; const x = one(m[1]), y = one(m[2]); return x === m[1] && y === m[2] ? null : `${x}: ${y}`; }],
     [/^(Top|Left|Before) [\d.]+.*( · .+)+$/, (m) => m.input.replace(/\b(Top|Bottom|Left|Right|Inside|Outside|Before|After|Line)\b/g, (x) => ({ Top: 'Atas', Bottom: 'Bawah', Left: 'Kiri', Right: 'Kanan', Inside: 'Dalam', Outside: 'Luar', Before: 'Sebelum', After: 'Sesudah', Line: 'Baris' })[x])],
     [/^(No formulas read) (.+)$/, (m) => `Tidak ada rumus yang membaca ${m[2]}`], [/^Note on (.+)$/, (m) => `Catatan di ${m[1]}`], [/^by (.+)$/, (m) => `oleh ${m[1]}`], [/^Powered by (.+)$/, () => 'ekoffice'], [/^(Black|Red|Dark Red|Blue|Gray|Yellow|Green), ([\d.]+) mm$/, (m) => `${one(m[1])}, ${m[2]} mm`],
     [/ · /, (m) => { const l = m.input.split(' · '), r = l.map((x) => one(x)); return r.some((x, i) => x !== l[i]) ? r.join(' · ') : null; }],
@@ -91,5 +91,6 @@
     try { for (const m of l) { if (m.type === 'childList') { for (const n of m.addedNodes) if (n.isConnected) walk(n); } else if (m.type === 'attributes') { if (!simpan(m.target.parentElement)) attrs(m.target); } else walk(m.target); } }
     finally { mo.observe(document.documentElement, OPT); }
   });
+  window.ekoKata = one; // nama tombol untuk pemandu (assets/js/pemandu.js)
   walk(document.body); mo.observe(document.documentElement, OPT);
 })();

@@ -1,9 +1,6 @@
 Pustaka pihak ketiga yang dipakai:
 
-- Univer (@univerjs): Apache-2.0
 - Tiptap & ProseMirror: MIT
-- React: MIT
-- RxJS: Apache-2.0
 - ExcelJS: MIT
 - docx: MIT
 - mammoth.js: BSD-2-Clause

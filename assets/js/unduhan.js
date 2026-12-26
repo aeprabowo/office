@@ -3,7 +3,7 @@
 // Tingkat berkas di editor/unduhan.json: 1 wajib, 2 pelengkap (font, gambar), 3 berat dan jarang dipakai (model AI, pembaca teks).
 import { SITUS, h, icon, state, setPrefs, dialog, toast, guard, confirmBox, size, namaku } from './core.js';
 
-export const NAMA = { documents: 'Dokumen', spreadsheet: 'Spreadsheet', presentation: 'Presentasi', whiteboard: 'Papan tulis', pdf: 'Editor PDF', foto: 'Editor foto', video: 'Editor video', ringan: 'Spreadsheet ringan' };
+export const NAMA = { documents: 'Dokumen', spreadsheet: 'Spreadsheet', presentation: 'Presentasi', whiteboard: 'Papan tulis', pdf: 'Editor PDF', foto: 'Editor foto', video: 'Editor video' };
 const A = window.EkoHP, HP = !!A?.editor, WEB = !A && !!navigator.serviceWorker && !!window.caches, EDITOR = 'meja-editor';
 const batal = () => Object.assign(new Error('batal'), { cancelled: true });
 let daftar = null;
