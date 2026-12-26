@@ -9,22 +9,32 @@ import { chain } from './ai.js';
 export const APPS = {
   documents: { kind: 'docx', name: 'Dokumen', ext: '.docx' }, spreadsheet: { kind: 'xlsx', name: 'Spreadsheet', ext: '.xlsx' },
   presentation: { kind: 'pptx', name: 'Presentasi', ext: '.pptx' }, whiteboard: { kind: 'papan', name: 'Papan tulis', ext: '.papan' }, pdf: { kind: 'pdf', name: 'PDF', ext: '.pdf' },
+  foto: { kind: 'foto', name: 'Editor foto', ext: '.photo' }, video: { kind: 'proyekvideo', name: 'Editor video', ext: '.video' },
 };
 const strip = (s) => String(s || '').replace(/^(● ?)?Untitled\b/, '$1Tanpa judul').replace(/\s+[—–-]\s+(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i, '').replace(/\.(docx|xlsx|pptx|pdf|papan)$/i, '');
 
 /** Buka satu file, atau halaman kosong bila node tidak ada. */
 export async function open(app, node, parent = null, start = false, tamu = null) {
   const a = APPS[app], k = KINDS[a.kind];
+  await (await import('./unduhan.js')).siap(app);
   const win = new Win({ title: node ? label(node) : a.name, icon: k.icon, color: k.color, w: 1240, h: 780, key: tamu ? tamu.key : node ? 'f' + node.id : 'app-' + app });
   if (tamu) win.setTitle(tamu.nama);
   let real = false, cur = node?.id;
   const load = h('div.eload', null, h('span.spin'), h('p', null, 'Membuka ' + a.name + '…')), frame = h('iframe.oframe', { title: a.name, allow: 'clipboard-read; clipboard-write; fullscreen; microphone; camera; local-fonts; display-capture' });
+  const antri = { n: 0, izin: {} };
+  /** Beberapa gambar yang diminta bersamaan memakai satu persetujuan. */
+  const gambar = async (t, o) => { if (!antri.n++) antri.izin = {}; try { return await (await import('./ai-gambar.js')).buatGambar(t, { status: host.status, izin: antri.izin, ...o }); } finally { antri.n--; } };
+  /** Suara dan teks dari suara diminta potongan demi potongan, jadi satu persetujuan berlaku selama permintaannya beruntun. Video selalu ditanya satu per satu. */
+  const setuju = {}, media = (fn, jenis) => async (x, o) => {
+    const s = setuju[jenis] ||= { n: 0, t: 0, izin: {} }; if (!s.n && Date.now() - s.t > 2e4) s.izin = {}; s.n++;
+    try { return await (await import('./ai-media.js'))[fn](x, { status: host.status, izin: s.izin, ...o }); } finally { s.n--; s.t = jenis === 'video' ? 0 : Date.now(); }
+  };
   const host = { app,
     user: state.prefs.name || 'Pengguna', tamu: !!tamu, net: () => import('./sambung.js'), changed, items: null, theme: { light: 'light', dark: 'dark' }[state.prefs.theme] || 'system', parent: node?.parent ?? parent, error: (e) => toast(e.message || 'Gagal menyimpan', { kind: 'err' }),
     title(t) { t = strip(t); if (t && !/^(Documents|Spreadsheet|Presentation|Whiteboard|PDF Editor)$/i.test(t)) win.setTitle(t); },
     focus: () => win.focus(false), exit() { real = true; setTimeout(() => win.close()); } /* setTimeout: penutupan sebelumnya harus selesai dulu */,
     pickDir: () => pickFolder('Pilih folder'), pickOpen, pickSave: (name) => pickSave(name, host.parent),
-    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), gambar: async (t, o) => (await import('./ai-gambar.js')).buatGambar(t, { status: host.status, ...o }), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
+    ai: async (m, o) => (await import('./ai-alat.js')).chat(m, o, host), gambar, video: media('buatVideo', 'video'), bacakan: media('bacakan', 'suara'), dengar: media('dengar', 'dengar'), hemat: () => { const e = chain()[0]; return !e || /^(expert|groq|cerebras|lokal|server|chat)$/.test(e.p); }, about,
   };
   const items = async (n) => { host.items = [{ path: await pathOf(n), name: n.name, size: n.size, uid: n.id, is_dir: false }]; };
   if (node) await items(node);
@@ -45,6 +55,8 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     { label: 'Tentang editor ini', icon: 'info', run: about },
   ], e.currentTarget)));
   const { hiasEditor } = await import('./gaya.js'); host.hias = hiasEditor;
+  if (app === 'video') { const { pilihanMedia } = await import('./ai-media.js'); Object.defineProperty(host, 'videoAda', { get: () => pilihanMedia('video') }); }
+  if (app === 'foto' || app === 'video') { const { pilihanGambar } = await import('./ai-gambar.js'); Object.defineProperty(host, 'pelukisAda', { get: pilihanGambar }); }
   if (window.EkoHP) host.equip = (await import('./hp.js')).equip;
   frame.eko = host;
   win.onclose = async () => {
@@ -89,4 +101,4 @@ async function pickSave(name, parent) {
   if (old && !await confirmBox('Timpa file?', `"${full}" sudah ada di folder ini. Isi lamanya tetap ada di Riwayat versi.`, 'Timpa')) return null;
   return { name: full, parent: at, over: old?.id };
 }
-export const about = () => dialog({ title: 'Tentang editor', body: h('div', null, h('p', null, 'Editor dokumen, spreadsheet, presentasi, papan tulis, dan PDF di ', appName(), ' diadaptasi dari proyek sumber terbuka Everything buatan Puter Technologies Inc., dengan perubahan agar berjalan tanpa akun dan menyimpan file di perangkat ini.'), h('p', null, 'Lisensi: MIT untuk Documents, AGPL-3.0 untuk Spreadsheet, Presentation, Whiteboard, dan PDF.'), h('p', null, h('a', { href: 'editor/SUMBER.html', target: '_blank', rel: 'noopener' }, 'Kode sumber dan daftar perubahan'))), buttons: [{ label: 'Tutup', primary: true }] });
+export const about = () => dialog({ title: 'Tentang editor', body: h('div', null, h('p', null, 'Editor dokumen, spreadsheet, presentasi, papan tulis, PDF, foto, dan video di ', appName(), ' diadaptasi dari proyek sumber terbuka Everything buatan Puter Technologies Inc., dengan perubahan agar berjalan tanpa akun dan menyimpan file di perangkat ini.'), h('p', null, 'Lisensi: MIT untuk Documents, AGPL-3.0 untuk Spreadsheet, Presentation, Whiteboard, PDF, Photo Studio, dan Video Studio.'), h('p', null, h('a', { href: 'editor/SUMBER.html', target: '_blank', rel: 'noopener' }, 'Kode sumber dan daftar perubahan'))), buttons: [{ label: 'Tutup', primary: true }] });

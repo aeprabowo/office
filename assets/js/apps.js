@@ -7,7 +7,7 @@ import { receiveFile } from './transfer.js';
 import { tulis, buka as bukaAsli, folderBaru, diFolder } from './folder.js';
 import { isArchive, unpack, newFolder, pushUndo, OLD, lengkapi } from './aksi.js';
 
-const mods = { doc: () => import('./doc.js'), sheet: () => import('./sheet.js'), slide: () => import('./slide.js'), text: () => import('./text.js'), view: () => import('./view.js'), pdf: () => import('./pdf-edit.js'), board: () => import('./board.js'), ebook: () => import('./ebook.js'), halaman: () => import('./halaman.js') };
+const mods = { doc: () => import('./doc.js'), sheet: async () => { await (await import('./unduhan.js')).siap('ringan'); return import('./sheet.js'); }, slide: () => import('./slide.js'), text: () => import('./text.js'), view: () => import('./view.js'), pdf: () => import('./pdf-edit.js'), board: () => import('./board.js'), ebook: () => import('./ebook.js'), halaman: () => import('./halaman.js') };
 const BLANK = { doc: 'kosong.docx', sheet: 'kosong.xlsx', slide: 'kosong.pptx' };
 const opening = new Set();
 

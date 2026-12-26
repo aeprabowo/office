@@ -69,8 +69,11 @@ public class Jembatan {
     private final Map<Integer, HttpURLConnection> sambungan = new ConcurrentHashMap<Integer, HttpURLConnection>();
     private WebView cetakan; // disimpan supaya tidak dibuang sebelum selesai dicetak
 
+    final Editor editor;
+
     Jembatan(Utama a) {
         this.a = a;
+        editor = new Editor(a);
         Pembaruan.rapikan(a);
         File[] sisa = a.getCacheDir().listFiles();
         if (sisa != null) for (File f : sisa) if (f.getName().startsWith("eko-")) f.delete();
@@ -647,6 +650,53 @@ public class Jembatan {
         });
     }
 
+    /** Permintaan AI yang membawa atau menghasilkan file (gambar, suara, video). Badannya diambil dari titipan t, kosong berarti GET. Jawabannya ditaruh di titipan baru. */
+    @JavascriptInterface
+    public void kirimAI(final int id, final String alamat, final String kepala, final String t) {
+        kerja.execute(new Runnable() {
+            @Override public void run() {
+                HttpURLConnection c = null;
+                try {
+                    URL u = new URL(alamat);
+                    if (!"https".equals(u.getProtocol()) && !"http".equals(u.getProtocol())) throw new IOException("alamat");
+                    JSONObject h = new JSONObject(kepala);
+                    int kode = 0;
+                    for (int k = 0; k < 4; k++) {
+                        c = (HttpURLConnection) u.openConnection();
+                        sambungan.put(id, c);
+                        c.setConnectTimeout(12000);
+                        c.setReadTimeout(600000);
+                        c.setInstanceFollowRedirects(false);
+                        // Key tidak ikut ke alamat pengalihan
+                        if (k == 0) for (Iterator<String> i = h.keys(); i.hasNext(); ) { String n = i.next(); c.setRequestProperty(n, h.getString(n)); }
+                        if (k == 0 && !t.isEmpty()) {
+                            File f = titipan(t);
+                            c.setRequestMethod("POST");
+                            c.setDoOutput(true);
+                            c.setFixedLengthStreamingMode(f.length());
+                            salin(f, c.getOutputStream());
+                        }
+                        kode = c.getResponseCode();
+                        String l = c.getHeaderField("Location");
+                        if (!t.isEmpty() || kode < 301 || kode > 308 || l == null) break;
+                        u = new URL(u, l);
+                        if (!"https".equals(u.getProtocol())) throw new IOException("alamat");
+                        c.disconnect();
+                    }
+                    InputStream i = kode >= 400 ? c.getErrorStream() : c.getInputStream();
+                    String r = mulai();
+                    FileOutputStream o = new FileOutputStream(titipan(r));
+                    try { if (i != null) try { salin(i, o); } finally { i.close(); } } finally { o.close(); }
+                    String tp = c.getContentType();
+                    balas(id, true, new JSONObject().put("http", kode).put("type", tp == null ? "" : tp).put("key", r).toString());
+                } catch (SocketTimeoutException e) { balas(id, false, "timeout"); }
+                catch (SSLException e) { balas(id, false, "ssl"); }
+                catch (Exception e) { balas(id, false, "gagal"); }
+                finally { sambungan.remove(id); if (!t.isEmpty()) titipan(t).delete(); if (c != null) c.disconnect(); }
+            }
+        });
+    }
+
     /** Titipan Kirim langsung di server ekoffice (api.php). Badan permintaan diambil dari titipan t, jawabannya ditaruh di titipan baru. */
     @JavascriptInterface
     public void server(final int id, final String alamat, final boolean post, final String t) {
@@ -710,6 +760,36 @@ public class Jembatan {
                     balas(id, true, "");
                 } catch (Exception e) { balas(id, false, e.getClass() == IOException.class ? e.getMessage() : "Unduhan pembaruan terputus. Coba lagi."); }
             }
+        });
+    }
+
+    /** Editor yang sudah diunduh dan yang belum, lihat Editor.keadaan. */
+    @JavascriptInterface
+    public String editor() throws IOException, JSONException { return editor.keadaan(); }
+
+    @JavascriptInterface
+    public void situsEditor(String alamat) { editor.situs(alamat); }
+
+    @JavascriptInterface
+    public void stopEditor(String app) { editor.batalkan(app); }
+
+    @JavascriptInterface
+    public void ambilEditor(final int id, final String app, final int tingkat) {
+        kerja.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    editor.ambil(app, tingkat, new Editor.Maju() { @Override public void sampai(long n, long t) { a.js("window.__editor&&window.__editor(" + id + "," + n + "," + t + ")"); } });
+                    balas(id, true, "");
+                } catch (Editor.BedaVersi e) { balas(id, false, "versi"); }
+                catch (IOException e) { String m = e.getMessage(); balas(id, false, "batal".equals(m) || "ruang".equals(m) ? m : "internet"); }
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void hapusEditor(final int id, final String app) {
+        kerja.execute(new Runnable() {
+            @Override public void run() { try { editor.hapus(app); balas(id, true, ""); } catch (IOException e) { balas(id, false, e.getMessage()); } }
         });
     }
 

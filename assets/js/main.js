@@ -22,6 +22,8 @@ export const APPS = [
   { id: 'slide', name: 'Presentasi', icon: 'presentation', color: '#d9622b', run: () => create('slide') },
   { id: 'pdf', name: 'Editor PDF', icon: 'file-pen', color: '#b3352f', run: async () => (await import('./office.js')).open('pdf') },
   { id: 'board', name: 'Papan tulis', icon: 'pen-tool', color: '#0f7c8a', run: () => create('board') },
+  { id: 'foto', name: 'Editor foto', icon: 'camera', color: '#8a3fa0', run: async () => (await import('./office.js')).open('foto') },
+  { id: 'video', name: 'Editor video', icon: 'clapperboard', color: '#c2571b', run: async () => (await import('./office.js')).open('video') },
   { id: 'ebook', name: 'Ebook', icon: 'book-open', color: '#9a5b13', run: () => ebooks() },
   { id: 'pindai', name: 'Pindai & OCR', icon: 'scan-text', color: '#2d6a8f', run: async () => (await import('./pindai.js')).buka() },
   { id: 'text', name: 'Editor teks', icon: 'notebook-text', color: '#8a7a2e', run: async () => (await import('./text.js')).buka() },
@@ -66,6 +68,7 @@ async function start() {
   asal.start();
   if (window.EkoHP) await guard((await import('./hp.js')).start)({ openOuter: asal.openOuter, receiveCode, gabung });
   if (window.EkoHP) import('./perbarui.js').then((m) => m.start()).catch(console.error); else baru.start().catch(console.error);
+  setTimeout(() => import('./unduhan.js').then((m) => m.start()).catch(console.error), 10000);
   setTimeout(guard(susulkan), 3000); addEventListener('eko-izin', guard(susulkan));
   if (state.prefs.pasangan?.length) setTimeout(() => import('./bersama.js').then((m) => m.mulaiPerangkat()).catch(console.error), 2500);
   await incoming();

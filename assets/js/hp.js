@@ -40,10 +40,21 @@ export function equip(w) {
   new w.MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) for (const f of n.localName === 'iframe' ? [n] : n.querySelectorAll?.('iframe') || []) { const put = () => { try { if (f.contentWindow?.document && !f.eko) f.contentWindow.print = () => print(f.contentWindow); } catch { /* asal lain */ } }; put(); f.addEventListener('load', put); } }).observe(w.document, { childList: true, subtree: true });
 }
 /** AI langsung dari HP, tanpa ai.php. Hasilnya berbentuk sama dengan ai.php. */
-export async function ai(e, body, signal, jalur = '') {
-  const asli = jalur.endsWith(':generateContent'), dasar = asli ? e.url.replace(/\/openai\/*$/, '') : jalur.startsWith('run/@cf/') ? e.url.replace(/\/v1\/*$/, '') : e.url.replace(/\/+$/, '');
+export async function ai(e, body, signal, jalur = '', { form, biner } = {}) {
+  const unduh = e.p === 'xai' && biner && /^https:\/\/([a-z0-9-]+\.)*(x\.ai|grok\.com)\//.test(jalur); if (unduh) e = { ...e, k: '' };
+  const asli = e.p === 'gemini' && !!jalur, dasar = asli ? e.url.replace(/\/openai\/*$/, '') : jalur.startsWith('run/@cf/') ? e.url.replace(/\/v1\/*$/, '') : e.url.replace(/\/+$/, '');
   const head = { 'Content-Type': 'application/json', Accept: 'application/json', ...(asli ? { 'x-goog-api-key': e.k } : e.k ? { Authorization: 'Bearer ' + e.k } : {}), ...(e.p === 'claude' ? { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' } : {}) };
-  let id; const stop = () => A.stop(id);
+  let id, titip = '', hasil = ''; const stop = () => A.stop(id);
+  if (form || biner) try {
+    if (!A.kirimAI) return { http: 0, own: 'Fitur ini butuh aplikasi ekoffice versi terbaru di HP. Perbarui dulu lewat Pengaturan, bagian Tentang.' };
+    if (biner) head.Accept = '*/*';
+    if (form) { const x = new Response((await import('./ai.js')).formulir(form)); head['Content-Type'] = x.headers.get('Content-Type'); titip = await lodge(await x.blob()); } else if (body) titip = await lodge(new Blob([JSON.stringify(body)]));
+    const r = JSON.parse(await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.kirimAI(id, unduh ? jalur : dasar + '/' + jalur, JSON.stringify(head), titip); }));
+    hasil = r.key; const b = await (await fetch('hp-baca/t-' + r.key)).blob();
+    if (r.http === 200 && biner && !/json|text/.test(r.type)) return { http: 200, blob: new Blob([b], { type: r.type }) };
+    const t = await b.text(); let data = null; try { data = JSON.parse(t); } catch { /* bukan JSON */ }
+    return { http: r.http, data, raw: data ? '' : t.slice(0, 500), net: '' };
+  } catch (x) { if (signal?.aborted) throw x; return { http: 0, net: x.message === 'timeout' || x.message === 'ssl' ? x.message : 'gagal' }; } finally { if (hasil) A.batal(hasil); }
   try {
     const t = await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.http(id, dasar + '/' + (jalur || (body ? 'chat/completions' : 'models')), JSON.stringify(head), body ? JSON.stringify(body) : ''); });
     const r = JSON.parse(t); let data = null; try { data = JSON.parse(r.body); } catch { /* bukan JSON */ }
@@ -81,6 +92,14 @@ export async function start({ openOuter, receiveCode, gabung }) {
 /* ---------- pembaruan aplikasi, dipakai perbarui.js ---------- */
 export const version = () => JSON.parse(A.versi());
 export const unmetered = () => A.hemat();
+/* ---------- editor yang diunduh, dipakai unduhan.js ---------- */
+const majuEditor = new Map(); window.__editor = (id, n, t) => majuEditor.get(id)?.(t ? n / t : 1);
+export const situsEditor = (u) => A.situsEditor(u);
+export const hapusEditor = (app) => call((id) => A.hapusEditor(id, app));
+export async function ambilEditor(app, tingkat, maju, signal) {
+  let id; const stop = () => A.stopEditor(app); signal?.addEventListener('abort', stop, { once: true });
+  try { await call((x) => { id = x; if (maju) majuEditor.set(x, maju); A.ambilEditor(x, app, tingkat); }); } finally { majuEditor.delete(id); signal?.removeEventListener('abort', stop); }
+}
 /* ---------- folder asli di HP, dipakai folder.js ---------- */
 export const folder = async (apa, path = '', nama = '') => { const r = await call((id) => A.folder(id, apa, path, nama)); return r ? JSON.parse(r) : null; };
 export const tulisBaru = (path, nama, blob) => send(blob, (id, t) => A.tulisBaru(id, t, path, nama));

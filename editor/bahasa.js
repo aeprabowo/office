@@ -5,6 +5,12 @@
 (() => {
   if (!window.puter || !window.EKO_KAMUS || localStorage.getItem('eko-bahasa') === 'en') return;
   const D = new Map(window.EKO_KAMUS.map(([a, b]) => [a.toLowerCase(), b])), memo = new Map();
+  // Kalimat berisi bagian yang berubah: § di kamus.txt, dipanggil §1, §2, … di terjemahannya. § yang menempel pada huruf adalah akhiran jamak.
+  const POLA = window.EKO_KAMUS.filter(([a]) => a.includes('§')).map(([a, b]) => {
+    const r = a.split('§').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); let p = r[0];
+    for (let i = 1; i < r.length; i++) p += (/[a-z]$/i.test(r[i - 1]) && !/^[a-z]/i.test(r[i]) ? '(s?)' : '(.+?)') + r[i];
+    return [new RegExp(`^${p}$`), b, a.replaceAll('§', '').length];
+  }).sort((x, y) => y[2] - x[2]);
   const RULES = [
     [/^Unsupported features detected \((\d+)\)$/, (m) => `Bagian yang belum didukung (${m[1]})`], [/^(Grouped drawings|Shape extensions|Pictures|Charts|Drawing|Diagram)\b.* with .+$/i, () => 'Gambar atau bentuk yang rumit'], [/^(Tables|Table \d+).* .+$/, (m) => (/not support|approximated|with /i.test(m[0]) ? 'Tabel dengan susunan khusus' : null)], [/^Unsupported (?:run content|numbering format).*$/, () => 'Isi yang tidak dikenal'],
     // Petunjuk letak perintah: "Format ▸ Borders · Home ▸ Font (ribbon)"
@@ -26,6 +32,12 @@
     [/^(.+) is not in the document text right now\.$/, (m) => `${m[1]} sedang tidak berada di teks dokumen.`], [/^(.+) \(you\)(.*)$/, (m) => `${m[1]} (Anda)${m[2].replace('Owner', 'Pemilik').replace(/can edit/i, 'Bisa mengubah').replace(/can view/i, 'Hanya melihat')}`],
     [/^Saved to Puter as (.+)\.$/, (m) => `Tersimpan sebagai ${m[1]}.`], [/^(.+) has unsaved changes\. Save them to Puter before leaving, or leave and discard them\.$/, (m) => `${m[1]} punya perubahan yang belum disimpan. Simpan dulu, atau tutup tanpa menyimpan.`],
     [/^Accessibility: (\d+) errors? to fix$/, (m) => `Aksesibilitas: ${m[1]} masalah`], [/^Tighten the wording on slide (\d+)$/, (m) => `Rapikan kalimat di slide ${m[1]}`],
+    // Editor foto
+    [/^(.+) Tool$/, (m) => (D.has(m[1].toLowerCase()) ? `Alat ${one(m[1]).toLowerCase()}` : null)], [/^Also in this slot: (.+)\.$/, (m) => `Juga di tempat ini: ${m[1].split(', ').map((x) => one(x).toLowerCase()).join(', ')}.`], [/^(#[0-9a-f]{6}) — click: foreground, Ctrl-click: background, Alt-click or Delete: remove$/i, (m) => `${m[1]} — klik: warna depan, Ctrl-klik: warna latar, Alt-klik atau Delete: hapus`],
+    [/^Shortcut: (.+)$/, (m) => `Pintasan: ${m[1]}`], [/^About (\d+) min$/, (m) => `Sekitar ${m[1]} menit`], [/^Create (Large web page|Square social post|A4 sheet|Photo print 6 × 4|Standard phone)$/, (m) => `Buat ${one(m[1]).toLowerCase()}`], [/^([\d.,]+[KMG]?B?) flattened \/ ([\d.,]+[KMG]?B?) in layers$/, (m) => `${m[1]} diratakan / ${m[2]} berlapis`], [/^Opened (\d+) straightened photos?\.$/, (m) => `${m[1]} foto yang diluruskan dibuka.`], [/^Opened (.+)$/, (m) => `${m[1]} dibuka`], [/^Saved (.+)$/, (m) => `${m[1]} tersimpan`], [/^Exported (.+)$/, (m) => `${m[1]} diekspor`],
+    [/^Show or hide the (.+) adjustments$/, (m) => `Tampilkan atau sembunyikan ${one(m[1]).toLowerCase()}`], [/^Reset (?!to )(.+)$/, (m) => sub(m[1], (x) => `Setel ulang ${x.toLowerCase()}`)], [/^(.+) for every photo( \(.+\))?$/, (m) => sub(m[1], (x) => `${x} untuk semua foto${(m[2] || '').replace(' to ', ' sampai ')}`)], [/^(.+) — click to choose$/, (m) => `${one(m[1])} — klik untuk memilih`], [/^(Script|Editing|Action): (.+)$/, (m) => `${{ S: 'Skrip', E: 'Mengedit', A: 'Tindakan' }[m[1][0]]}: ${one(m[2])}`],
+    [/^The edited result is placed at (.+)\.$/, (m) => `Hasilnya diletakkan seukuran ${m[1]}.`], [/^Results are about (.+) or smaller and are scaled to the canvas \((.+)\)\.$/, (m) => `Hasil sekitar ${m[1]} atau lebih kecil, lalu disesuaikan ke kanvas (${m[2]}).`], [/^The (layer|visible image|selected area|embedded object)(?: (“.+”))?(?: \((.+?)\))? and your instruction are sent to the AI chosen in ekoffice settings\. .+$/, (m) => `${{ l: 'Lapisan', v: 'Gambar yang tampak', s: 'Area terpilih', e: 'Objek tertanam' }[m[1][0]]}${m[2] ? ` ${m[2] === '“Background”' ? '“Latar belakang”' : m[2]}` : ''}${m[3] ? ` (${m[3]})` : ''} dan perintah Anda dikirim ke AI pilihan di Pengaturan ekoffice. Yang gratis didahulukan; yang berbayar meminta izin dulu. Tiap variasi dihitung satu permintaan. Tidak ada yang dikirim sebelum Anda menekan Buat.`],
+    [/^Save changes to (“.+”) before closing\?$/, (m) => `Simpan perubahan pada ${m[1]} sebelum menutup?`], [/^(\d+) layers?$/, (m) => `${m[1]} lapisan`], [/^(\d+) files? · (.+)$/, (m) => `${m[1]} file · ${m[2]}`], [/^(Light|Channel|Source|Count Group|Artboard|Path|Stylistic Set|Layer|Group|Pin|Audio|Mask|Snapshot|Alpha|Frame|Slice|Version) (\d+)$/, (m) => `${{ light: 'Lampu', channel: 'Kanal', source: 'Sumber', 'count group': 'Kelompok hitungan', artboard: 'Papan gambar', path: 'Jalur', 'stylistic set': 'Kumpulan gaya', layer: 'Lapisan', group: 'Grup', pin: 'Pin', audio: 'Audio', mask: 'Topeng', snapshot: 'Rekaman', alpha: 'Alfa', frame: 'Bingkai', slice: 'Irisan', version: 'Versi' }[m[1].toLowerCase()]} ${m[2]}`],
     [/^(.+?) \(((?:Ctrl|Alt|Shift|Cmd|F\d+|Esc|Tab|Enter|[A-Z])(?:[/+ ].*)?)\)$/, (m) => sub(m[1], (x) => `${x} (${m[2]})`)],
     [/^(.+?)(…|\.\.\.|:)$/, (m) => sub(m[1], (x) => x + m[2])],
     [/^Page (\d+) of (\d+)$/, (m) => `Halaman ${m[1]} dari ${m[2]}`], [/^Slide (\d+) of (\d+)$/, (m) => `Slide ${m[1]} dari ${m[2]}`],
@@ -51,28 +63,32 @@
     if (memo.has(s)) return memo.get(s);
     let r = D.get(s.toLowerCase());
     if (r === undefined) for (const [re, f] of RULES) { const m = re.exec(s); if (m) { r = f(m); if (r) break; } }
+    if (!r) for (const [re, b] of POLA) { const m = re.exec(s); if (m) { r = b.replace(/§(\d)/g, (_, i) => { const x = m[i] || '', y = one(x); return y !== x && b[0] !== '§' && /^[A-Z][a-z]/.test(y) && !/^[A-Z]/.test(x) ? y.toLowerCase() : y; }); break; } }
     if (!r) r = /Puter/.test(s) && !/Technologies|github/i.test(s) ? s.replace(/Puter’s AI|Puter's AI|Puter AI/g, 'AI').replace(/\bPuter\b/g, 'ekoffice') : s;
     if (memo.size < 8000) memo.set(s, r);
     return r;
   }
   // Isi milik pengguna dan nama berkas
-  const KEEP = 'script,style,textarea,[contenteditable=true],[contenteditable=plaintext-only],.document-page,.document-scroller,.slide-stage,.stage,.thumbnail,.slide-thumb,.assistant-message,.message,.markdown,.textLayer,.text-layer,.page-text,.object-list,.ed-doc-name,[data-notranslate],svg,.grid-cells,.grid-canvas,.sheet-tabs,.tab-name,.recent-name,.file-name,.filename,.ai-msg,.ai-bubble,.as-answer,.comment-text,.comment-msg,.comment-message,.rv-comment-text,.outline-item,.nav-result,.nav-heading,.canvas-outline-entry,.find-result-cell,.doc-title,.editor-title,#board-outline,[data-user-content],.outline-row,.sorter-section-name,.sorter-thumb,.master-pane-thumb,.file-text,.file-open,.reuse-file,.thesaurus-results,.ai-user-chip,.board-open';
+  const KEEP = 'script,style,textarea,[contenteditable=true],[contenteditable=plaintext-only],.document-page,.document-scroller,.slide-stage,.stage,.thumbnail,.slide-thumb,.assistant-message,.message,.markdown,.textLayer,.text-layer,.page-text,.object-list,.ed-doc-name,[data-notranslate],svg,.grid-cells,.grid-canvas,.sheet-tabs,.tab-name,.recent-name,.file-name,.filename,.ai-msg,.ai-bubble,.as-answer,.comment-text,.comment-msg,.comment-message,.rv-comment-text,.outline-item,.nav-result,.nav-heading,.canvas-outline-entry,.find-result-cell,.doc-title,.editor-title,#board-outline,[data-user-content],.outline-row,.sorter-section-name,.sorter-thumb,.master-pane-thumb,.file-text,.file-open,.reuse-file,.thesaurus-results,.ai-user-chip,.board-open,.project-title,.project-name,.media-row-name,.clip-name,.missing-name,.export-file-name,.mc-card-name,.mc-cut-name,.tr-words,.fr-word,.pcard-name';
+  // Bagian antarmuka di dalam KEEP yang tetap diterjemahkan: langkah asisten di gelembung jawabannya
+  const TAMPIL = '.ai-step,.ai-approve,.ai-stopped,.ai-error,.ai-typing,.ai-foot', simpan = (e) => { const k = e?.closest(`${KEEP},${TAMPIL}`); return !!k && !k.matches(TAMPIL); };
   const ATTR = ['title', 'placeholder', 'data-tooltip', 'data-tip'], OPT = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR };
   // Fitur yang butuh akun atau server Puter
   const OFF = /^(Invite People|Share with people|Copy Link|Sign in|Sign out|Join an organization|Set up an organization|Google Workspace|Send feedback|Report a problem)(…|\.\.\.)?$/i;
   const text = (n) => { const s = n.data, t = s.trim(); if (t.length < 2 || t.length > 1500 || !/[A-Za-z]{2}/.test(t)) return; if (OFF.test(t)) { const b = n.parentElement.closest('[role=menuitem],button,a'); if (b) { b.style.display = 'none'; const l = b.previousElementSibling; if (/^organization$/i.test(l?.textContent.trim() || '')) l.style.display = 'none'; } return; } const r = one(t.replace(/\s+/g, ' ')); if (r !== t.replace(/\s+/g, ' ')) n.data = s.replace(t, () => r); };
   const attrs = (e) => { for (const a of ATTR) { const v = e.getAttribute?.(a); if (v) { const r = one(v); if (r !== v) e.setAttribute(a, r); } } };
   function walk(root) {
-    if (root.nodeType === 3) { if (root.parentElement && !root.parentElement.closest(KEEP)) text(root); return; }
+    if (root.nodeType === 3) { if (root.parentElement && !simpan(root.parentElement)) text(root); return; }
     if (root.nodeType !== 1) return;
-    if (root.closest(KEEP)) { if (!root.parentElement?.closest(KEEP)) attrs(root); return; }
+    if (simpan(root)) { if (!simpan(root.parentElement)) attrs(root); for (const x of root.querySelectorAll(TAMPIL)) if (!simpan(x)) walk(x); return; }
     attrs(root);
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) => (n.nodeType === 1 && n.matches(KEEP) ? (attrs(n), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT));
+    const dalam = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (n) => (n.nodeType === 1 && n.matches(KEEP) ? (attrs(n), dalam.push(...n.querySelectorAll(TAMPIL)), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT));
     for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeType === 3) text(n); else attrs(n);
+    for (const x of dalam) if (x !== root && !simpan(x)) walk(x);
   }
   const mo = new MutationObserver((l) => {
     mo.disconnect();
-    try { for (const m of l) { if (m.type === 'childList') { for (const n of m.addedNodes) if (n.isConnected) walk(n); } else if (m.type === 'attributes') { if (!m.target.parentElement?.closest(KEEP)) attrs(m.target); } else walk(m.target); } }
+    try { for (const m of l) { if (m.type === 'childList') { for (const n of m.addedNodes) if (n.isConnected) walk(n); } else if (m.type === 'attributes') { if (!simpan(m.target.parentElement)) attrs(m.target); } else walk(m.target); } }
     finally { mo.observe(document.documentElement, OPT); }
   });
   walk(document.body); mo.observe(document.documentElement, OPT);

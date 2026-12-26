@@ -213,7 +213,9 @@ public class Utama extends Activity {
             try {
                 if (p.startsWith("hp-baca/")) return jawab("application/octet-stream", jembatan.baca(p.substring(8)), 200, "OK");
                 if (p.isEmpty()) p = "index.html";
-                return jawab(jenis(p), getAssets().open("www/" + p), 200, "OK");
+                InputStream i;
+                try { i = getAssets().open("www/" + p); } catch (IOException e) { i = jembatan.editor.buka(p); }
+                return jawab(jenis(p), i, 200, "OK");
             } catch (IOException e) { return tidakAda(); }
             catch (SecurityException e) { return tidakAda(); }
         }

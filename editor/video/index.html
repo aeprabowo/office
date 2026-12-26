@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-editor="video">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Editor video</title>
+  
+  
+  <meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="./favicon-16x16.png" type="image/png" sizes="16x16" />
+  <link rel="icon" href="./favicon-32x32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="./favicon-48x48.png" type="image/png" sizes="48x48" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+  
+  <script>
+    // Apply the saved theme before first paint so there is no flash.
+    (() => {
+      let t = 'dark';
+      try { t = localStorage.getItem('video-studio:theme') || 'dark'; } catch {}
+      const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      const root = document.documentElement;
+      root.dataset.theme = t;
+      root.dataset.themeResolved = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <script src="../sdk.js"></script>
+    <script>window.__settlePuter?.(true)</script>
+    <script src="../kamus.js" defer></script>
+    <script src="../bahasa.js" defer></script>
+    <link rel="stylesheet" href="../tema.css" />
+  
+  
+  
+  <script type="module" crossorigin src="./assets/index-B7hKISVR.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/src-q7XGlcbk.js">
+  <link rel="modulepreload" crossorigin href="./assets/time-BvEoKoH2.js">
+  <link rel="modulepreload" crossorigin href="./assets/audio-fx-Dg3U52KY.js">
+  <link rel="modulepreload" crossorigin href="./assets/media-types-ChxZgz35.js">
+  <link rel="modulepreload" crossorigin href="./assets/lipsync-B1pNVCJh.js">
+  <link rel="modulepreload" crossorigin href="./assets/timeline-Dcmj6aBd.js">
+  <link rel="modulepreload" crossorigin href="./assets/slice-DYZ47ByN.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DWEIs0dI.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div id="app" class="app" aria-busy="true"></div>
+  <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

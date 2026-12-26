@@ -36,6 +36,8 @@ async function periksa() {
   await setPrefs({ updAsk: { code: v.code, siap, at: Date.now() } }); note?.close();
   note = toast(siap ? `ekoffice ${v.name} siap dipasang.` : `ekoffice ${v.name} tersedia (${size(v.size)}).`, { long: true, action: siap ? 'Pasang' : 'Perbarui', run: () => jalankan(v) });
 }
+/** Dipanggil bila berkas di server bukan pasangan versi ini. */
+export async function tawarkan() { const v = await cek(); if (v) return jalankan(v); throw new Error('Server belum menyediakan versi baru. Coba lagi beberapa menit lagi.'); }
 export async function start() {
   const v = version(), old = state.prefs.updSeen; if (old !== v.code) { await setPrefs({ updSeen: v.code }); if (old) toast(`ekoffice sudah diperbarui ke versi ${v.name}.`); }
   setTimeout(periksa, 4000); setInterval(periksa, 6e5);

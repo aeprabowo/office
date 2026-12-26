@@ -12,6 +12,8 @@ async function render(box, name, src) {
 export async function open(n) {
   const k = KINDS[kindOf(n)], win = new Win({ title: n.name, icon: k.icon, color: k.color, w: 860, h: 640, key: 'f' + n.id });
   const { node, blob } = await read(n.id, { open: true }), src = URL.createObjectURL(new Blob([blob], { type: MIME[splitExt(n.name)[1]] || '' }));
+  const ubah = { image: 'foto', video: 'video' }[kindOf(n)];
+  if (ubah) win.extra.append(h('button.b.bsmb', { type: 'button', title: `Ubah di Editor ${ubah}`, onclick: guard(async () => { await win.close(); await (await import('./apps.js')).openNode(n, ubah); }) }, icon('pencil', 16), h('span', null, 'Edit')));
   if (kindOf(n) === 'image') win.extra.append(btn('scan-text', 'Pindai / ambil teks', guard(async () => (await import('./pindai.js')).dariNode([n], true))));
   win.extra.append(btn('download', 'Unduh', () => download(blob, node.name)));
   try { await render(win.body.appendChild(h('div.vbody')), n.name, src); win.onclose = () => { URL.revokeObjectURL(src); return true; };

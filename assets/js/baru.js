@@ -55,7 +55,6 @@ export async function start() {
   if (!reg) return; reg.addEventListener('updatefound', () => pantau(reg.installing)); if (reg.waiting && SW.controller) siap(reg.waiting); else pantau(reg.installing);
   last = Date.now(); setInterval(diamkan, JEDA); setInterval(otomatis, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) otomatis(); else diamkan(); }); addEventListener('online', diamkan);
-  SW.ready.then((r) => setTimeout(() => r.active?.postMessage('editor'), 10000));
 }
 /** Tombol di bilah atas, tampil hanya bila versi baru sudah siap. */
 export const tombol = () => { const t = h('button.pasang', { onclick: terapkan }), atur = () => { t.hidden = !baru; if (baru) { t.title = `ekoffice ${baru.name} siap dipakai. Dokumen yang terbuka disimpan dulu, lalu dibuka lagi.`; t.replaceChildren(icon('rotate-cw', 15), `Perbarui ke ${baru.name}`); } }; bus.addEventListener('baru', atur); atur(); return t; };

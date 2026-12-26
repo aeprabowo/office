@@ -8,6 +8,8 @@ node "$APP/alat-build/versi.mjs" # nomor versi dan sidik berkas untuk pembaruan 
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 mkdir -p "$K/aset/www" "$K/kelas" "$K/stub" "$K/gen"
 tar -C "$APP" --exclude='*.gz' --exclude='./alat-build' --exclude='./data' --exclude='*.php' --exclude='*.apk' --exclude='./sw.js' --exclude='.htaccess' --exclude='./README.md' --exclude='./versi.json' -cf - . | tar -C "$K/aset/www" -xf -
+# editor tidak ikut: diunduh saat pertama dibuka menurut editor/unduhan.json (Editor.java)
+python3 -I -c "import json,os,sys; [os.remove(os.path.join(sys.argv[1], f[0])) for l in json.load(open(sys.argv[1] + '/editor/unduhan.json')).values() for f in l]" "$K/aset/www"
 # halaman donasi dibuka di layar sendiri (Laman.java), jadi tidak ada situs lain yang boleh dibingkai
 sed -i "s# https://duit.andrieko.my.id##" "$K/aset/www/index.html"
 aapt package -f -m -J "$K/gen" -M AndroidManifest.xml -S res -I "$JAR"

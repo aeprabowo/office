@@ -20,12 +20,15 @@ const URLS = [
     'together' => ['https://api.together.ai/v1'],
     'cerebras' => ['https://api.cerebras.ai/v1'],
 ];
-// Jalur selain percakapan dan daftar model: membuat gambar.
+// Jalur selain percakapan dan daftar model: gambar, video, dan suara.
 const JALUR = [
-    'openai' => '#^images/generations$#', 'xai' => '#^images/generations$#',
-    'openrouter' => '#^images(/models)?$#', 'gemini' => '#^models/[a-z0-9][a-z0-9.\-]{1,80}:generateContent$#',
-    'cloudflare' => '#^run/@cf/black-forest-labs/flux-1-schnell$#',
-    'lokal' => '#^images/generations$#', 'server' => '#^images/generations$#', 'custom' => '#^images/generations$#',
+    'openai' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D',
+    'xai' => '#^(images/(generations|edits)|videos/(generations|[A-Za-z0-9_\-]{8,80}))$#D',
+    'openrouter' => '#^(images(/models)?|videos(/models|/[A-Za-z0-9_\-]{6,80}(/content\?index=0)?)?|audio/(speech|transcriptions)|models\?output_modalities=(speech|transcription))$#D',
+    'gemini' => '#^(models/[a-z0-9][a-z0-9.\-]{1,80}:generateContent|interactions|files/[A-Za-z0-9_\-]{4,80}(:download\?alt=media)?)$#D',
+    'groq' => '#^audio/(speech|transcriptions)$#D',
+    'cloudflare' => '#^run/@cf/(black-forest-labs/flux-(1-schnell|2-klein-4b)|openai/whisper-large-v3-turbo)$#D',
+    'lokal' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D', 'server' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D', 'custom' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D',
 ];
 // Cloudflare memakai alamat berisi Account ID pengguna.
 const CLOUDFLARE = '#^https://api\.cloudflare\.com/client/v4/accounts/[0-9a-f]{32}/ai/v1$#D';
@@ -77,29 +80,76 @@ if (isset(URLS[$p])) {
 } else out(['error' => 'Penyedia tidak dikenal.'], 400);
 
 $body = isset($in['body']) && is_array($in['body']) ? $in['body'] : null;
+$form = isset($in['form']) && is_array($in['form']) ? $in['form'] : null;
+$biner = !empty($in['biner']);
 $jalur = (string)($in['jalur'] ?? '');
-if ($jalur !== '' && !preg_match(JALUR[$p] ?? '#^$#', $jalur)) out(['error' => 'Jalur AI tidak dikenal.'], 400);
+// Hasil video xAI ada di alamat tersendiri dan diunduh tanpa key
+$unduh = $p === 'xai' && $biner && preg_match('#^https://([a-z0-9\-]+\.)*(x\.ai|grok\.com)/[^\s\\\\]+$#D', $jalur) ? $jalur : '';
+if ($unduh !== '') $key = '';
+elseif ($jalur !== '' && !preg_match(JALUR[$p] ?? '#^$#', $jalur)) out(['error' => 'Jalur AI tidak dikenal.'], 400);
 $asli = $p === 'gemini' && $jalur !== '';
 if ($asli) $url = substr($url, 0, -strlen('/openai'));
 if ($p === 'cloudflare' && $jalur !== '') $url = substr($url, 0, -strlen('/v1'));
-$hdr = ['Content-Type: application/json', 'Accept: application/json', 'Expect:'];
+// Kolom multipart: teks, atau file berupa {data (base64), nama, tipe}
+$pos = $body ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) : null;
+$tipe = 'application/json';
+if ($form) {
+    $batas = 'eko' . bin2hex(random_bytes(12));
+    $tipe = 'multipart/form-data; boundary=' . $batas;
+    $pos = '';
+    foreach ($form as $k => $isi) {
+        $k = preg_replace('/[^A-Za-z0-9_\[\]]/', '', (string)$k);
+        foreach (is_array($isi) ? $isi : [$isi] as $x) {
+            $pos .= '--' . $batas . "\r\nContent-Disposition: form-data; name=\"$k\"";
+            if (is_array($x)) {
+                $nama = preg_replace('/[^A-Za-z0-9._\-]/', '_', (string)($x['nama'] ?? 'file'));
+                $jenis = preg_match('#^[a-z]+/[a-z0-9.+\-]+$#i', (string)($x['tipe'] ?? '')) ? $x['tipe'] : 'application/octet-stream';
+                $pos .= "; filename=\"$nama\"\r\nContent-Type: $jenis\r\n\r\n" . base64_decode((string)($x['data'] ?? '')) . "\r\n";
+            } else $pos .= "\r\n\r\n" . (string)$x . "\r\n";
+        }
+    }
+    $pos .= '--' . $batas . "--\r\n";
+}
+unset($in, $body, $form);
+$hdr = ['Content-Type: ' . $tipe, 'Accept: ' . ($biner ? '*/*' : 'application/json'), 'Expect:'];
 if ($key !== '') $hdr[] = $asli ? 'x-goog-api-key: ' . $key : 'Authorization: Bearer ' . $key;
 if ($p === 'claude') { $hdr[] = 'x-api-key: ' . $key; $hdr[] = 'anthropic-version: 2023-06-01'; }
 
 @set_time_limit(0);
 $beat = microtime(true);
-$ch = curl_init($url . '/' . ($jalur !== '' ? $jalur : ($body ? 'chat/completions' : 'models')));
+$file = false;
+$raw = '';
+$ch = curl_init($unduh !== '' ? $unduh : $url . '/' . ($jalur !== '' ? $jalur : ($pos !== null ? 'chat/completions' : 'models')));
 curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 12,
-    CURLOPT_TIMEOUT => $body ? 600 : 20,
-    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_TIMEOUT => $pos !== null || $biner ? 600 : 20,
+    // Unduhan video sering dialihkan ke gudang file penyedianya
+    CURLOPT_FOLLOWLOCATION => $biner && $pos === null,
+    CURLOPT_MAXREDIRS => 3,
+    CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    // Video dan suara diteruskan sepotong demi sepotong, supaya tidak memenuhi memori server
+    CURLOPT_WRITEFUNCTION => function ($c, string $s) use (&$raw, &$file, $biner): int {
+        if ($biner && !$file && $raw === '' && !headers_sent() && curl_getinfo($c, CURLINFO_HTTP_CODE) === 200
+            && preg_match('#^((audio|video|image)/[a-z0-9.+\-]+|application/octet-stream|binary/octet-stream)#i', (string)curl_getinfo($c, CURLINFO_CONTENT_TYPE), $m)) {
+            $file = true;
+            header('Content-Type: ' . $m[0]);
+            header('X-Eko-File: 1');
+            header('Cache-Control: no-store');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Disposition: attachment');
+            header('X-Accel-Buffering: no');
+            while (ob_get_level()) ob_end_clean();
+        }
+        if ($file) { echo $s; flush(); return connection_aborted() ? 0 : strlen($s); }
+        $raw .= $s;
+        return strlen($s);
+    },
     CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     CURLOPT_HTTPHEADER => $hdr,
     CURLOPT_NOPROGRESS => false,
     // Spasi di depan JSON menjaga sambungan tetap hidup selama AI menulis, dan memberi tahu bila pengguna membatalkan
-    CURLOPT_PROGRESSFUNCTION => function () use (&$beat): int {
-        if (microtime(true) - $beat < 8) return 0;
+    CURLOPT_PROGRESSFUNCTION => function () use (&$beat, &$file, $biner): int {
+        if ($file || $biner || microtime(true) - $beat < 8) return 0;
         $beat = microtime(true);
         if (!headers_sent()) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Accel-Buffering: no'); }
         echo ' ';
@@ -108,11 +158,12 @@ curl_setopt_array($ch, [
         return connection_aborted() ? 1 : 0;
     },
 ]);
-if ($body) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
-$raw = curl_exec($ch);
+if ($pos !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $pos);
+curl_exec($ch);
+if ($file) exit;
 $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $no = curl_errno($ch);
 $err = curl_error($ch);
 curl_close($ch);
-$data = is_string($raw) ? json_decode($raw, true) : null;
-out(['http' => $http, 'data' => $data, 'raw' => $data === null && is_string($raw) ? substr(trim(strip_tags($raw)), 0, 500) : '', 'net' => $no ? ($no === 28 ? 'timeout' : ($no === 60 || $no === 77 ? 'ssl' : 'gagal')) : '', 'detail' => $no ? $err : '']);
+$data = json_decode($raw, true);
+out(['http' => $http, 'data' => $data, 'raw' => $data === null ? substr(trim(strip_tags($raw)), 0, 500) : '', 'net' => $no ? ($no === 28 ? 'timeout' : ($no === 60 || $no === 77 ? 'ssl' : 'gagal')) : '', 'detail' => $no ? $err : '']);

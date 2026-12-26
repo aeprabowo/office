@@ -11,7 +11,7 @@
   // Di http biasa (HP lewat WiFi) browser tidak menyediakan randomUUID
   if (!crypto.randomUUID) crypto.randomUUID = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); };
   // Tema mengikuti ekoffice, sampai diubah sendiri di dalam editor
-  try { if (localStorage.getItem('eko-tema') !== host.theme) { localStorage.setItem('eko-tema', host.theme); localStorage.setItem('eko-tema-sel', '1'); for (const k of ['documents:theme', 'spreadsheet:theme', 'presentation:theme', 'pdf-editor:theme', 'whiteboard-theme']) localStorage.setItem(k, host.theme); const r = document.documentElement; if (/^(documents|spreadsheet)$/.test(r.dataset.editor)) { if (host.theme === 'system') delete r.dataset.theme; else r.dataset.theme = host.theme; } } } catch { /* penyimpanan lokal dimatikan */ }
+  try { if (localStorage.getItem('eko-tema') !== host.theme) { localStorage.setItem('eko-tema', host.theme); localStorage.setItem('eko-tema-sel', '1'); for (const k of ['documents:theme', 'spreadsheet:theme', 'presentation:theme', 'pdf-editor:theme', 'whiteboard-theme', 'video-studio:theme']) localStorage.setItem(k, host.theme); if (document.documentElement.dataset.editor === 'foto') { const k = 'photo-studio-preferences', p = JSON.parse(localStorage.getItem(k) || 'null') || {}; localStorage.setItem(k, JSON.stringify({ ...p, theme: host.theme })); } const r = document.documentElement; if (/^(documents|spreadsheet)$/.test(r.dataset.editor)) { if (host.theme === 'system') delete r.dataset.theme; else r.dataset.theme = host.theme; } } } catch { /* penyimpanan lokal dimatikan */ }
   const base = document.currentScript.src, store = import(new URL('../assets/js/store.js', base).href);
   const FOLDERS = { Documents: /\.(docx|docm|dotx)$/i, Spreadsheets: /\.(xlsx|xlsm)$/i, Presentations: /\.pptx$/i, 'PDF Editor': /\.pdf$/i };
   const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', csv: 'text/csv', txt: 'text/plain', json: 'application/json' };
@@ -109,11 +109,24 @@
     })();
   }
 
+  const foto = /\/(foto|video)\//.test(location.pathname), dataURL = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
   /** Gambar dari kalimat, sebagai elemen <img> seperti SDK Puter. */
   async function txt2img(prompt, opt = {}) {
-    const g = await host.gambar(String(prompt?.prompt ?? prompt), { signal: opt.signal }), i = new Image();
+    if (prompt?.prompt) opt = prompt;
+    const acuan = await Promise.all([opt.input_images || opt.input_image || []].flat().map((x) => (x instanceof Blob ? dataURL(x) : x)));
+    const g = await host.gambar(String(prompt?.prompt ?? prompt), { signal: opt.signal, ...(opt.ratio && { rasio: opt.ratio }), acuan, mutu: opt.quality, pakai: opt.model || undefined, asli: foto }), i = new Image();
     i.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(g.blob); }); await i.decode(); return i;
   }
+
+  /** Video, suara, dan teks dari suara. Hasilnya berupa alamat sementara, seperti SDK Puter. */
+  const sumber = (b) => ({ src: URL.createObjectURL(b), dataset: { mimeType: b.type }, getAttribute: () => null });
+  const bidang = (x) => (x instanceof Blob ? dataURL(x) : x);
+  async function txt2vid(prompt, opt = {}) {
+    if (prompt?.prompt) opt = prompt;
+    return sumber((await host.video(String(prompt?.prompt ?? prompt), { detik: opt.seconds, rasio: opt.aspect, awal: await bidang(opt.input_reference), akhir: await bidang(opt.last_frame), suara: opt.generate_audio, hindari: opt.negative_prompt, pakai: opt.model && opt.model !== 'auto' ? opt.model : undefined, signal: opt.signal })).blob);
+  }
+  const txt2speech = async (teks, opt = {}) => sumber((await host.bacakan(teks, { suara: opt.suara, signal: opt.signal })).blob);
+  const speech2txt = async (file, opt = {}) => { if (!(file instanceof Blob)) { opt = file; file = opt.file; } return host.dengar(file, { bahasa: opt.language, signal: opt.signal }); };
 
   /** Dialog yang bisa dibatalkan: SDK Puter menaruh janji kedua yang selesai dengan undefined saat batal. */
   const asked = (work) => { let ok; const p = new Promise((r) => { ok = r; }); p.undefinedOnCancel = work.then((x) => { if (x) ok(x); return x || undefined; }, () => undefined); return p; };
@@ -169,13 +182,13 @@
   const user = { username: host.user, uuid: 'lokal', email: '', email_confirmed: true, is_temp: false };
   window.puter = {
     env: 'app', appID: 'ekoffice', auth: { isSignedIn: () => !wb || masuk, signIn: async () => (masuk = true), signOut() { masuk = false; }, getUser: async () => ({ ...user, uuid: await siapa() }), getProfilePicture: async () => null },
-    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat, txt2img }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
+    authToken: 'eko', ekoShare: host.bagikan && (() => host.bagikan()), workers, peer, fs, kv, ai: { chat, txt2img, txt2vid, txt2speech, speech2txt, videographers: () => host.videoAda || [], painters: () => host.pelukisAda || [] }, net: { fetch: (...a) => fetch(...a) }, exit: () => host.exit(),
     ui: {
       setWindowTitle: async (t) => host.title(t),
       onLaunchedWithItems(f) { if (host.items?.length) { const l = host.items; host.items = null; f(l); } },
       onItemsOpened(f) { host.more = f; if (host.items?.length) { const l = host.items; host.items = null; f(l); } },
       onWindowClose(f) { host.onclose = f; },
-      showOpenFilePicker: (o) => asked(host.pickOpen(o || {}).then((id) => id && one(id))),
+      showOpenFilePicker: (o) => asked(host.pickOpen(o || {}).then(async (id) => { if (!id) return; const f = await one(id); f.read = () => fs.read(f); return f; })),
       showSaveFilePicker: (data, name) => asked((async () => { const at = await host.pickSave(name || 'Tanpa nama'); if (!at) return null; const s = await store; let id = at.over; const body = blobOf(data, at.name); if (id) await s.post('save', { id, force: true, data: body }); else id = (await s.post('create', { parent: at.parent, name: at.name, data: body })).node.id; return done(await one(id)); })()),
       showDirectoryPicker: () => asked(host.pickDir().then((id) => id === undefined ? undefined : id ? one(id) : fs.stat('/'))),
     },

@@ -26,8 +26,8 @@ export function open(name) {
 
   async function app() {
     const inst = matchMedia('(display-mode: standalone)').matches, types = 'Word, Excel, PowerPoint, PDF, EPUB, MOBI, AZW3, DJVU, CBR, CBZ, CSV, HTML, teks, dan .aep', li = (...x) => h('li', null, ...x), out = [];
-    if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
-    out.push(...(await import('./baru.js')).panel(() => show(4)), h('h3', null, 'Di komputer ini'));
+    if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), ...await (await import('./unduhan.js')).panel(() => show(4)), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
+    out.push(...(await import('./baru.js')).panel(() => show(4)), ...await (await import('./unduhan.js')).panel(() => show(4)), h('h3', null, 'Di komputer ini'));
     if (inst) out.push(h('p', null, `${namaku()} sudah terpasang sebagai aplikasi.`));
     else out.push(h('p', null, `Pasang dulu supaya ${namaku()} muncul di pilihan "Buka dengan".`), h('button.b.pri', { onclick: async () => { await (await import('./pasang.js')).pasang(); show(4); } }, icon('download', 16), `Pasang ${namaku()}`));
     out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li(`Pilih ${namaku()}, lalu klik Selalu.`)),

@@ -18,6 +18,7 @@ export const KINDS = {
   komik: { label: 'Komik', icon: 'book-open', color: '#b5427e', app: 'halaman' },
   djvu: { label: 'DjVu', icon: 'scan', color: '#5b6b2f', app: 'halaman' },
   image: { label: 'Gambar', icon: 'image', color: '#7a4fc4', app: 'view' },
+  foto: { label: 'Proyek foto', icon: 'camera', color: '#8a3fa0', app: 'foto' }, proyekvideo: { label: 'Proyek video', icon: 'clapperboard', color: '#c2571b', app: 'video' },
   video: { label: 'Video', icon: 'film', color: '#b5427e', app: 'view' },
   audio: { label: 'Audio', icon: 'music', color: '#b5427e', app: 'view' },
   zip: { label: 'Arsip', icon: 'file-archive', color: '#6b7472' },
@@ -26,7 +27,7 @@ export const KINDS = {
 };
 const EXT = {
   doc: 'mdoc', sheet: 'msheet', slide: 'mslide', board: 'mboard', docx: 'docx docm dotx', xlsx: 'xlsx xlsm xltx csv tsv', pptx: 'pptx ppsx potx pptm', papan: 'papan', text: AKHIRAN.join(' '),
-  pdf: 'pdf', ebook: 'epub mobi azw azw3 kf8 prc', komik: 'cbz cbr cb7 cbt', djvu: 'djvu djv', image: 'png jpg jpeg gif webp bmp avif', video: 'mp4 webm mov', audio: 'mp3 wav ogg m4a', zip: 'zip rar 7z tar gz tgz',
+  pdf: 'pdf', ebook: 'epub mobi azw azw3 kf8 prc', komik: 'cbz cbr cb7 cbt', djvu: 'djvu djv', image: 'png jpg jpeg gif webp bmp avif', foto: 'photo psd psb tif tiff', proyekvideo: 'video', video: 'mp4 webm mov', audio: 'mp3 wav ogg m4a', zip: 'zip rar 7z tar gz tgz',
 };
 const map = {};
 for (const [k, v] of Object.entries(EXT)) v.split(' ').forEach((e) => { map[e] = k; });

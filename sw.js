@@ -1,28 +1,30 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 78, name: '4.28' };
+const VERSI = { code: 79, name: '4.29' };
 const ISI = {
-  '.': '6d13ee83348dadb3',
+  '.': 'f5ed33306c421e62',
   'lembar.html': 'd333f04619ec8fae',
   'manifest.webmanifest': '084dbe4f91d52815',
-  'assets/css/meja.css': '5f740c6291fe3c2c',
+  'assets/css/meja.css': 'b04d2760dee64568',
   'assets/img/ikon.svg': '7ddddb474e5f12e0',
   'assets/img/ikon-192.png': 'b41f3baa334fa982',
   'assets/js/ai-alat.js': 'e5438db5b30759c4',
   'assets/js/ai-berkas.js': '9cce9655594cf93b',
   'assets/js/ai-cari.js': '30ac37928834f8e3',
   'assets/js/ai-format.js': 'b469024fba057868',
-  'assets/js/ai-gambar.js': '11ff6033bc479139',
+  'assets/js/ai-gambar.js': '81073d5bcfbfc675',
+  'assets/js/ai-media.js': 'd3cf23cc728c8970',
   'assets/js/ai-panel.js': '0dc1452bcd38c03e',
-  'assets/js/ai-settings.js': '9435dcf23eaa7488',
-  'assets/js/ai.js': '50528defe64421e4',
-  'assets/js/aksi.js': '36868b48afd2befe',
-  'assets/js/apps.js': 'b50d883a8c20272d',
+  'assets/js/ai-puter.js': '331c5374cfdd196d',
+  'assets/js/ai-settings.js': 'dcd2ebc3e6aab905',
+  'assets/js/ai.js': 'b61e708392300738',
+  'assets/js/aksi.js': 'ca1e6c6c3cd9ac02',
+  'assets/js/apps.js': 'fc75697930d206eb',
   'assets/js/asal.js': 'ad10279dc3edfda1',
   'assets/js/awal.js': '8addfaa12e173fda',
   'assets/js/awan.js': 'be004160a87af490',
-  'assets/js/baru.js': '12aa17f822aa3645',
+  'assets/js/baru.js': 'e49ea46bd51a27fe',
   'assets/js/bayar.js': '633380892ca1d54f',
   'assets/js/berkas-teks.js': 'd08bd5fa38ff351e',
   'assets/js/bersama.js': '8c25f9b78ac54558',
@@ -32,10 +34,10 @@ const ISI = {
   'assets/js/catatan.js': '7324d7c4cff1f8a1',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': '4ba289c877ec8139',
+  'assets/js/core.js': '3824f01e96d6cb72',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
-  'assets/js/donasi.js': '14a3562f627a83ec',
+  'assets/js/donasi.js': '9222644f24c28c35',
   'assets/js/draw.js': '242dbace906d8c1f',
   'assets/js/ebook-ubah.js': '68b203786f32f345',
   'assets/js/ebook.js': 'e0d13a450e4dbc7e',
@@ -46,16 +48,16 @@ const ISI = {
   'assets/js/gaya.js': 'f63fad95e47ec042',
   'assets/js/halaman-isi.js': 'b8d080b239505196',
   'assets/js/halaman.js': 'def9814ac46d91d1',
-  'assets/js/hp.js': '58d91b8ed0d8fe29',
+  'assets/js/hp.js': 'ec80ee0d253a6ae4',
   'assets/js/kampanye.js': '6a1b62e206a25a29',
   'assets/js/kenali.js': '1164a7e0497a3534',
   'assets/js/kindle.js': '3cc95e0fda814760',
-  'assets/js/main.js': '704214018816a3f2',
-  'assets/js/office.js': '21ac63806c646ecf',
+  'assets/js/main.js': '1c76516dcb8c860a',
+  'assets/js/office.js': '72491f717158eda9',
   'assets/js/pasang.js': '67d28ff1a49edacd',
   'assets/js/pdf-bake.js': 'a5ad5d6cc59bb23f',
   'assets/js/pdf-edit.js': '955fbd6d054b67eb',
-  'assets/js/perbarui.js': 'be2a42a9a653bf92',
+  'assets/js/perbarui.js': '6fd4970504fdaeac',
   'assets/js/pindai-olah.js': 'aaa049166fab8603',
   'assets/js/pindai-simpan.js': '120fe6b5d7f6f77d',
   'assets/js/pindai-teks.js': '42b1b4d2061f061b',
@@ -64,7 +66,7 @@ const ISI = {
   'assets/js/ruang.js': 'e3de23ad1f7436e7',
   'assets/js/sambung.js': 'ab3510315eeb3bee',
   'assets/js/session.js': '40aa7396fa0d8007',
-  'assets/js/settings.js': '95da9650ebbc5caf',
+  'assets/js/settings.js': 'e615f684f6055ae2',
   'assets/js/sheet-frame.js': 'a561f777cf72bf4a',
   'assets/js/sheet.js': '1ca693c33259d126',
   'assets/js/slide-tools.js': 'a796ef4b2583bcc2',
@@ -74,11 +76,12 @@ const ISI = {
   'assets/js/templates.js': '6e502e9015febaa5',
   'assets/js/text.js': '472ebf1b095b8526',
   'assets/js/transfer.js': '0b7b328804ff1501',
-  'assets/js/types.js': 'cf83642ac855a292',
-  'assets/js/view.js': '6c827bede477374e',
+  'assets/js/types.js': 'd91c8b5a5a79bc6d',
+  'assets/js/unduhan.js': '487f9f291199a10b',
+  'assets/js/view.js': 'e9988c3c7d250dde',
   'assets/js/wm.js': 'ffef85caa0f3dc99',
   'assets/js/xlsx.js': '19b441ec11187d95',
-  'assets/vendor/icons.js': 'cb24cc12aa569530',
+  'assets/vendor/icons.js': '7c42d8c99dce4f2f',
   'assets/vendor/google-fonts.json': 'f5f3c604caab85d0',
   'assets/vendor/alegreya-800.woff2': '6017cab559acc723',
   'assets/vendor/alegreya-sans-400.woff2': 'b2a5a35a2563a2f9',
@@ -89,8 +92,6 @@ const ISI = {
   'assets/vendor/qr.js': '51935dfba7e86cf4',
   'assets/vendor/doc.js': '539b545c140cf674',
   'assets/vendor/docx.js': '085e4b991f42790f',
-  'assets/vendor/sheet.js': 'c14839f861a113f8',
-  'assets/vendor/sheet.css': '896c9b7311097281',
   'assets/vendor/exceljs.js': '7e49da68588e250d',
   'assets/vendor/mammoth.js': '766d130ab1feed41',
   'assets/vendor/pptxgen.js': '4fb9eac5cfefb213',
@@ -104,7 +105,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = '092347668b917142', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = '3f8d820944d21b8e', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
@@ -151,10 +152,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data === 'versi') e.ports[0]?.postMessage({ ...VERSI, tanda: TANDA });
   if (e.data === 'pakai') self.skipWaiting();
-  // Setelah aplikasi tenang, simpan editor supaya bisa dibuka tanpa server
+  // Editor disimpan begitu dipakai (assets/js/unduhan.js). Di sini hanya membuang berkas editor versi lama.
   if (e.data === 'editor') e.waitUntil((async () => {
-    const c = await caches.open(CACHE), t = await caches.open(EDITOR), l = await (await fetch('editor/daftar.json')).json(), pakai = new Set(l.map((f) => new URL('editor/' + f, location.href).href));
-    for (const f of l) { const u = 'editor/' + f, k = /^[a-z]+\/assets\//.test(f) ? t : c; if (!await k.match(u)) try { await k.add(u); } catch { return; } }
-    for (const r of await t.keys()) if (!pakai.has(r.url)) await t.delete(r);
-  })());
+    const t = await caches.open(EDITOR), pakai = new Set((await (await fetch('editor/daftar.json')).json()).map((f) => new URL('editor/' + f.replace('?', ''), location.href).href));
+    for (const r of await t.keys()) if (!pakai.has(r.url.split('?')[0])) await t.delete(r);
+  })().catch(() => {}));
 });

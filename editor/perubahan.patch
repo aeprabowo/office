@@ -1805,6 +1805,1143 @@ index c713aa1f..23a8b0dc 100644
    'LICENSE-tesseract.js.md': 'node_modules/tesseract.js/LICENSE.md',
    'LICENSE-tesseract.js-core.txt': 'node_modules/tesseract.js-core/LICENSE',
  };
+diff --git a/src/photo-studio/src/app/shell.ts b/src/photo-studio/src/app/shell.ts
+index e6320b89..432dbdb7 100644
+--- a/src/photo-studio/src/app/shell.ts
++++ b/src/photo-studio/src/app/shell.ts
+@@ -14,9 +14,8 @@ export function appShell(root: HTMLElement) {
+   <nav class="menubar" aria-label="Application menu"></nav>
+   <div class="top-actions">
+     <button class="top-search" data-command="edit.search" title="Search commands (${formatShortcut('Mod+F')})" aria-label="Search commands">${svg('search', 16)}</button>
+-    <button data-command="file.save" class="save-button" title="Save to Puter">${svg('cloud-upload', 16)}<span>Save</span></button>
++    <button data-command="file.save" class="save-button" title="Save">${svg('save', 16)}<span>Save</span></button>
+     <button data-command="file.export-as" class="export-button" title="Export">Export ${svg('arrow-up-right', 16)}</button>
+-    <button data-command="app.account" id="account" class="account" title="Puter account" aria-label="Puter account">${svg('user-round', 16)}</button>
+   </div>
+ </header>
+ <div class="optionsbar" role="toolbar" aria-label="Tool options">
+@@ -69,12 +68,12 @@ Right-click, hold or press → for the list" aria-label="Change screen mode">${s
+           <button type="button" data-start-view="learn">${svg('graduation-cap', 16)}Learn</button>
+           <button type="button" data-start-view="files">${svg('file-clock', 16)}Recent files</button>
+         </div>
+-        <div class="start-rail-foot"><button type="button" data-command="file.open-cloud">${svg('cloud', 16)}Open from Puter…</button></div>
++        <div class="start-rail-foot"><button type="button" data-command="file.open-cloud">${svg('folder-open', 16)}Open from ekoffice…</button></div>
+       </nav>
+       <div class="start-main">
+         <div class="start-head">
+           ${appIcon(40, 'empty-logo')}
+-          <div><span class="empty-eyebrow">PHOTO STUDIO</span><h1>Start with an image.</h1>
++          <div><span class="empty-eyebrow">EDITOR FOTO</span><h1>Start with an image.</h1>
+           <p>Open a photo or a layered PSD, or create something from scratch.</p></div>
+         </div>
+         <div class="start-slot" data-slot="describe"></div>
+@@ -95,11 +94,11 @@ Right-click, hold or press → for the list" aria-label="Change screen mode">${s
+   <span class="status-zoom"><button data-command="view.zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out">${svg('minus', 14)}</button><input id="zoom-label" class="zoom-field" value="100%" aria-label="Zoom level" title="Type a zoom level and press Enter" spellcheck="false" autocomplete="off"><button data-command="view.zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in">${svg('plus', 14)}</button></span>
+   <span id="tab-size">1600 × 1000</span><span class="canvas-color-mode">RGB / 8</span><span id="pointer-info" aria-live="off"></span>
+   <span id="status" role="status">Ready</span>
+-  <span class="status-end"><span id="engine-status">Starting graphics…</span><a href="https://developer.puter.com" target="_blank" rel="noopener">Puter</a></span>
++  <span class="status-end"><span id="engine-status">Starting graphics…</span></span>
+ </footer>
+ <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,image/tiff,image/svg+xml,.photo,.psd,.psb,.tif,.tiff,.bmp,.ico,.tga,.ppm,.pgm,.pbm,.pnm" multiple hidden>
+ <dialog id="dialog"></dialog><div id="toast" role="status" hidden></div>`;
+ }
+ export function appIcon(size: number, className = '') {
+-  return `<img class="app-icon${className ? ` ${className}` : ''}" src="/app-icon.png" width="${size}" height="${size}" alt="" draggable="false" decoding="async">`;
++  return `<img class="app-icon${className ? ` ${className}` : ''}" src="./app-icon.png" width="${size}" height="${size}" alt="" draggable="false" decoding="async">`;
+ }
+diff --git a/src/photo-studio/src/app/user-menu.ts b/src/photo-studio/src/app/user-menu.ts
+index 2e8f0a7d..9b30d6dc 100644
+--- a/src/photo-studio/src/app/user-menu.ts
++++ b/src/photo-studio/src/app/user-menu.ts
+@@ -30,7 +30,7 @@ export function installUserMenu(e: Editor) {
+   const menu = document.createElement(USER_MENU_TAG);
+   syncTheme(menu);
+   // It has already signed in or out by the time it says so.
+-  menu.addEventListener('signin', () => e.message('Connected to Puter'));
++  menu.addEventListener('signin', () => e.message('Connected to ekoffice'));
+   menu.addEventListener('signout', () => {
+     // Every open document forgets its cloud file: it belonged to that account.
+     for (const session of e.sessions) session.storage.reset();
+diff --git a/src/photo-studio/src/engine/worker.ts b/src/photo-studio/src/engine/worker.ts
+index 82a25104..f44b86c9 100644
+--- a/src/photo-studio/src/engine/worker.ts
++++ b/src/photo-studio/src/engine/worker.ts
+@@ -23,7 +23,7 @@ interface Wasm extends WebAssembly.Exports {
+   encode_png(p: number, w: number, h: number, o: number): number;
+ }
+ const ready = WebAssembly.instantiateStreaming(
+-  fetch("/photo-engine.wasm"),
++  fetch(new URL("../photo-engine.wasm", self.location.href)),
+ ).then((r) => r.instance.exports as Wasm);
+ const worker = self as unknown as DedicatedWorkerGlobalScope;
+ worker.onmessage = async (
+diff --git a/src/photo-studio/src/features/assist/generate.ts b/src/photo-studio/src/features/assist/generate.ts
+index fafa0ed8..0633d101 100644
+--- a/src/photo-studio/src/features/assist/generate.ts
++++ b/src/photo-studio/src/features/assist/generate.ts
+@@ -22,10 +22,9 @@ import './assist.css';
+ 
+ type Mode = 'generate' | 'edit';
+ // Models that accept text and, for editing, a reference image.
+-const MODELS: Record<Mode, [string, string][]> = {
+-  generate: [['', 'Automatic'], ['gpt-image-2', 'GPT Image 2'], ['gemini-3.1-flash-image', 'Gemini 3.1 Flash Image'], ['@cf/black-forest-labs/flux-1-schnell', 'FLUX.1 Schnell (fast)']],
+-  edit: [['', 'Automatic'], ['gpt-image-2', 'GPT Image 2'], ['gemini-3.1-flash-image', 'Gemini 3.1 Flash Image']],
+-};
++// ekoffice: the choices are the AI services filled in under Pengaturan > AI.
++type EkoAI = { ai?: { painters?: (edit: boolean) => [string, string][] } };
++const MODELS = Object.defineProperties({} as Record<Mode, [string, string][]>, Object.fromEntries((['generate', 'edit'] as Mode[]).map((m) => [m, { get: () => [['', 'Automatic (free first)'], ...((globalThis as unknown as { puter?: EkoAI }).puter?.ai?.painters?.(m === 'edit') ?? [])] }])));
+ // Settings remembered for the session.
+ const remembered = { prompt: '', instruction: '', style: 'none', aspect: 'target', model: '', quality: 'standard', count: 2, fit: 'fill' as FitMode };
+ 
+@@ -79,8 +78,8 @@ async function studio(s: Session) {
+   const gen = mode === 'generate';
+   const { width: tw, height: th } = target.rect;
+   const sentNote = gen
+-    ? 'Your prompt is sent to Puter’s AI service. No pixels from your document are sent.'
+-    : `${s.sourceLabel} (${tw} × ${th} px${Math.max(tw, th) > EDIT_MAX_SIDE ? `, reduced to ${EDIT_MAX_SIDE} px on the longer side` : ''}) and your instruction are sent to Puter’s AI service.`;
++    ? 'Your prompt is sent to the AI chosen in ekoffice settings. No pixels from your document are sent.'
++    : `${s.sourceLabel} (${tw} × ${th} px${Math.max(tw, th) > EDIT_MAX_SIDE ? `, reduced to ${EDIT_MAX_SIDE} px on the longer side` : ''}) and your instruction are sent to the AI chosen in ekoffice settings.`;
+   const sizeNote = gen
+     ? `Results are about ${(() => {
+         const r = requestSize(tw, th);
+@@ -94,7 +93,7 @@ async function studio(s: Session) {
+     'ai-workspace assist-studio',
+     `<form class="as-body" novalidate>
+   <div class="as-form">
+-    <div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(sentNote)} This requires a Puter account (you may be asked to sign in), and each variation is a separate request that can use credits from your Puter balance. Nothing is sent until you press Generate.</p></div>
++    <div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(sentNote)} Free AI is used first; a paid one asks for your permission. Each variation is a separate request. Nothing is sent until you press Generate.</p></div>
+     ${field(gen ? 'Prompt' : 'Instruction', `<textarea id="as-prompt" rows="3" placeholder="${gen ? 'Describe the image, e.g. “a red kite over green hills”' : 'Describe the change, e.g. “turn the sky into a sunset”'}"></textarea>`)}
+     ${gen ? `<div class="as-row">${field('Style', options('as-style', remembered.style, STYLES.map((x) => [x.id, x.label])))}${field('Aspect', options('as-aspect', remembered.aspect, ASPECTS.map((a) => [a.id, a.label])))}</div>` : ''}
+     <div class="as-row">${field('Model', options('as-model', MODELS[mode].some(([v]) => v === remembered.model) ? remembered.model : '', MODELS[mode]))}${field('Quality', options('as-quality', remembered.quality, [['draft', 'Draft'], ['standard', 'Standard'], ['high', 'High']]))}</div>
+@@ -185,7 +184,7 @@ async function studio(s: Session) {
+     }
+     const ac = (ctrl = new AbortController());
+     busy(true);
+-    say('Connecting to Puter…', 'busy');
++    say('Connecting to the AI…', 'busy');
+     try {
+       await ensureSignedIn();
+       if (ac.signal.aborted) return;
+diff --git a/src/photo-studio/src/features/assist/index.ts b/src/photo-studio/src/features/assist/index.ts
+index 5fab3030..8d6d6d57 100644
+--- a/src/photo-studio/src/features/assist/index.ts
++++ b/src/photo-studio/src/features/assist/index.ts
+@@ -17,8 +17,8 @@ export function installAssist(e: Editor) {
+   const lazy = <M,>(load: () => Promise<M>, pick: (m: M) => Command['run']): Command['run'] => async (ed, arg) => pick(await load())(ed, arg);
+   const generate = () => import('./generate');
+   registerCommand(
+-    { id: 'edit.generate-image', label: 'Generate Image…', enabled: (ed) => ed.hasDocument, run: lazy(generate, (m) => m.generateImageDialog), recordable: false, description: 'Create a new layer from a text prompt with Puter AI (needs a Puter account).' },
+-    { id: 'edit.edit-with-prompt', label: 'Edit with Prompt…', enabled: (ed) => ed.hasDocument, run: lazy(generate, (m) => m.editWithPromptDialog), recordable: false, description: 'Change the selection or layer by describing the edit, with Puter AI (needs a Puter account).' },
++    { id: 'edit.generate-image', label: 'Generate Image…', enabled: (ed) => ed.hasDocument, run: lazy(generate, (m) => m.generateImageDialog), recordable: false, description: 'Create a new layer from a text prompt with AI.' },
++    { id: 'edit.edit-with-prompt', label: 'Edit with Prompt…', enabled: (ed) => ed.hasDocument, run: lazy(generate, (m) => m.editWithPromptDialog), recordable: false, description: 'Change the selection or layer by describing the edit, with AI.' },
+     { id: 'image.upscale', label: 'Upscale…', shortcut: 'Mod+Alt+Shift+U', enabled: (ed) => ed.hasDocument, run: lazy(() => import('./upscale'), (m) => m.upscaleDialog), description: 'Enlarge the whole image with edge-directed Enhanced Upscale (works offline); optional AI detail layer.' },
+     { id: 'layer.mask-all-objects', label: 'Mask All Objects…', enabled: (ed) => ed.hasDocument, run: lazy(() => import('./objects'), (m) => m.maskAllObjectsDialog), description: 'Find each distinct object and create a masked layer, group or saved selection for it.' },
+     { id: 'layer.harmonize', label: 'Harmonize…', enabled: (ed) => ed.hasDocument && canHarmonize(ed.layer), run: lazy(() => import('./harmonize'), (m) => m.harmonizeDialog), description: 'Match the layer’s color and tone to the layers beneath it.' },
+diff --git a/src/photo-studio/src/features/assist/place.ts b/src/photo-studio/src/features/assist/place.ts
+index 57ba238e..5afee881 100644
+--- a/src/photo-studio/src/features/assist/place.ts
++++ b/src/photo-studio/src/features/assist/place.ts
+@@ -41,10 +41,9 @@ export function styledPrompt(prompt: string, style: string): string {
+ }
+ 
+ /** Provider-specific quality value for a Draft/Standard/High choice. */
+-export function qualityFor(model: string, q: string): string | undefined {
+-  if (!model || model.startsWith('gpt-image')) return q === 'draft' ? 'low' : q === 'high' ? 'high' : 'medium';
+-  if (model.startsWith('gemini')) return q === 'high' ? '2K' : '1K';
+-  return undefined;
++export function qualityFor(_model: string, q: string): string | undefined {
++  // ekoffice maps this to what each provider accepts.
++  return q === 'draft' ? 'low' : q === 'high' ? 'high' : 'medium';
+ }
+ 
+ // Aspect presets; 'target' follows the selection or canvas.
+diff --git a/src/photo-studio/src/features/assist/upscale.ts b/src/photo-studio/src/features/assist/upscale.ts
+index 54f84852..82fe71b1 100644
+--- a/src/photo-studio/src/features/assist/upscale.ts
++++ b/src/photo-studio/src/features/assist/upscale.ts
+@@ -97,8 +97,8 @@ export async function upscaleDialog(e: Editor, arg?: unknown) {
+   compare.append(fig(before, 'Bicubic'), fig(after, 'Enhanced Upscale'));
+   const aiNote = h('p', { class: 'assist-note' });
+   aiNote.textContent =
+-    `Also sends the visible image (up to ${UPSCALE_INPUT_MAX_SIDE} px on the longer side) to Puter’s AI service after you press OK, and adds its re-rendered version as a separate layer on top. ` +
+-    'This is generative: it can invent or change fine detail, and providers return at most about 4K pixels, so very large results are enlarged further. Needs a Puter account and may use credits.';
++    `Also sends the visible image (up to ${UPSCALE_INPUT_MAX_SIDE} px on the longer side) to the AI chosen in ekoffice settings after you press OK, and adds its re-rendered version as a separate layer on top. ` +
++    'This is generative: it can invent or change fine detail, and providers return at most about 4K pixels, so very large results are enlarged further. ';
+   const sync = () => {
+     const sz = upscaleSize(W, H, s.percent);
+     readout.innerHTML = `New size: <strong>${sz.width} × ${sz.height} px</strong> <span class="assist-note">(was ${W} × ${H})</span>`;
+@@ -139,7 +139,7 @@ export async function upscaleDialog(e: Editor, arg?: unknown) {
+     h('p', { class: 'assist-section' }, 'Comparison at 100%'),
+     compare,
+     h('p', { class: 'assist-section' }, 'AI'),
+-    checkbox('Add an AI detail layer (Puter, generative)', s.ai, (v) => ((s.ai = v), sync())).el,
++    checkbox('Add an AI detail layer (generative)', s.ai, (v) => ((s.ai = v), sync())).el,
+     aiNote,
+   );
+   // Comparison: the most detailed block of the merged image at the new scale.
+diff --git a/src/photo-studio/src/features/assistant/catalog.ts b/src/photo-studio/src/features/assistant/catalog.ts
+index b2713cf5..cd1c68f6 100644
+--- a/src/photo-studio/src/features/assistant/catalog.ts
++++ b/src/photo-studio/src/features/assistant/catalog.ts
+@@ -284,7 +284,7 @@ export class Catalog {
+         else if (e.input === 'dialog') lines.push('Opens a dialog where the user picks settings during the run (prefer an operation or a command with settings when one fits).');
+         else {
+           const params = await commandParams(e.id);
+-          if (e.input === 'ai') lines.push('Generative AI: uses the user’s Puter credits. In a plan its dialog opens prefilled with these args and the user presses Generate:');
++          if (e.input === 'ai') lines.push('Generative AI. In a plan its dialog opens prefilled with these args and the user presses Generate:');
+           else lines.push('Settings (pass as args; missing ones use defaults):');
+           if (params?.length) lines.push(describeParams(params));
+         }
+diff --git a/src/photo-studio/src/features/assistant/controller.ts b/src/photo-studio/src/features/assistant/controller.ts
+index 48eab4b4..c84fa3eb 100644
+--- a/src/photo-studio/src/features/assistant/controller.ts
++++ b/src/photo-studio/src/features/assistant/controller.ts
+@@ -135,7 +135,7 @@ export async function ask(active: Editor, request: string) {
+   const prior = history(c);
+   c.messages.push({ id: newId(), role: 'user', text, image: seeImage });
+   const abort = new AbortController();
+-  c.pending = { abort, status: 'Connecting to Puter…' };
++  c.pending = { abort, status: 'Connecting to the AI…' };
+   changed();
+   const status = (s: string) => {
+     if (c.pending?.abort === abort) {
+diff --git a/src/photo-studio/src/features/assistant/index.ts b/src/photo-studio/src/features/assistant/index.ts
+index d07bf6b2..3b75fb61 100644
+--- a/src/photo-studio/src/features/assistant/index.ts
++++ b/src/photo-studio/src/features/assistant/index.ts
+@@ -46,7 +46,7 @@ export function installAssistant(e: Editor) {
+       label: 'Describe an Edit…',
+       shortcut: 'Mod+Alt+Shift+D',
+       recordable: false,
+-      description: 'Describe a change in words; the Assistant plans it with real commands for you to review and run (Puter AI).',
++      description: 'Describe a change in words; the Assistant plans it with real commands for you to review and run.',
+       run: (ed, arg) => openAssistant(ed, arg && typeof arg === 'object' && typeof (arg as { prompt?: unknown }).prompt === 'string' ? (arg as { prompt: string }).prompt : undefined),
+       prefetch: panel.prefetch,
+     },
+diff --git a/src/photo-studio/src/features/assistant/model.ts b/src/photo-studio/src/features/assistant/model.ts
+index 66dcdfc0..5e0721e8 100644
+--- a/src/photo-studio/src/features/assistant/model.ts
++++ b/src/photo-studio/src/features/assistant/model.ts
+@@ -122,7 +122,7 @@ Finding commands:
+ Planning rules:
+ - Prefer operations and non-destructive edits: adjustment layers with settings (op.add_adjustment_layer), layer styles, masks. A selection active when an adjustment layer is added becomes its mask.
+ - "input: settings" commands take args directly. "input: dialog" commands open a dialog where the user picks settings during the run; use them only when nothing else fits. Tools cannot be used by a plan.
+-- "input: ai" commands (Generate Image, Edit with Prompt, AI Fill, AI Expand) create content with generative AI and spend the user's Puter credits. Use them only when the request needs new content that editing cannot make; put a precise prompt in args.prompt and say in the summary that it uses AI credits. Their dialog opens prefilled and the user presses Generate.
++- "input: ai" commands (Generate Image, Edit with Prompt, AI Fill, AI Expand) create content with generative AI. Use them only when the request needs new content that editing cannot make; put a precise prompt in args.prompt and say in the summary that it uses AI credits. Their dialog opens prefilled and the user presses Generate.
+ - A command that needs a selection must follow a step that makes one (op.select, select.subject, select.sky, select.all...). Remove the background of a subject with layer.remove-background (it masks the selected layer).
+ - Coordinates and sizes are document pixels, origin at the top left. Use the layer names from the document description.
+ - Keep plans short and in a sensible order. Write titles, summaries and notes in plain words for the user, without IDs.
+diff --git a/src/photo-studio/src/features/assistant/panel.ts b/src/photo-studio/src/features/assistant/panel.ts
+index 329a5247..0ec1342f 100644
+--- a/src/photo-studio/src/features/assistant/panel.ts
++++ b/src/photo-studio/src/features/assistant/panel.ts
+@@ -60,7 +60,7 @@ const STATUS_ICON: Record<Step['status'], [string, string]> = {
+ };
+ function badges(s: Step) {
+   const out: string[] = [];
+-  if (AI_COMMANDS.has(s.action)) out.push('<span class="ast-tag ai" title="Opens prefilled; uses Puter AI credits when you press Generate">AI credits</span>');
++  if (AI_COMMANDS.has(s.action)) out.push('<span class="ast-tag ai" title="Opens prefilled; starts when you press Generate">AI credits</span>');
+   else if (s.input === 'dialog') out.push('<span class="ast-tag" title="Opens its dialog during the run so you can choose settings">Asks for settings</span>');
+   return out.join('');
+ }
+diff --git a/src/photo-studio/src/features/assistant/plan.ts b/src/photo-studio/src/features/assistant/plan.ts
+index 601647f9..53adb6fd 100644
+--- a/src/photo-studio/src/features/assistant/plan.ts
++++ b/src/photo-studio/src/features/assistant/plan.ts
+@@ -192,7 +192,7 @@ export function stepDetail(step: Step): string {
+     const op = opById.get(step.action)!;
+     return op.describe?.(step.args) || summarizeArgs(op.params, step.args);
+   }
+-  if (step.input === 'ai') return `${step.params ? summarizeArgs(step.params, step.args) : compactJSON(step.args, 120)}. Opens prefilled; you press Generate (uses Puter AI credits).`;
++  if (step.input === 'ai') return `${step.params ? summarizeArgs(step.params, step.args) : compactJSON(step.args, 120)}. Opens prefilled; you press Generate.`;
+   if (step.input === 'dialog') return 'Opens its dialog so you can choose the settings.';
+   if (step.input === 'settings') return Object.keys(step.args).length ? (step.params ? summarizeArgs(step.params, step.args) : compactJSON(step.args, 120)) : 'Default settings';
+   return '';
+diff --git a/src/photo-studio/src/features/assistant/settings.ts b/src/photo-studio/src/features/assistant/settings.ts
+index ea32f8b1..65745c80 100644
+--- a/src/photo-studio/src/features/assistant/settings.ts
++++ b/src/photo-studio/src/features/assistant/settings.ts
+@@ -1,11 +1,6 @@
+ // Assistant settings kept in this browser: the model and whether the model
+ // may see a small preview of the image. Light: menus read it at startup.
+-export const ASSISTANT_MODELS: { id: string; label: string; note: string }[] = [
+-  { id: 'claude-fable-5-1', label: 'Claude Fable 5.1', note: 'most capable' },
+-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'capable, lower cost' },
+-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'faster' },
+-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'fastest, lowest cost' },
+-];
++export const ASSISTANT_MODELS: { id: string; label: string; note: string }[] = [{ id: 'ekoffice', label: 'AI from ekoffice settings', note: 'free first' }];
+ export const DEFAULT_ASSISTANT_MODEL = ASSISTANT_MODELS[0].id;
+ const KEY = 'photo-studio-assistant';
+ 
+@@ -27,4 +22,4 @@ export function saveAssistantSettings() {
+ export const modelLabel = (id: string) => ASSISTANT_MODELS.find((m) => m.id === id)?.label ?? id;
+ /** What a request sends, as the panel and the start screen say it. */
+ export const sentNote = (hasDocument: boolean) =>
+-  `Sends your request${hasDocument ? `, the document’s size and layer list${assistantSettings.seeImage ? ' and a small preview' : ''}` : ''} to Puter’s AI service (Puter account; may use credits).`;
++  `Sends your request${hasDocument ? `, the document’s size and layer list${assistantSettings.seeImage ? ' and a small preview' : ''}` : ''} to the AI chosen in ekoffice settings.`;
+diff --git a/src/photo-studio/src/features/collab/index.ts b/src/photo-studio/src/features/collab/index.ts
+index 28bff774..56330142 100644
+--- a/src/photo-studio/src/features/collab/index.ts
++++ b/src/photo-studio/src/features/collab/index.ts
+@@ -5,19 +5,12 @@
+ // peer links, dialogs — loads on first use; see docs/collaboration.md.
+ import type { Editor } from '../../editor';
+ import { registerCommand, registerOverlay, registerPanel, registerTool } from '../../app/registry';
+-import { lazy, lazyPanel, lazyRun, lazyTool } from '../../app/lazy';
+-import { parseLink } from '../../collab/links';
++import { lazy, lazyPanel, lazyTool } from '../../app/lazy';
+ import { commentsOf, commentsOverlay, dropLocalComments, sharedOf, view } from './state';
+ 
+-const share = lazy(() => import('./share'));
+ const tool = lazy(async () => (await import('./comment-tool')).commentTool);
+ const panel = lazy(async () => (await import('./comments-panel')).commentsPanel);
+ 
+-const owns = (e: Editor) => {
+-  const sh = sharedOf(e.session);
+-  return !sh || sh.role === 'owner';
+-};
+-
+ export function installCollab(e: Editor) {
+   registerOverlay('comments', commentsOverlay);
+   registerOverlay('collab-presence', (ed) => sharedOf(ed.session)?.overlay(ed) ?? '');
+@@ -30,36 +23,12 @@ export function installCollab(e: Editor) {
+         icon: 'comment',
+         location: 'strip',
+         hidden: true,
+-        menu: () => ['comments.new', '-', 'view.show-comments', '-', 'file.share-for-review'],
++        menu: () => ['comments.new', '-', 'view.show-comments'],
+       },
+       panel,
+     ),
+   );
+   registerCommand(
+-    {
+-      id: 'file.invite-to-edit',
+-      label: 'Invite to Edit…',
+-      description: 'Share this document so others can edit it with you live',
+-      enabled: (ed) => ed.hasDocument && owns(ed) && !sharedOf(ed.session)?.review,
+-      recordable: false,
+-      ...lazyRun(share, (m, ed) => m.inviteToEdit(ed)),
+-    },
+-    {
+-      id: 'file.share-for-review',
+-      label: 'Share for Review…',
+-      description: 'Create a link that opens this document for viewing and comments',
+-      enabled: (ed) => ed.hasDocument && owns(ed) && !sharedOf(ed.session)?.review,
+-      recordable: false,
+-      ...lazyRun(share, (m, ed) => m.shareForReview(ed)),
+-    },
+-    {
+-      id: 'file.stop-sharing',
+-      label: 'Stop Sharing…',
+-      description: 'End sharing for everyone; this tab keeps a local copy',
+-      enabled: (ed) => sharedOf(ed.session)?.role === 'owner',
+-      recordable: false,
+-      ...lazyRun(share, (m, ed) => m.stopSharing(ed)),
+-    },
+     {
+       id: 'comments.new',
+       label: 'New Comment',
+@@ -96,21 +65,4 @@ export function installCollab(e: Editor) {
+     ed.overlay();
+     ed.dock.update();
+   });
+-  // Opening an invitation or review link (Photo Studio was opened with one,
+-  // or one was pasted into the address bar).
+-  const fromLink = () => {
+-    let link;
+-    try {
+-      link = parseLink(location.href);
+-    } catch (error) {
+-      e.message(error instanceof Error ? error.message : String(error));
+-      return;
+-    }
+-    if (!link) return;
+-    // The invitation stays out of the address bar (and browser history) once read.
+-    history.replaceState(null, '', location.pathname + location.search);
+-    void e.run(async () => (await share()).openLink(e, link));
+-  };
+-  e.whenReady(() => setTimeout(fromLink, 0));
+-  window.addEventListener('hashchange', fromLink);
+ }
+diff --git a/src/photo-studio/src/features/compositing/sources.ts b/src/photo-studio/src/features/compositing/sources.ts
+index 57c6b062..21495661 100644
+--- a/src/photo-studio/src/features/compositing/sources.ts
++++ b/src/photo-studio/src/features/compositing/sources.ts
+@@ -38,7 +38,7 @@ export function inputsDialog(e: Editor, title: string, settings: string, opts: {
+   dialog.innerHTML = `<form method="dialog">
+     <h2>${escapeXML(title)}</h2>
+     <section class="processor-step"><h3><span>1</span>Source images</h3>
+-      <div class="processor-buttons"><button type="button" data-act="local">Add from this device…</button><button type="button" data-act="cloud">Add from Puter…</button>${hasOpen ? '<button type="button" data-act="open">Add open documents</button>' : ''}<button type="button" data-act="clear">Clear</button></div>
++      <div class="processor-buttons"><button type="button" data-act="local">Add from this device…</button><button type="button" data-act="cloud">Add from ekoffice…</button>${hasOpen ? '<button type="button" data-act="open">Add open documents</button>' : ''}<button type="button" data-act="clear">Clear</button></div>
+       <ul class="processor-list" aria-label="Source images"></ul>
+     </section>
+     ${settings}
+diff --git a/src/photo-studio/src/features/core.ts b/src/photo-studio/src/features/core.ts
+index fe974d14..7467a5df 100644
+--- a/src/photo-studio/src/features/core.ts
++++ b/src/photo-studio/src/features/core.ts
+@@ -372,7 +372,7 @@ export function installCore(e: Editor) {
+   for (const s of ['dark', 'medium', 'light', 'system'])
+     cmd(`window.theme-${s}`, `${s[0].toUpperCase() + s.slice(1)} Theme`, () => e.setTheme(s), { menu: 'window.theme', checked: () => document.documentElement.dataset.theme === s, recordable: false });
+   cmd('help.shortcuts', 'Keyboard Shortcuts', () => shortcutsDialog(e), { shortcut: 'Mod+Shift+/', recordable: false });
+-  cmd('help.about', 'About Photo Studio', () => information('Photo Studio', `${appIcon(64, 'about-logo')}<p>An open-source image editor that runs in your browser, built on WebGPU with a WebGL2 fallback. Documents stay on your device unless you save them to Puter.</p><p>Photo Studio is an independent open-source project.</p>`), { recordable: false });
++  cmd('help.about', 'About Photo Studio', () => information('Photo Studio', `${appIcon(64, 'about-logo')}<p>An open-source image editor that runs in your browser, built on WebGPU with a WebGL2 fallback. Documents stay on your device unless you save them to ekoffice.</p><p>Photo Studio is an independent open-source project.</p>`), { recordable: false });
+   cmd('help.legal', 'Open-Source Licenses', () => information('Licenses', `<p>Photo Studio is MIT licensed. Third-party components: ag-psd (MIT), Lucide icons (ISC), pako (MIT/Zlib), PathKit (BSD-3-Clause), Rust png crate (MIT/Apache-2.0). Bundled fonts are licensed under the SIL Open Font License 1.1. See THIRD_PARTY_NOTICES.txt for full texts.</p>`), { recordable: false });
+ 
+   // ----- Colors -----
+diff --git a/src/photo-studio/src/features/embedded/index.ts b/src/photo-studio/src/features/embedded/index.ts
+index 74c15bb3..61aa93e0 100644
+--- a/src/photo-studio/src/features/embedded/index.ts
++++ b/src/photo-studio/src/features/embedded/index.ts
+@@ -29,7 +29,7 @@ export function installEmbedded(e: Editor) {
+   // ----- File -----
+   cmd('file.open-as-embedded', 'Open as Embedded Object…', async () => (await convert()).openAsEmbedded(e), { recordable: false, description: 'Open a file as a new document holding it as one embedded object' });
+   cmd('file.place-linked', 'Place Linked…', async () => (await linked()).placeLinked(e, 'local'), { enabled: hasDoc, recordable: false, description: 'Place a file that can be updated when it changes' });
+-  cmd('file.place-linked-cloud', 'Place Linked from Puter…', async () => (await linked()).placeLinked(e, 'puter'), { enabled: hasDoc, recordable: false, description: 'Place a Puter file, re-read from its path on update' });
++  cmd('file.place-linked-cloud', 'Place Linked from ekoffice…', async () => (await linked()).placeLinked(e, 'puter'), { enabled: hasDoc, recordable: false, description: 'Place an ekoffice file, re-read from its path on update' });
+   cmd('file.load-files-into-stack', 'Load Files into Stack…', async () => (await stack()).loadFilesIntoStack(e), { recordable: false, description: 'Open several files as layers of one document, optionally as a stack' });
+   // ----- Layer → Embedded Objects -----
+   cmd('layer.embed-convert', 'Convert to Embedded Object', async () => (await convert()).convertToEmbedded(e), { enabled: (e) => e.selectedLayers.length > 0, description: 'Combine the selected layers into one non-destructive object' });
+@@ -46,7 +46,7 @@ export function installEmbedded(e: Editor) {
+   cmd('layer.embed-convert-linked', 'Convert to Linked…', async () => (await linked()).convertToLinked(e), {
+     enabled: (e) => object(e) && !hasLinked(e, false),
+     recordable: false,
+-    description: 'Save the contents to a file on this device or on Puter and link to it',
++    description: 'Save the contents to a file on this device or in ekoffice and link to it',
+   });
+   cmd('layer.embed-to-layers', 'Convert to Layers', async () => (await convert()).convertToLayers(e), { enabled: object, description: 'Unpack the contents into a group in place' });
+   cmd('layer.embed-rasterize', 'Rasterize', async () => {
+diff --git a/src/photo-studio/src/features/embedded/linked.ts b/src/photo-studio/src/features/embedded/linked.ts
+index 1c6d4350..43d7594b 100644
+--- a/src/photo-studio/src/features/embedded/linked.ts
++++ b/src/photo-studio/src/features/embedded/linked.ts
+@@ -185,7 +185,7 @@ export async function convertToLinked(e: Editor) {
+   const preferred = formats.find(([k]) => k === 'project')?.[0] ?? formats[0][0];
+   const v = await formDialog('Convert to Linked', [
+     { name: 'format', label: 'Save contents as', type: 'select', value: preferred, options: formats.filter(([k]) => k !== 'source' || !c.project) },
+-    { name: 'to', label: 'Save to', type: 'select', value: 'device', options: [['device', 'This device'], ['puter', 'Puter']] },
++    { name: 'to', label: 'Save to', type: 'select', value: 'device', options: [['device', 'This device'], ['puter', 'ekoffice']] },
+   ], 'Save and Link', `The contents of “${c.name}” are written to a file and the object links to it; edit the file elsewhere and use Update Modified Content to bring changes in.`);
+   if (!v) return;
+   const file = await contentsFile(e, c, v.format);
+diff --git a/src/photo-studio/src/features/files/automate.ts b/src/photo-studio/src/features/files/automate.ts
+index a0f9ed38..43768f9a 100644
+--- a/src/photo-studio/src/features/files/automate.ts
++++ b/src/photo-studio/src/features/files/automate.ts
+@@ -34,7 +34,7 @@ export async function imageProcessor(e: Editor, batch: boolean) {
+   dialog.innerHTML = `<form method="dialog">
+     <h2>${batch ? 'Batch' : 'Image Processor'}</h2>
+     <section class="processor-step"><h3><span>1</span>Select images</h3>
+-      <div class="processor-buttons"><button type="button" data-act="local">Add from this device…</button><button type="button" data-act="cloud">Add from Puter…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open">Add open documents</button>' : ''}<button type="button" data-act="clear">Clear</button></div>
++      <div class="processor-buttons"><button type="button" data-act="local">Add from this device…</button><button type="button" data-act="cloud">Add from ekoffice…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open">Add open documents</button>' : ''}<button type="button" data-act="clear">Clear</button></div>
+       <ul class="processor-list" aria-label="Images to process"></ul>
+     </section>
+     <section class="processor-step"><h3><span>2</span>Resize</h3>
+@@ -49,7 +49,7 @@ export async function imageProcessor(e: Editor, batch: boolean) {
+     </section>
+     ${stepList.length ? `<section class="processor-step"><h3><span>4</span>Steps</h3>${stepList.map((s) => `<label class="dialog-field checkbox-field">${escapeXML(s.label)}<input type="checkbox" name="step:${escapeXML(s.id)}" ${batch && s.preselected?.() ? 'checked' : ''}></label>`).join('')}</section>` : ''}
+     <section class="processor-step"><h3><span>${stepList.length ? 5 : 4}</span>Save</h3>
+-      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to a Puter folder…</option></select></label>
++      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to an ekoffice folder…</option></select></label>
+     </section>
+     <p class="processor-status" aria-live="polite"></p>
+     <div class="dialog-actions"><button type="button" data-act="cancel">Cancel</button><button type="submit" class="primary" disabled>Run</button></div>
+diff --git a/src/photo-studio/src/features/files/export-dialog.ts b/src/photo-studio/src/features/files/export-dialog.ts
+index e8fe1e7e..d78a9ce7 100644
+--- a/src/photo-studio/src/features/files/export-dialog.ts
++++ b/src/photo-studio/src/features/files/export-dialog.ts
+@@ -81,7 +81,7 @@ export async function exportAsDialog(e: Editor, initial: Partial<ExportSettings>
+   </div>
+   <div class="dialog-actions export-actions">
+     <button type="button" data-act="cancel">Cancel</button>
+-    <button type="button" data-act="puter">Save to Puter…</button>
++    <button type="button" data-act="puter">Save to ekoffice…</button>
+     <button type="submit" class="primary" data-act="export">Export</button>
+   </div>
+ </form>`;
+@@ -286,7 +286,7 @@ export async function exportAsDialog(e: Editor, initial: Partial<ExportSettings>
+           // The picker never settles when dismissed, so it is not awaited.
+           void cloudSaveAs(blob, name)
+             .then((item) => {
+-              e.message(`Saved ${item.name} to Puter`);
++              e.message(`Saved ${item.name} to ekoffice`);
+               void emitAppEvent('export', e.session);
+             })
+             .catch((error) => e.message(String(error instanceof Error ? error.message : error)));
+diff --git a/src/photo-studio/src/features/files/index.ts b/src/photo-studio/src/features/files/index.ts
+index 71378d66..0d51bb2c 100644
+--- a/src/photo-studio/src/features/files/index.ts
++++ b/src/photo-studio/src/features/files/index.ts
+@@ -39,10 +39,10 @@ export function installFiles(e: Editor) {
+     registerCommand({ id, label, recordable: false, ...lazyRun(mod, run), ...extra });
+   lcmd('file.new', 'New…', newDocument, (m) => void m.newDocumentWindow(e), { shortcut: 'Mod+N', description: 'Create a document from a preset or custom settings' });
+   // These replace the basic versions registered by core.
+-  lcmd('file.open-cloud', 'Open from Puter…', saving, (m) => m.openFromCloud(e), { description: 'Open one or more files from Puter' });
+-  lcmd('file.save', 'Save', saving, (m) => m.save(e), { shortcut: 'Mod+S', enabled: hasDoc, description: 'Save to Puter: a document opened from a PSD or an image file (PNG, JPEG, WebP, ...) saves back in that format, others as a .photo project' });
+-  lcmd('file.save-as', 'Save As…', saving, (m, _e, format) => m.saveAs(e, false, format), { shortcut: 'Mod+Shift+S', enabled: hasDoc, description: 'Save to a new Puter location as a .photo project, a PSD or the image format the document came from' });
+-  lcmd('file.save-copy', 'Save a Copy…', saving, (m, _e, format) => m.saveAs(e, true, format), { shortcut: 'Mod+Alt+S', enabled: hasDoc, description: 'Save a copy to Puter without changing where this document saves' });
++  lcmd('file.open-cloud', 'Open from ekoffice…', saving, (m) => m.openFromCloud(e), { description: 'Open one or more files from ekoffice' });
++  lcmd('file.save', 'Save', saving, (m) => m.save(e), { shortcut: 'Mod+S', enabled: hasDoc, description: 'Save to ekoffice: a document opened from a PSD or an image file (PNG, JPEG, WebP, ...) saves back in that format, others as a .photo project' });
++  lcmd('file.save-as', 'Save As…', saving, (m, _e, format) => m.saveAs(e, false, format), { shortcut: 'Mod+Shift+S', enabled: hasDoc, description: 'Save to a new location as a .photo project, a PSD or the image format the document came from' });
++  lcmd('file.save-copy', 'Save a Copy…', saving, (m, _e, format) => m.saveAs(e, true, format), { shortcut: 'Mod+Alt+S', enabled: hasDoc, description: 'Save a copy to ekoffice without changing where this document saves' });
+   lcmd('file.download-project', 'Download Project (.photo)', saving, (m) => m.downloadProject(e), { enabled: hasDoc });
+   lcmd('file.export-as', 'Export As…', exportDialog, (m) => m.exportAsDialog(e), { shortcut: 'Mod+Alt+Shift+W', enabled: hasDoc, description: 'Export with format, size, metadata and color options' });
+   // The label follows Preferences → Export → Quick export format.
+@@ -58,7 +58,7 @@ export function installFiles(e: Editor) {
+   lcmd('file.export-svg', 'Export SVG', layersExport, (m) => m.exportSvgFile(e), { enabled: hasDoc, description: 'Export layers as SVG shapes, text and images' });
+   lcmd('file.export-layers', 'Export Layers to Files…', layersExport, (m) => m.exportLayers(e), { enabled: (e) => e.hasDocument && e.doc.layers.length > 0 });
+   lcmd('file.import-layers', 'Import Layers…', importing, (m) => m.importLayers(e), { enabled: hasDoc, description: 'Add every layer of a PSD or .photo file to this document as a group' });
+-  lcmd('file.import-layers-cloud', 'Import Layers from Puter…', importing, (m) => m.importLayers(e, 'puter'), { enabled: hasDoc, description: 'Add every layer of a PSD or .photo file on Puter to this document as a group' });
++  lcmd('file.import-layers-cloud', 'Import Layers from ekoffice…', importing, (m) => m.importLayers(e, 'puter'), { enabled: hasDoc, description: 'Add every layer of a PSD or .photo file in ekoffice to this document as a group' });
+   lcmd('file.export-color-lookup', 'Color Lookup Tables…', lutExport, (m) => m.exportColorLookup(e), { enabled: (e) => e.hasDocument && hasAdjustment(e.doc.layers), description: 'Export the effect of the adjustment layers as a .cube, .3dl or .csp table' });
+   lcmd('file.package', 'Package as ZIP', packaging, (m) => m.packageDocument(e), { enabled: hasDoc, description: 'Collect the project and its linked files into a ZIP' });
+   lcmd('file.export-paths', 'Paths to Vector File…', pathsExport, (m) => m.exportPathsDialog(e), { enabled: (e) => e.hasDocument && (!!e.doc.paths?.length || !!e.doc.workPath?.paths.length), description: 'Export saved paths and the work path as SVG' });
+diff --git a/src/photo-studio/src/features/files/layers-export.ts b/src/photo-studio/src/features/files/layers-export.ts
+index 468be8a9..999a4521 100644
+--- a/src/photo-studio/src/features/files/layers-export.ts
++++ b/src/photo-studio/src/features/files/layers-export.ts
+@@ -48,7 +48,7 @@ export async function exportLayers(e: Editor) {
+       <label class="dialog-field">File name prefix<input name="prefix" type="text" value="${doc.name.replace(/"/g, '&quot;')}_"></label>
+       <label class="dialog-field checkbox-field">Visible layers only<input name="visible" type="checkbox" checked></label>
+       <label class="dialog-field checkbox-field">Trim transparent pixels<input name="trim" type="checkbox"></label>
+-      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to a Puter folder…</option></select></label>`,
++      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to an ekoffice folder…</option></select></label>`,
+   });
+   if (!result) return;
+   const format = fieldValue(result.form, 'format') as ExportFormat;
+diff --git a/src/photo-studio/src/features/files/save.ts b/src/photo-studio/src/features/files/save.ts
+index 8ab4ff7a..da5b0c08 100644
+--- a/src/photo-studio/src/features/files/save.ts
++++ b/src/photo-studio/src/features/files/save.ts
+@@ -155,7 +155,7 @@ async function store(e: Editor, s: DocumentSession, w: Written, to: { pick?: boo
+   if (!to.pick && path && nameFormat(path) === w.format && (w.format !== 'psd' || extension(path) === w.ext)) {
+     const item = await cloudWrite(path, w.blob);
+     markSaved(e, s, w, item);
+-    e.message(`Saved ${item.name} to Puter`);
++    e.message(`Saved ${item.name} to ekoffice`);
+     return;
+   }
+   // The Puter picker never settles when dismissed: do not hold the editor busy.
+@@ -168,7 +168,7 @@ async function store(e: Editor, s: DocumentSession, w: Written, to: { pick?: boo
+         return;
+       }
+       markSaved(e, s, w, item);
+-      e.message(`Saved ${item.name} to Puter`);
++      e.message(`Saved ${item.name} to ekoffice`);
+     })
+     .catch((error) => e.message(errorText(error)));
+ }
+diff --git a/src/photo-studio/src/features/filters/liquify.ts b/src/photo-studio/src/features/filters/liquify.ts
+index aa4d713f..52329610 100644
+--- a/src/photo-studio/src/features/filters/liquify.ts
++++ b/src/photo-studio/src/features/filters/liquify.ts
+@@ -350,7 +350,7 @@ class LiquifyWorkspace {
+     <section class="lq-face-section"><h3>Face-Aware Liquify</h3>
+       <div class="fp-row"><label for="lq-face">Face</label><select id="lq-face" disabled><option>No faces</option></select></div>
+       <div class="lq-row">${hasDetector ? '<button type="button" data-act="face-find" title="Find faces with the browser’s built-in detector (works offline)">Find Faces</button>' : ''}<button type="button" data-act="face-ai" title="Send a reduced copy of the image to the AI service to place face guides">${svg('sparkles', 13)} Find with AI</button><button type="button" data-act="face-add" title="Place a face guide by hand: drag from one eye to the other with the Face tool">Add Face</button></div>
+-      <p class="lq-ai-note">Find with AI sends a reduced copy of the image (at most 1024 px) to Puter’s AI service. It needs a Puter account and may use credits.</p>
++      <p class="lq-ai-note">Find with AI sends a reduced copy of the image (at most 1024 px) to the AI chosen in ekoffice settings. </p>
+       <p class="lq-face-empty">Add a face guide, then drag its handles with the Face tool (A) or use the sliders.</p>
+       <label class="lq-check"><input type="checkbox" data-opt="edit-guide" disabled> Adjust Face Guide</label>
+       <div class="lq-row"><button type="button" data-act="face-reset" disabled>Reset</button><button type="button" data-act="face-reset-all" disabled>Reset All</button><button type="button" data-act="face-remove" disabled>Remove Face</button></div>
+diff --git a/src/photo-studio/src/features/genai/index.ts b/src/photo-studio/src/features/genai/index.ts
+index b5c695b9..b61382c0 100644
+--- a/src/photo-studio/src/features/genai/index.ts
++++ b/src/photo-studio/src/features/genai/index.ts
+@@ -23,7 +23,7 @@ export function installGenAI(e: Editor) {
+         (m) => m.recomposeDialog,
+       ),
+       description:
+-        'Move, scale, rotate, flip or remove an object; its old place is filled at once and an optional Puter AI pass blends seams and shadows.',
++        'Move, scale, rotate, flip or remove an object; its old place is filled at once and an optional AI pass blends seams and shadows.',
+     },
+     {
+       id: 'edit.remove-reflections',
+@@ -35,7 +35,7 @@ export function installGenAI(e: Editor) {
+         (m) => m.reflectionDialog,
+       ),
+       description:
+-        'Take window and glass reflections out of the selection or layer with Puter AI (needs a Puter account).',
++        'Take window and glass reflections out of the selection or layer with AI.',
+     },
+     {
+       id: 'edit.rotate-object',
+@@ -47,7 +47,7 @@ export function installGenAI(e: Editor) {
+         (m) => m.rotateObjectDialog,
+       ),
+       description:
+-        'Turn an object in depth (around its vertical axis, or tilted) with Puter AI and place it where it stands.',
++        'Turn an object in depth (around its vertical axis, or tilted) with AI and place it where it stands.',
+     },
+   );
+   contributeMenu('edit', ['edit.ai-recompose', 'edit.remove-reflections'], 'assistant.ask');
+diff --git a/src/photo-studio/src/features/genai/recompose.ts b/src/photo-studio/src/features/genai/recompose.ts
+index 3787474d..0268f7b9 100644
+--- a/src/photo-studio/src/features/genai/recompose.ts
++++ b/src/photo-studio/src/features/genai/recompose.ts
+@@ -111,7 +111,7 @@ export async function recomposeDialog(e: Editor) {
+     <label class="rw-check"><input type="checkbox" id="ga-remove"> Remove the object (fill its place only)</label>
+     <button type="button" id="ga-reset">Reset Arrangement</button>
+     <h4>Blend</h4>
+-    ${notice('The area around the object and its old place (reduced to at most 1024 pixels on the longer side) and your note are sent to Puter’s AI service to blend the seams, shadow and lighting.')}
++    ${notice('The area around the object and its old place (reduced to at most 1024 pixels on the longer side) and your note are sent to the AI chosen in ekoffice settings to blend the seams, shadow and lighting.')}
+     ${field('Note (optional)', `<textarea id="ga-note" rows="2" placeholder="e.g. “soft evening light”"></textarea>`)}
+     <div class="ga-gen-row">${field(
+       'Variations',
+diff --git a/src/photo-studio/src/features/genai/reflection.ts b/src/photo-studio/src/features/genai/reflection.ts
+index 60431d26..a637c533 100644
+--- a/src/photo-studio/src/features/genai/reflection.ts
++++ b/src/photo-studio/src/features/genai/reflection.ts
+@@ -97,7 +97,7 @@ export async function reflectionDialog(e: Editor) {
+     `<div class="rw-body">
+   <div class="rw-stage single"><div class="rw-view ga-view ga-compare-view"><canvas class="ga-compare" tabindex="0" role="img" aria-label="Before and after preview"></canvas><span class="ga-tag left">Original</span><span class="ga-tag right">Result</span></div></div>
+   <aside class="rw-side ga-side">
+-    ${notice(`${target.label} (${rect.width} × ${rect.height} px${reduced ? `, reduced to ${EDIT_MAX_SIDE} px on the longer side` : ''}) and your note are sent to Puter’s AI service.`)}
++    ${notice(`${target.label} (${rect.width} × ${rect.height} px${reduced ? `, reduced to ${EDIT_MAX_SIDE} px on the longer side` : ''}) and your note are sent to the AI chosen in ekoffice settings.`)}
+     ${field(
+       'Strength',
+       options('ga-strength', remembered.strength, [
+diff --git a/src/photo-studio/src/features/genai/rotate-object.ts b/src/photo-studio/src/features/genai/rotate-object.ts
+index 7a2d65e4..524728a7 100644
+--- a/src/photo-studio/src/features/genai/rotate-object.ts
++++ b/src/photo-studio/src/features/genai/rotate-object.ts
+@@ -139,7 +139,7 @@ export async function rotateObjectDialog(e: Editor) {
+     <h4>Turn</h4>
+     <div class="ga-turn"><div id="ga-dial"></div><div class="ga-turn-fields">${field('Turn (°)', `<input type="number" id="ga-yaw" min="-180" max="180" step="1" value="${remembered.yaw}">`)}<p class="ga-note">Drag the marker: it shows where the front of the object faces (bottom = toward you).</p></div></div>
+     ${field('Tilt (°)', range('ga-tilt', -60, 60, remembered.tilt), 'Positive shows more of the top, negative more of the underside.')}
+-    ${notice('The object on a plain backdrop (reduced to at most 1024 pixels on the longer side), the angles and your note are sent to Puter’s AI service.')}
++    ${notice('The object on a plain backdrop (reduced to at most 1024 pixels on the longer side), the angles and your note are sent to the AI chosen in ekoffice settings.')}
+     ${field('Note (optional)', `<textarea id="ga-note" rows="2" placeholder="e.g. “the back has a zipper”"></textarea>`)}
+     <div class="ga-gen-row">${field(
+       'Variations',
+diff --git a/src/photo-studio/src/features/genai/shared.ts b/src/photo-studio/src/features/genai/shared.ts
+index 0ab8a969..b7e69a7a 100644
+--- a/src/photo-studio/src/features/genai/shared.ts
++++ b/src/photo-studio/src/features/genai/shared.ts
+@@ -32,7 +32,7 @@ export function canRun(e: Editor, what: string): boolean {
+ 
+ /** What leaves the device, before anything does. */
+ export const notice = (what: string) =>
+-  `<div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(what)} This requires a Puter account (you may be asked to sign in), and each variation is a separate request that can use credits from your Puter balance. Nothing is sent until you press Generate.</p></div>`;
++  `<div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(what)} Free AI is used first; a paid one asks for your permission. Each variation is a separate request. Nothing is sent until you press Generate.</p></div>`;
+ 
+ /** Run `count` requests together; every image that arrived, or the first
+  * error when none did. */
+@@ -90,7 +90,7 @@ export class Generator {
+     if (this.ctrl) return this.stop();
+     const ac = (this.ctrl = new AbortController());
+     this.busy(true);
+-    this.say('Connecting to Puter…', 'busy');
++    this.say('Connecting to the AI…', 'busy');
+     try {
+       await ensureSignedIn();
+       if (ac.signal.aborted) return;
+diff --git a/src/photo-studio/src/features/help/tutorials.ts b/src/photo-studio/src/features/help/tutorials.ts
+index 03f74333..d0b27caf 100644
+--- a/src/photo-studio/src/features/help/tutorials.ts
++++ b/src/photo-studio/src/features/help/tutorials.ts
+@@ -227,7 +227,7 @@ export const TUTORIAL_STEPS: Record<string, Tutorial['steps']> = {
+     },
+     {
+       title: 'Keep the editable project',
+-      text: 'Save the project with File → Save (to Puter) or File → Download Project to keep a .photo file on this device. Opening it later brings back every layer.',
++      text: 'Save the project with File → Save (to ekoffice) or File → Download Project to keep a .photo file on this device. Opening it later brings back every layer.',
+       anchor: { menu: 'File' },
+       commands: ['file.download-project', 'file.save', 'file.save-as', 'file.save-copy'],
+     },
+diff --git a/src/photo-studio/src/features/help/whats-new-data.ts b/src/photo-studio/src/features/help/whats-new-data.ts
+index 8442aefc..4372f1ff 100644
+--- a/src/photo-studio/src/features/help/whats-new-data.ts
++++ b/src/photo-studio/src/features/help/whats-new-data.ts
+@@ -55,7 +55,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
+   {
+     id: 'assistant',
+     title: 'Describe an Edit',
+-    text: 'Describe a change in words and the Assistant plans it with Photo Studio’s own commands. Review or change the steps, then run them as one undo step (Puter AI).',
++    text: 'Describe a change in words and the Assistant plans it with Photo Studio’s own commands. Review or change the steps, then run them as one undo step.',
+     release: 'October 2026',
+     action: { commands: ['assistant.ask'] },
+   },
+@@ -66,13 +66,6 @@ export const WHATS_NEW: WhatsNewEntry[] = [
+     release: 'October 2026',
+     action: { commands: ['comments.new'], needs: 'document' },
+   },
+-  {
+-    id: 'shared-documents',
+-    title: 'Invite to Edit and Share for Review',
+-    text: 'Edit one document live with other people, each with their own undo, or send a review link that opens the image for viewing and comments. Everyone signs in with Puter.',
+-    release: 'October 2026',
+-    action: { commands: ['file.invite-to-edit'], needs: 'document' },
+-  },
+   {
+     id: 'generation-history',
+     title: 'Generation History',
+@@ -181,7 +174,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
+   {
+     id: 'convert-linked',
+     title: 'Convert embedded objects to linked files',
+-    text: 'Write an embedded object’s contents to a file on this device or in Puter and keep the layer linked to it.',
++    text: 'Write an embedded object’s contents to a file on this device or in ekoffice and keep the layer linked to it.',
+     release: 'October 2026',
+     action: { commands: ['layer.embed-convert-linked'], needs: 'document', hint: 'Select an embedded object layer, then choose Layer → Embedded Objects → Convert to Linked.' },
+   },
+diff --git a/src/photo-studio/src/features/image-assets/generate.ts b/src/photo-studio/src/features/image-assets/generate.ts
+index 6847f5f3..24ff1695 100644
+--- a/src/photo-studio/src/features/image-assets/generate.ts
++++ b/src/photo-studio/src/features/image-assets/generate.ts
+@@ -221,7 +221,7 @@ async function writeToPuter(st: AssetState, s: DocumentSession, files: AssetFile
+     for (const f of files) {
+       const target = joinPath(folder, f.path);
+       if (st.written.get(target) === f.key) continue;
+-      await withTimeout(cloudWrite(target, bytesBlob(f.bytes, f.mime)), PUTER_TIMEOUT_MS, `Writing ${f.path} to Puter`);
++      await withTimeout(cloudWrite(target, bytesBlob(f.bytes, f.mime)), PUTER_TIMEOUT_MS, `Writing ${f.path} to ekoffice`);
+       if (token !== st.token) return;
+       st.written.set(target, f.key);
+     }
+@@ -253,7 +253,7 @@ let popover: { el: HTMLElement; button: HTMLElement; close: () => void } | undef
+ 
+ function popoverHtml(e: Editor): string {
+   const st = assetState(e.session);
+-  const where = st.folder && e.session.storage.path ? `Written to ${escapeXML(st.folder)}` : e.session.storage.path ? 'Written beside the document on Puter' : 'Kept for download (save the document to Puter to write a folder beside it)';
++  const where = st.folder && e.session.storage.path ? `Written to ${escapeXML(st.folder)}` : e.session.storage.path ? 'Written beside the document in ekoffice' : 'Kept for download (save the document to ekoffice to write a folder beside it)';
+   const issues = st.issues
+     .map(
+       (i) =>
+diff --git a/src/photo-studio/src/features/layout/page-export.ts b/src/photo-studio/src/features/layout/page-export.ts
+index 3a96fc7a..0959aec1 100644
+--- a/src/photo-studio/src/features/layout/page-export.ts
++++ b/src/photo-studio/src/features/layout/page-export.ts
+@@ -50,7 +50,7 @@ export async function exportPagesToFiles(e: Editor, opts: Options) {
+       <label class="dialog-field">Scale<select name="scale">${[50, 100, 150, 200, 300].map((s) => `<option value="${s}" ${s === 100 ? 'selected' : ''}>${s}%</option>`).join('')}</select></label>
+       <label class="dialog-field">File name prefix<input name="prefix" type="text" value="${opts.base.replace(/"/g, '&quot;')}_"></label>
+       <label class="dialog-field checkbox-field">Keep transparency (PNG and WebP)<input name="transparency" type="checkbox" ${remembered.transparency ? 'checked' : ''}></label>
+-      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to a Puter folder…</option></select></label>`,
++      <label class="dialog-field">Destination<select name="dest"><option value="zip">Download as ZIP archive</option><option value="puter">Save to an ekoffice folder…</option></select></label>`,
+     bind: (dialog) => {
+       const format = dialog.querySelector<HTMLSelectElement>('[name=format]')!;
+       const quality = dialog.querySelector<HTMLInputElement>('[name=quality]')!;
+diff --git a/src/photo-studio/src/features/libraries/index.ts b/src/photo-studio/src/features/libraries/index.ts
+index f406f00b..23f70410 100644
+--- a/src/photo-studio/src/features/libraries/index.ts
++++ b/src/photo-studio/src/features/libraries/index.ts
+@@ -177,7 +177,7 @@ export function installLibraries(e: Editor) {
+   cmd({
+     id: 'libraries.sync',
+     label: 'Sync Libraries Now',
+-    description: 'Send library changes to Puter and take in changes made elsewhere',
++    description: 'Send library changes to ekoffice and take in changes made elsewhere',
+     run: async (e) => {
+       const l = await loaded();
+       // Puter may take a while (or never answer); the editor stays usable.
+diff --git a/src/photo-studio/src/features/libraries/service.ts b/src/photo-studio/src/features/libraries/service.ts
+index e53f3a6d..d785696e 100644
+--- a/src/photo-studio/src/features/libraries/service.ts
++++ b/src/photo-studio/src/features/libraries/service.ts
+@@ -14,6 +14,8 @@ const PING_KEY = 'photo-studio-libraries-changed';
+ let cloudStore: CloudLibraryStore | undefined;
+ /** The Puter copy while signed in (the app's own folder). */
+ function cloud(): CloudLibraryStore | undefined {
++  // ekoffice: the library stays on this device; there is no account copy.
++  if ((globalThis as { ekoOffice?: boolean }).ekoOffice !== false) return undefined;
+   const p = (window as unknown as { puter?: { auth?: { isSignedIn?: () => boolean }; fs?: { read?: unknown; write?: unknown } } }).puter;
+   try {
+     if (!p?.auth?.isSignedIn?.() || typeof p.fs?.read !== 'function' || typeof p.fs?.write !== 'function') return undefined;
+diff --git a/src/photo-studio/src/features/libraries/storage.ts b/src/photo-studio/src/features/libraries/storage.ts
+index 606f146b..cc760e16 100644
+--- a/src/photo-studio/src/features/libraries/storage.ts
++++ b/src/photo-studio/src/features/libraries/storage.ts
+@@ -183,7 +183,7 @@ export class PuterLibraryCloud implements CloudLibraryStore {
+   ) {}
+   private async readPath(path: string): Promise<Blob | undefined> {
+     try {
+-      return await withTimeout(this.fs.read(path), this.timeout, 'Reading from Puter');
++      return await withTimeout(this.fs.read(path), this.timeout, 'Reading');
+     } catch (error) {
+       if (notFound(error)) return undefined;
+       throw error;
+@@ -196,21 +196,21 @@ export class PuterLibraryCloud implements CloudLibraryStore {
+     try {
+       v = JSON.parse(await blob.text());
+     } catch {
+-      throw new Error('The library index on Puter is damaged.');
++      throw new Error('The library index in ekoffice is damaged.');
+     }
+     const index = validIndex(v);
+-    if (!index) throw new Error('The library index on Puter was written by a newer version.');
++    if (!index) throw new Error('The library index in ekoffice was written by a newer version.');
+     return index;
+   }
+   async writeIndex(index: LibraryIndex) {
+     const blob = new Blob([JSON.stringify(storedIndex(index))], { type: 'application/json' });
+-    await withTimeout(this.fs.write(`${this.root}/index.json`, blob, { overwrite: true, createMissingParents: true }), this.timeout, 'Writing to Puter');
++    await withTimeout(this.fs.write(`${this.root}/index.json`, blob, { overwrite: true, createMissingParents: true }), this.timeout, 'Writing to ekoffice');
+   }
+   readAsset(hash: string) {
+     return this.readPath(`${this.root}/assets/${hash}`);
+   }
+   async writeAsset(hash: string, blob: Blob) {
+-    await withTimeout(this.fs.write(`${this.root}/assets/${hash}`, blob, { overwrite: true, createMissingParents: true }), this.timeout * 3, 'Uploading to Puter');
++    await withTimeout(this.fs.write(`${this.root}/assets/${hash}`, blob, { overwrite: true, createMissingParents: true }), this.timeout * 3, 'Uploading to ekoffice');
+   }
+ }
+ 
+diff --git a/src/photo-studio/src/features/restore/ai.ts b/src/photo-studio/src/features/restore/ai.ts
+index 75510392..4cb4bc19 100644
+--- a/src/photo-studio/src/features/restore/ai.ts
++++ b/src/photo-studio/src/features/restore/ai.ts
+@@ -39,7 +39,7 @@ export type AIRunOptions = { reference?: RGBA8; signal?: AbortSignal; onStatus?:
+ /** Sign in when needed, then send the image and instruction. */
+ export async function runAI(image: RGBA8, instruction: string, o: AIRunOptions = {}): Promise<RGBA8> {
+   try {
+-    o.onStatus?.('Connecting to Puter…');
++    o.onStatus?.('Connecting to the AI…');
+     await ensureSignedIn();
+     o.onStatus?.('Generating… this can take a little while.');
+     return await transformImage(image, instruction, { reference: o.reference, signal: o.signal });
+diff --git a/src/photo-studio/src/features/restore/workspace.ts b/src/photo-studio/src/features/restore/workspace.ts
+index 13afc3ee..e53a091a 100644
+--- a/src/photo-studio/src/features/restore/workspace.ts
++++ b/src/photo-studio/src/features/restore/workspace.ts
+@@ -205,7 +205,7 @@ export async function openRestore(e: Editor, opts: RestoreDialogOptions = {}): P
+         .map((f) => {
+           const en = entry(f.id).enabled;
+           const ai = f.id === 'scene' ? 'AI' : f.id === 'colorize' || f.id === 'style' ? 'AI option' : '';
+-          return `<div class="pr-item ${f.id === selected ? 'selected' : ''}" data-filter="${f.id}"><input type="checkbox" class="pr-toggle" data-toggle="${f.id}" ${en ? 'checked' : ''} aria-label="Use ${escapeXML(f.label)}"><button type="button" class="pr-name" data-select="${f.id}" aria-pressed="${f.id === selected}">${escapeXML(f.label)}</button>${ai ? `<span class="pr-badge" title="${ai === 'AI' ? 'Uses Puter AI' : 'Has an optional Puter AI mode'}">AI</span>` : ''}</div>`;
++          return `<div class="pr-item ${f.id === selected ? 'selected' : ''}" data-filter="${f.id}"><input type="checkbox" class="pr-toggle" data-toggle="${f.id}" ${en ? 'checked' : ''} aria-label="Use ${escapeXML(f.label)}"><button type="button" class="pr-name" data-select="${f.id}" aria-pressed="${f.id === selected}">${escapeXML(f.label)}</button>${ai ? `<span class="pr-badge" title="${ai === 'AI' ? 'Uses AI' : 'Has an optional AI mode'}">AI</span>` : ''}</div>`;
+         })
+         .join('');
+       return `<div class="pr-group" role="group" aria-label="${g}"><h3>${g}</h3>${items}</div>`;
+@@ -241,8 +241,8 @@ export async function openRestore(e: Editor, opts: RestoreDialogOptions = {}): P
+       });
+   };
+   const aiNotice = (what: string) =>
+-    `<div class="ai-notice pr-ai-notice" role="note"><strong>Uses your Puter account</strong><p>${escapeXML(what)} This needs a Puter account (you may be asked to sign in) and can use credits from your Puter balance. Nothing is sent until you press the button.</p></div>`;
+-  const sendNote = `The layer’s pixels with the filters that run before this one applied (reduced to at most 1024 pixels on the longer side) and the instruction are sent to Puter’s AI service.`;
++    `<div class="ai-notice pr-ai-notice" role="note"><strong>Uses AI</strong><p>${escapeXML(what)} Free AI is used first; a paid one asks for your permission. Nothing is sent until you press the button.</p></div>`;
++  const sendNote = `The layer’s pixels with the filters that run before this one applied (reduced to at most 1024 pixels on the longer side) and the instruction are sent to the AI chosen in ekoffice settings.`;
+   const sourceOptions = (current: string, withNone: string) => {
+     const docs = e.sessions.filter((s) => s.hasDocument && s !== e.session);
+     const layers: Layer[] = [];
+diff --git a/src/photo-studio/src/features/retouch/ai.ts b/src/photo-studio/src/features/retouch/ai.ts
+index ee05d73d..37d9a583 100644
+--- a/src/photo-studio/src/features/retouch/ai.ts
++++ b/src/photo-studio/src/features/retouch/ai.ts
+@@ -26,22 +26,12 @@ function prefillOf(arg: unknown): AIPrefill {
+ }
+ const attr = (v: unknown) => escapeXML(String(v ?? ''));
+ 
+-type PuterAuth = { auth?: { isSignedIn?: () => boolean; signIn?: () => Promise<unknown> } };
+ /** Make sure a Puter session exists; must run inside the click that asked for it. */
+ export async function ensureSignedIn() {
+-  const p = (globalThis as unknown as { puter?: PuterAuth }).puter;
+-  if (!p) throw new AIError('unavailable', 'AI features need Puter. Check your connection and try again.');
+-  if (p.auth?.isSignedIn && !p.auth.isSignedIn()) {
+-    try {
+-      await p.auth.signIn?.();
+-    } catch {
+-      throw new AIError('unavailable', 'Sign in to your Puter account to use AI features.');
+-    }
+-    if (!p.auth.isSignedIn()) throw new AIError('unavailable', 'Sign in to your Puter account to use AI features.');
+-  }
++  // ekoffice: the AI service and its consent are chosen in Pengaturan > AI.
+ }
+ const notice = (what: string) =>
+-  `<div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(what)} is sent to Puter's AI service to create the new pixels. This requires a Puter account (you may be asked to sign in) and can use credits from your Puter balance. Nothing is sent until you press Generate.</p></div>`;
++  `<div class="ai-notice" role="note"><strong>Before you generate</strong><p>${escapeXML(what)} is sent to the AI chosen in ekoffice settings to create the new pixels. Free AI is used first; a paid one asks for your permission. Nothing is sent until you press Generate.</p></div>`;
+ 
+ /** Shared dialog flow: collect inputs, run the generation with cancel, return the result. */
+ async function aiDialog<T>(title: string, body: string, generate: (ws: ReturnType<typeof openWorkspace>, signal: AbortSignal) => Promise<T>): Promise<T | undefined> {
+@@ -65,7 +55,7 @@ async function aiDialog<T>(title: string, body: string, generate: (ws: ReturnTyp
+     ctrl = new AbortController();
+     go.disabled = true;
+     status.className = 'ai-status busy';
+-    status.textContent = 'Connecting to Puter…';
++    status.textContent = 'Connecting to the AI…';
+     try {
+       await ensureSignedIn();
+       status.textContent = 'Generating… this can take a little while.';
+@@ -87,7 +77,7 @@ async function aiDialog<T>(title: string, body: string, generate: (ws: ReturnTyp
+   return result;
+ }
+ const methodField = (value = 'edit') =>
+-  field('Method', options('ai-method', value === 'inpaint' ? 'inpaint' : 'edit', [['edit', 'Instruction edit'], ['inpaint', 'Mask inpainting']]), 'Mask inpainting follows the selection exactly but works at lower resolution.');
++  field('Method', options('ai-method', value && 'edit', [['edit', 'Instruction edit']]), 'Only the selected area changes.');
+ 
+ export async function openAIFill(e: Editor, arg?: unknown) {
+   const pre = prefillOf(arg);
+diff --git a/src/photo-studio/src/features/retouch/index.ts b/src/photo-studio/src/features/retouch/index.ts
+index 70d91173..33d18aab 100644
+--- a/src/photo-studio/src/features/retouch/index.ts
++++ b/src/photo-studio/src/features/retouch/index.ts
+@@ -86,8 +86,8 @@ export function installRetouch(e: Editor) {
+     },
+     { id: 'edit.context-fill', label: 'Context Fill…', description: 'Fill the selection with texture and structure from elsewhere in the image.', enabled: sel, ...lazyRun(contextFill, (m, e) => m.openContextFill(e)) },
+     { id: 'edit.context-fill-apply', label: 'Context Fill', hidden: true, enabled: sel, ...lazyRun(contextFill, (m, e) => m.quickContextFill(e)) },
+-    { id: 'edit.ai-fill', label: 'AI Fill…', description: 'Generate new content in the selection with Puter AI (needs a Puter account).', enabled: sel, ...lazyRun(ai, (m, e, arg) => m.openAIFill(e, arg)), recordable: false },
+-    { id: 'edit.ai-expand', label: 'AI Expand…', description: 'Extend the canvas and generate the new area with Puter AI (needs a Puter account).', enabled: doc, ...lazyRun(ai, (m, e, arg) => m.openAIExpand(e, arg)), recordable: false },
++    { id: 'edit.ai-fill', label: 'AI Fill…', description: 'Generate new content in the selection with AI.', enabled: sel, ...lazyRun(ai, (m, e, arg) => m.openAIFill(e, arg)), recordable: false },
++    { id: 'edit.ai-expand', label: 'AI Expand…', description: 'Extend the canvas and generate the new area with AI.', enabled: doc, ...lazyRun(ai, (m, e, arg) => m.openAIExpand(e, arg)), recordable: false },
+   );
+   // Live previews of the Color Range and Focus Area dialogs.
+   registerOverlay('color-range-preview', () => colorRange.loaded?.previewOverlay() ?? '');
+diff --git a/src/photo-studio/src/features/scripting/dialogs.ts b/src/photo-studio/src/features/scripting/dialogs.ts
+index 70705e74..28e1685b 100644
+--- a/src/photo-studio/src/features/scripting/dialogs.ts
++++ b/src/photo-studio/src/features/scripting/dialogs.ts
+@@ -96,7 +96,7 @@ export function scriptUI(e: Editor, scriptName: string, progress: (fraction: num
+         scriptName,
+         opts.multiple ? 'Choose Files' : 'Choose a File',
+         `<p class="script-message">The script asks to read ${opts.multiple ? 'files' : 'a file'}. It receives only what you choose.</p><p class="script-picked muted" aria-live="polite">Nothing chosen yet.</p>`,
+-        [['cancel', 'Cancel'], ['device', 'From this device…', 'stay'], ['puter', 'From Puter…', 'stay'], ['ok', 'Use']],
++        [['cancel', 'Cancel'], ['device', 'From this device…', 'stay'], ['puter', 'From ekoffice…', 'stay'], ['ok', 'Use']],
+         (d) => {
+           const use = d.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+           use.disabled = true;
+@@ -128,7 +128,7 @@ export function scriptUI(e: Editor, scriptName: string, progress: (fraction: num
+       const total = files.reduce((n, f) => n + f.data.length, 0);
+       const size = total < 1024 * 1024 ? `${Math.max(1, Math.round(total / 1024))} KB` : `${(total / 1048576).toFixed(1)} MB`;
+       const what = files.length === 1 ? `“${files[0].name}”` : `${files.length} files as “${zipName}”`;
+-      const r = await scriptDialog(scriptName, 'Save Files', `<p class="script-message">The script wants to save ${esc(what)} (${size}).</p>`, [['cancel', 'Cancel'], ['puter', 'Save to Puter…'], ['download', 'Download']]);
++      const r = await scriptDialog(scriptName, 'Save Files', `<p class="script-message">The script wants to save ${esc(what)} (${size}).</p>`, [['cancel', 'Cancel'], ['puter', 'Save to ekoffice…'], ['download', 'Download']]);
+       if (!r) return false;
+       let blob: Blob, name: string;
+       if (files.length === 1) {
+@@ -144,7 +144,7 @@ export function scriptUI(e: Editor, scriptName: string, progress: (fraction: num
+         // The Puter picker never settles when dismissed, so it is not awaited.
+         const { cloudSaveAs } = await import('../files/cloud');
+         void cloudSaveAs(blob, name)
+-          .then((item) => e.message(`Saved ${item.name} to Puter`))
++          .then((item) => e.message(`Saved ${item.name} to ekoffice`))
+           .catch((error) => e.message(String(error instanceof Error ? error.message : error)));
+       } else {
+         const { download } = await import('../../persistence/puter');
+diff --git a/src/photo-studio/src/features/scripting/index.ts b/src/photo-studio/src/features/scripting/index.ts
+index 86e05d13..b33c8ead 100644
+--- a/src/photo-studio/src/features/scripting/index.ts
++++ b/src/photo-studio/src/features/scripting/index.ts
+@@ -52,7 +52,7 @@ export function installScripting(e: Editor) {
+   const selected = () => !!findScript(scriptSelection.id);
+   const cmd = (c: Omit<Command, 'recordable'> & { recordable?: boolean }) => registerCommand({ recordable: false, ...c });
+   cmd({ id: 'file.scripts-browse', label: 'Browse…', description: 'Run a script file from this device', ...lazyRun(manage, (m, e) => m.browse(e, 'device')) });
+-  cmd({ id: 'file.scripts-browse-cloud', label: 'Browse Puter…', description: 'Run a script file from Puter', ...lazyRun(manage, (m, e) => m.browse(e, 'puter')) });
++  cmd({ id: 'file.scripts-browse-cloud', label: 'Browse ekoffice…', description: 'Run a script file from ekoffice', ...lazyRun(manage, (m, e) => m.browse(e, 'puter')) });
+   cmd({ id: 'file.script-events', label: 'Script Events Manager…', description: 'Run scripts or actions when documents open, save, export or close', ...lazyRun(events, (m, e) => m.scriptEventsManager(e)) });
+   cmd({ id: 'file.statistics', label: 'Statistics…', description: 'Combine several images into one embedded object with a stack mode', ...lazyRun(statistics, (m, e) => m.statisticsDialog(e)) });
+   cmd({ id: 'file.lens-correction-batch', label: 'Lens Correction…', description: 'Correct many photos at once with automatic or custom settings', ...lazyRun(lensBatch, (m, e) => m.lensCorrectionBatch(e)) });
+diff --git a/src/photo-studio/src/features/scripting/lens-batch.ts b/src/photo-studio/src/features/scripting/lens-batch.ts
+index 25684816..08cd330e 100644
+--- a/src/photo-studio/src/features/scripting/lens-batch.ts
++++ b/src/photo-studio/src/features/scripting/lens-batch.ts
+@@ -71,7 +71,7 @@ export function lensCorrectionBatch(e: Editor): Promise<void> {
+   dialog.innerHTML = `<form method="dialog">
+     <h2>Lens Correction</h2>
+     <section class="processor-step"><h3><span>1</span>Images</h3>
+-      <div class="processor-buttons"><button type="button" data-act="local" title="Choose photos on this device">Add from this device…</button><button type="button" data-act="cloud" title="Choose photos on Puter">Add from Puter…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open" title="Use the documents open in Photo Studio">Add open documents</button>' : ''}<button type="button" data-act="clear" title="Remove every image from the list">Clear</button></div>
++      <div class="processor-buttons"><button type="button" data-act="local" title="Choose photos on this device">Add from this device…</button><button type="button" data-act="cloud" title="Choose photos in ekoffice">Add from ekoffice…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open" title="Use the documents open in Photo Studio">Add open documents</button>' : ''}<button type="button" data-act="clear" title="Remove every image from the list">Clear</button></div>
+       <ul class="processor-list" aria-label="Images to correct"></ul>
+     </section>
+     <section class="processor-step"><h3><span>2</span>Correction</h3>
+@@ -89,7 +89,7 @@ export function lensCorrectionBatch(e: Editor): Promise<void> {
+     <section class="processor-step"><h3><span>3</span>Save</h3>
+       <div class="processor-row"><label class="dialog-field">Format<select name="format" title="File type of the corrected photos">${formats.map((f) => `<option value="${f}">${formatInfo[f].label}</option>`).join('')}</select></label>
+       <label class="dialog-field">Quality<input type="number" name="quality" min="1" max="100" value="90" title="JPEG and WebP quality"></label></div>
+-      <label class="dialog-field">Destination<select name="dest" title="Where the corrected photos go"><option value="zip">Download as ZIP archive</option><option value="puter">Save to a Puter folder…</option></select></label>
++      <label class="dialog-field">Destination<select name="dest" title="Where the corrected photos go"><option value="zip">Download as ZIP archive</option><option value="puter">Save to an ekoffice folder…</option></select></label>
+     </section>
+     <p class="processor-status" aria-live="polite"></p>
+     <div class="dialog-actions"><button type="button" data-act="cancel">Cancel</button><button type="submit" class="primary" disabled>Correct</button></div>
+diff --git a/src/photo-studio/src/features/scripting/run.ts b/src/photo-studio/src/features/scripting/run.ts
+index 20507bee..5f47cd47 100644
+--- a/src/photo-studio/src/features/scripting/run.ts
++++ b/src/photo-studio/src/features/scripting/run.ts
+@@ -46,7 +46,7 @@ export async function confirmScript(name: string, opts: { offerInstall: boolean
+   const r = await modal({
+     title: 'Run Script?',
+     className: 'script-confirm',
+-    body: `<p>“${escapeXML(name)}” is a script: a small program that can change your open documents, create and close documents, and ask you to open or save files.</p><p class="muted">It runs separately from Photo Studio, without network access and without access to your Puter account or this site's storage. Run it only if you trust where it came from.</p>${opts.offerInstall ? '<label class="dialog-field checkbox-field">Add it to File → Scripts<input type="checkbox" name="install"></label>' : ''}`,
++    body: `<p>“${escapeXML(name)}” is a script: a small program that can change your open documents, create and close documents, and ask you to open or save files.</p><p class="muted">It runs separately from Photo Studio, without network access and without access to your account or this site's storage. Run it only if you trust where it came from.</p>${opts.offerInstall ? '<label class="dialog-field checkbox-field">Add it to File → Scripts<input type="checkbox" name="install"></label>' : ''}`,
+     submit: 'Run Script',
+   });
+   if (!r) return null;
+diff --git a/src/photo-studio/src/features/scripting/statistics.ts b/src/photo-studio/src/features/scripting/statistics.ts
+index 331012e5..1b82463e 100644
+--- a/src/photo-studio/src/features/scripting/statistics.ts
++++ b/src/photo-studio/src/features/scripting/statistics.ts
+@@ -24,7 +24,7 @@ export function statisticsDialog(e: Editor): Promise<void> {
+     <h2>Statistics</h2>
+     <p class="muted">Each pixel of the result is a statistic of the same pixel across the images. The images stay inside an embedded object, so the mode can be changed later from Layer → Embedded Objects → Stack Mode.</p>
+     <section class="processor-step"><h3><span>1</span>Images</h3>
+-      <div class="processor-buttons"><button type="button" data-act="local" title="Choose image files on this device">Add from this device…</button><button type="button" data-act="cloud" title="Choose image files on Puter">Add from Puter…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open" title="Use the documents open in Photo Studio">Add open documents</button>' : ''}<button type="button" data-act="clear" title="Remove every image from the list">Clear</button></div>
++      <div class="processor-buttons"><button type="button" data-act="local" title="Choose image files on this device">Add from this device…</button><button type="button" data-act="cloud" title="Choose image files in ekoffice">Add from ekoffice…</button>${e.sessions.some((s) => s.hasDocument) ? '<button type="button" data-act="open" title="Use the documents open in Photo Studio">Add open documents</button>' : ''}<button type="button" data-act="clear" title="Remove every image from the list">Clear</button></div>
+       <ul class="processor-list" aria-label="Images to combine"></ul>
+     </section>
+     <section class="processor-step"><h3><span>2</span>Combine</h3>
+diff --git a/src/photo-studio/src/features/type/find-spell.ts b/src/photo-studio/src/features/type/find-spell.ts
+index f595ddf6..c99a8fd4 100644
+--- a/src/photo-studio/src/features/type/find-spell.ts
++++ b/src/photo-studio/src/features/type/find-spell.ts
+@@ -182,7 +182,7 @@ function userWords(): string[] {
+ }
+ let checkerReady: Promise<SpellChecker> | undefined;
+ function checker(): Promise<SpellChecker> {
+-  checkerReady ??= englishChecker(`${import.meta.env.BASE_URL}dictionaries/en-US.txt.gz`).then((c) => {
++  checkerReady ??= englishChecker(`${import.meta.env.BASE_URL}dictionaries/en-US.txt`).then((c) => {
+     for (const w of userWords()) c.add(w);
+     return c;
+   });
+diff --git a/src/photo-studio/src/features/type/match-font.ts b/src/photo-studio/src/features/type/match-font.ts
+index a4b2233a..cb4a9a2d 100644
+--- a/src/photo-studio/src/features/type/match-font.ts
++++ b/src/photo-studio/src/features/type/match-font.ts
+@@ -108,7 +108,7 @@ export async function matchFontDialog(e: Editor) {
+     <button id="mf-find" type="button" ${box ? '' : 'disabled'}>Find Matches</button>
+     <p class="mf-status" id="mf-status" role="status" aria-live="polite"></p>
+     <div class="mf-results" role="radiogroup" aria-label="Matching fonts"></div>
+-    <div class="ai-notice mf-ai" role="note"><strong>Ask AI</strong><p>Sends the boxed area (at most 1024 px on its longer side) and the names of the listed fonts to Puter’s AI service, which picks the closest. This needs a Puter account and may use credits. Nothing is sent until you press Ask AI.</p></div>
++    <div class="ai-notice mf-ai" role="note"><strong>Ask AI</strong><p>Sends the boxed area (at most 1024 px on its longer side) and the names of the listed fonts to the AI chosen in ekoffice settings, which picks the closest. Nothing is sent until you press Ask AI.</p></div>
+     <button id="mf-ai" type="button" disabled>Ask AI</button>
+   </aside>
+ </div>
+diff --git a/src/photo-studio/src/imaging/ai/puter-ai.ts b/src/photo-studio/src/imaging/ai/puter-ai.ts
+index f90327e3..091eb8a3 100644
+--- a/src/photo-studio/src/imaging/ai/puter-ai.ts
++++ b/src/photo-studio/src/imaging/ai/puter-ai.ts
+@@ -69,7 +69,7 @@ const MAX_SIDE = 1024;
+ 
+ function api(): PuterAI {
+   const p = (globalThis as unknown as { puter?: PuterAI }).puter;
+-  if (!p?.ai?.txt2img) throw new AIError('unavailable', 'AI features need Puter. Check your connection and try again.');
++  if (!p?.ai?.txt2img) throw new AIError('unavailable', 'AI is not available here.');
+   return p;
+ }
+ 
+@@ -78,14 +78,14 @@ export function toAIError(e: unknown): AIError {
+   if (e instanceof AIError) return e;
+   const o = (e && typeof e === 'object' ? e : {}) as { code?: string; errorCode?: string; message?: string; error?: { message?: string; code?: string } };
+   const code = String(o.code ?? o.errorCode ?? o.error?.code ?? ''), msg = String(o.message ?? o.error?.message ?? (typeof e === 'string' ? e : ''));
+-  if (e instanceof DOMException && e.name === 'AbortError') return new AIError('cancelled', 'Cancelled.');
++  if ((e instanceof DOMException && e.name === 'AbortError') || (e as { cancelled?: boolean })?.cancelled) return new AIError('cancelled', 'Cancelled.');
+   if (code === 'moderation_flagged') return new AIError('moderation', 'The request was declined by the content filter. Try a different prompt.', false, e);
+-  if (code === 'insufficient_funds') return new AIError('funds', 'Your Puter balance is too low for this request.', false, e);
++  if (code === 'insufficient_funds') return new AIError('funds', 'The AI quota is used up.', false, e);
+   if (code === 'prompt_required') return new AIError('bad-request', 'Enter a prompt first.', false, e);
+   if (code === 'bad_request') return new AIError('bad-request', msg || 'The AI service rejected the request.', false, e);
+-  if (code === 'network_error' || code === 'request_timeout' || e instanceof TypeError) return new AIError('network', 'The AI service could not be reached. Try again.', true, e);
++  if (code === 'network_error' || code === 'request_timeout' || (e instanceof TypeError && /fetch|network/i.test(msg))) return new AIError('network', 'The AI service could not be reached. Try again.', true, e);
+   if (code.startsWith('upstream')) return new AIError('upstream', msg || 'The AI provider failed. Try again.', code === 'upstream_failed', e);
+-  return new AIError('unknown', msg || 'The AI request failed.', true, e);
++  return new AIError('unknown', msg || 'The AI request failed.', false, e);
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -212,7 +212,7 @@ async function generate(prompt: string, image: RGBA8, mask: Mask8, opts: AIImage
+   const sw = Math.max(1, Math.round(w * s)), sh = Math.max(1, Math.round(h * s));
+   const img = resample(image, sw, sh), msk = resample(maskImage(mask), sw, sh);
+   const [imgUri, maskUri] = await Promise.all([toDataUri(img), toDataUri(msk)]);
+-  const options: Record<string, unknown> = { ratio: { w: sw, h: sh }, test_mode: !!opts.testMode };
++  const options: Record<string, unknown> = { ratio: { w: sw, h: sh }, test_mode: !!opts.testMode, signal: opts.signal };
+   if (opts.quality) options.quality = opts.quality;
+   if (opts.provider) options.provider = opts.provider;
+   let text: string;
+@@ -419,8 +419,8 @@ export function requestSize(w: number, h: number, max = GENERATE_MAX_SIDE) {
+   const s = Math.min(1, max / Math.max(w, h));
+   return { w: Math.max(64, Math.round(w * s)), h: Math.max(64, Math.round(h * s)) };
+ }
+-function baseOptions(o: { model?: string; quality?: string; testMode?: boolean }, w: number, h: number) {
+-  const options: Record<string, unknown> = { ratio: { w, h }, test_mode: !!o.testMode };
++function baseOptions(o: { model?: string; quality?: string; testMode?: boolean; signal?: AbortSignal }, w: number, h: number) {
++  const options: Record<string, unknown> = { ratio: { w, h }, test_mode: !!o.testMode, signal: o.signal };
+   if (o.model) options.model = o.model;
+   if (o.quality) options.quality = o.quality;
+   return options;
+@@ -488,7 +488,7 @@ export async function editImage(img: RGBA8, instruction: string, opts: EditOptio
+ 
+ export type AIUpscaleOptions = { model?: string; testMode?: boolean; signal?: AbortSignal };
+ // Image-to-image model with the largest documented output tier.
+-export const UPSCALE_MODEL = 'gemini-3-pro-image';
++export const UPSCALE_MODEL = '';
+ export const UPSCALE_INPUT_MAX_SIDE = 2048;
+ 
+ /** Re-render an image at a larger size with a generative model. Returns the
+@@ -501,7 +501,7 @@ export async function aiUpscale(img: RGBA8, targetW: number, targetH: number, op
+   const sw = Math.max(1, Math.round(img.width * s)), sh = Math.max(1, Math.round(img.height * s));
+   const uri = await toDataUri(resample(img, sw, sh));
+   checkAbort(opts.signal);
+-  const options = baseOptions({ model: opts.model ?? UPSCALE_MODEL, quality: Math.max(targetW, targetH) > 2048 ? '4K' : '2K', testMode: opts.testMode }, targetW, targetH);
++  const options = baseOptions({ model: opts.model ?? UPSCALE_MODEL, quality: Math.max(targetW, targetH) > 2048 ? '4K' : '2K', testMode: opts.testMode, signal: opts.signal }, targetW, targetH);
+   options.input_image = uri;
+   const text =
+     'Reproduce this photo at a higher resolution. Keep it identical: the same composition, framing, colors, lighting, text and every object in the same place. ' +
+diff --git a/src/photo-studio/src/main.ts b/src/photo-studio/src/main.ts
+index 42d853a2..711c71d1 100644
+--- a/src/photo-studio/src/main.ts
++++ b/src/photo-studio/src/main.ts
+@@ -2,12 +2,28 @@ import './style.css';
+ import { Editor } from './editor';
+ import { emitAppEvent } from './app/app-events';
+ import { installLaunchOpen } from './features/files/launch';
++/** ekoffice: the window title follows the document, and closing the window asks about unsaved changes first. */
++function hostWindow(e: Editor) {
++  const p = (window as unknown as { puter?: { ui?: { setWindowTitle?: (t: string) => void; onWindowClose?: (f: () => void) => void }; exit?: () => void } }).puter;
++  let shown = '';
++  const title = () => {
++    const t = e.hasDocument ? e.session.fileName || e.doc.name : '';
++    if (t !== shown) p?.ui?.setWindowTitle?.((shown = t) || 'Editor foto');
++  };
++  e.onUpdate(title);
++  title();
++  p?.ui?.onWindowClose?.(async () => {
++    for (const s of [...e.sessions]) if (!(await e.closeSession(s))) return;
++    p.exit?.();
++  });
++}
+ const root = document.querySelector<HTMLElement>('#app')!;
+ const editor = new Editor(root);
+ if (import.meta.env.DEV) (window as unknown as { photoStudio: Editor }).photoStudio = editor;
+ void editor.start().then(() => {
+   void emitAppEvent('start');
+   installLaunchOpen(editor);
++  hostWindow(editor);
+ }, (error) => {
+   console.error(error);
+   editor.el('#engine-status').textContent = 'Graphics unavailable';
+diff --git a/src/photo-studio/src/model/preferences.ts b/src/photo-studio/src/model/preferences.ts
+index 8ec8ab2a..ee1e9ae8 100644
+--- a/src/photo-studio/src/model/preferences.ts
++++ b/src/photo-studio/src/model/preferences.ts
+@@ -286,7 +286,7 @@ export const SETTINGS: SettingDef[] = [
+   { page: 'files', section: 'Recent files', type: 'number', key: 'recentCount', label: 'Recent file list contains', default: 12, min: 0, max: 100, integer: true, unit: 'files' },
+   // ----- Export -----
+   { page: 'export', section: 'Quick export', type: 'choice', key: 'quickExportFormat', label: 'Quick export format', default: 'png', options: [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['gif', 'GIF'], ['tiff', 'TIFF'], ['svg', 'SVG']], help: 'File → Export → Quick Export uses this format.' },
+-  { page: 'export', section: 'Quick export', type: 'choice', key: 'quickExportLocation', label: 'Quick export location', default: 'download', options: [['download', 'Download to this device'], ['ask', 'Ask for a Puter folder each time'], ['beside', 'Beside the document in Puter'], ['assets', 'In an assets folder beside the document']], help: 'The assets folder is named after the document (“Photo-assets” for Photo.psd). Documents not yet saved to Puter download instead.', keywords: 'folder destination where' },
++  { page: 'export', section: 'Quick export', type: 'choice', key: 'quickExportLocation', label: 'Quick export location', default: 'download', options: [['download', 'Download to this device'], ['ask', 'Ask for an ekoffice folder each time'], ['beside', 'Beside the document in Puter'], ['assets', 'In an assets folder beside the document']], help: 'The assets folder is named after the document (“Photo-assets” for Photo.psd). Documents not yet saved to ekoffice download instead.', keywords: 'folder destination where' },
+   { page: 'export', section: 'Quick export', type: 'choice', key: 'quickExportSettings', label: 'Quick export settings', default: 'last', options: [['last', 'Same as my last Export As'], ['own', 'The settings below']], help: 'The last Export As settings include its size, quality and metadata choices.' },
+   { page: 'export', section: 'Quick export', type: 'number', key: 'quickExportQuality', label: 'JPEG and WebP quality', default: 90, min: 1, max: 100, integer: true, unit: '%', keywords: 'compression' },
+   { page: 'export', section: 'Quick export', type: 'boolean', key: 'quickExportTransparency', label: 'Keep transparency', default: true, help: 'PNG, WebP, GIF and TIFF keep transparent pixels; off fills them with white.', keywords: 'alpha matte background' },
+diff --git a/src/photo-studio/src/ui/actions.ts b/src/photo-studio/src/ui/actions.ts
+index 47d6b11e..6dfa1f16 100644
+--- a/src/photo-studio/src/ui/actions.ts
++++ b/src/photo-studio/src/ui/actions.ts
+@@ -248,7 +248,7 @@ export async function performAction(e: Editor, action: string): Promise<void> {
+         .then(() => {
+           e.saved = doc;
+           e.update();
+-          e.message('Saved to Puter');
++          e.message('Saved to ekoffice');
+         })
+         .catch((error) => e.message(String(error)));
+       break;
+@@ -331,7 +331,7 @@ export async function performAction(e: Editor, action: string): Promise<void> {
+       const p = puter();
+       if (!p.auth.isSignedIn()) {
+         await p.auth.signIn();
+-        e.message('Connected to Puter');
++        e.message('Connected to ekoffice');
+       } else {
+         const user = await p.auth.getUser();
+         if (canSignOut(p.env)) {
 diff --git a/src/presentation/src/assistant-panel.js b/src/presentation/src/assistant-panel.js
 index ae2fa0af..77a81b9a 100644
 --- a/src/presentation/src/assistant-panel.js
@@ -3043,6 +4180,1112 @@ index 425be4ca..48e63ca0 100644
    const FLAG_MS = 4000;
    /** Show where someone is: their sheet, with their selection. */
    const jumpTo = (person) => {
+diff --git a/src/video-studio/src/main.js b/src/video-studio/src/main.js
+index 2ab24d68..4b541a0d 100644
+--- a/src/video-studio/src/main.js
++++ b/src/video-studio/src/main.js
+@@ -9,12 +9,11 @@ import { h } from './lib/dom.js';
+ import { icon, appIcon } from './lib/icons.js';
+ import { applyTheme } from './ui/prefs.js';
+ import { Library } from './storage/library.js';
+-import { puterBackend, opfsBackend, opfsAvailable, memoryBackend } from './storage/backends.js';
++import { puterBackend } from './storage/backends.js';
+ import { Home } from './ui/home.js';
+ import { importProjectBundle } from './storage/bundle.js';
+ import { toast, confirmDialog } from './ui/dialog.js';
+ import { loadDsp } from './media/dsp.js';
+-import { parseReviewHash } from './review/protocol.js';
+ import { confirmLeave, finishUploads } from './ui/leave.js';
+ import { installLaunchOpen, isBundleName } from './ui/launch.js';
+ 
+@@ -61,6 +60,7 @@ function cantLoad(err, what) {
+ }
+ 
+ function showHome() {
++  puter.ui.setWindowTitle('Editor video');
+   navigation++;
+   view?.dispose?.();
+   if (/#(project|review)=/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
+@@ -149,6 +149,7 @@ async function openProjectNow(id, files, current) {
+     showHome();
+     return;
+   }
++  puter.ui.setWindowTitle(project.name);
+   history.replaceState(null, '', `#project=${encodeURIComponent(id)}`);
+   if (files?.length) {
+     const editor = view;
+@@ -235,59 +236,22 @@ async function openHandedOver(files, { dropped }) {
+   else showHome();
+ }
+ 
+-async function profilePicture() {
+-  try {
+-    return await puter.auth.getProfilePicture();
+-  } catch {
+-    return null;
+-  }
+-}
+-
+ async function startSignedIn(env) {
+   loading('Loading your projects...');
+-  let user = null;
+-  try {
+-    user = await puter.auth.getUser();
+-  } catch {
+-    /* the avatar falls back to an icon */
+-  }
+-  library = new Library(puterBackend(puter));
+-  account = {
+-    user,
+-    env,
+-    picture: await profilePicture(),
+-    onSignOut: env === 'app' ? null : async () => {
+-      if (!(await leavePage())) return;
+-      await puter.auth.signOut();
+-      location.hash = '';
+-      location.reload();
+-    },
+-    onSessionChange: sessionChanged,
+-  };
++  // ekoffice: projects and media are files on this device, so there is no second copy in a cache.
++  library = new Library(puterBackend(puter), { cache: null });
++  account = { user: null, env, picture: null };
+   watchWindowClose();
+   route();
+   installLaunchOpen(puter, openHandedOver);
+-  // Videos Puter saved for AI generations the page closed on are deleted a while after start (see cleanAiTemp).
+-  const started = library;
+-  setTimeout(() => {
+-    if (library === started) import('./media/ai-video.js').then((m) => m.cleanAiTemp(started.backend)).catch(() => {});
+-  }, 15_000);
+-}
+-
+-/**
+- * puter.js's <puter-user-menu> signed in or out by itself (its Sign out is
+- * normally taken over by onSignOut, see ui/user-menu.js). Either changes which
+- * library and account the app uses, so start over.
+- */
+-function sessionChanged(kind) {
+-  if (kind === 'signout') location.hash = '';
+-  location.reload();
+ }
+ 
+ /** Inside the Puter desktop: save (or ask) before the window closes, from any screen. */
+ function watchWindowClose() {
+   if (typeof puter === 'undefined' || puter.env !== 'app' || !puter.ui?.onWindowClose) return;
+   puter.ui.onWindowClose(async () => {
++    // ekoffice: closing the window would silently drop a running export
++    if (document.querySelector('.export-running')?.offsetParent && !(await confirmDialog({ title: 'Stop the export?', message: 'The video is still being made. Closing now discards it.', confirm: 'Stop and close', cancel: 'Keep exporting' }))) return;
+     if (await leavePage()) puter.exit();
+   });
+ }
+@@ -310,131 +274,23 @@ async function leavePage() {
+   return true;
+ }
+ 
+-function startLocal(env) {
+-  library = new Library(opfsAvailable() ? opfsBackend() : memoryBackend());
+-  account = {
+-    user: null,
+-    env,
+-    picture: null,
+-    onSignIn: typeof puter !== 'undefined' ? async () => {
+-      try {
+-        await puter.auth.signIn();
+-        location.reload();
+-      } catch {
+-        /* closed */
+-      }
+-    } : null,
+-    onSessionChange: sessionChanged,
+-  };
+-  watchWindowClose();
+-  route();
+-  if (typeof puter !== 'undefined') installLaunchOpen(puter, openHandedOver);
+-}
+-
+-/** A review link (#review=...): the focused review screen, for reviewers and the owner alike. */
+-function openReview(link) {
+-  return navigate((current) => openReviewNow(link, current));
+-}
+-
+-async function openReviewNow(link, current) {
+-  // A review link pasted over the editor: save first, and stay if the user wants to after a failed save.
+-  if (view?.prepareToLeave) {
+-    if (!(await view.prepareToLeave())) {
+-      if (!current()) return;
+-      history.replaceState(null, '', `#project=${encodeURIComponent(view.store.project.id)}`);
+-      return;
+-    }
+-    if (!current()) return;
+-    await view.saveCover?.();
+-    if (!current()) return;
+-    // An edit made while the cover was saved is saved as well.
+-    if (view.store?.dirty && !(await view.prepareToLeave())) {
+-      if (!current()) return;
+-      history.replaceState(null, '', `#project=${encodeURIComponent(view.store.project.id)}`);
+-      return;
+-    }
+-  }
+-  if (!current()) return;
+-  view?.dispose?.();
+-  view = null;
+-  loading('Opening review...');
+-  let ReviewPage;
+-  try {
+-    ({ ReviewPage } = await import('./ui/review/review-page.js'));
+-  } catch (err) {
+-    if (!current()) return;
+-    view = null;
+-    cantLoad(err, 'the review');
+-    showHome();
+-    return;
+-  }
+-  if (!current()) return;
+-  view = new ReviewPage(root, {
+-    puter: typeof puter !== 'undefined' ? puter : null,
+-    account,
+-    link,
+-    onHome: () => showHome(),
+-    // Signing in changes which library and account the app uses, so start over.
+-    onSignedIn: () => location.reload(),
+-  });
+-}
+-
+ function route() {
+-  let review = null;
++  const m = /#project=([^&]+)/.exec(location.hash);
++  if (!m) return showHome();
++  let id;
+   try {
+-    review = parseReviewHash(location.hash);
+-  } catch (err) {
+-    errorScreen('This review link does not work', err.message, null);
++    id = decodeURIComponent(m[1]);
++  } catch {
++    errorScreen('This project link does not work', 'The project address is incomplete or damaged. Open the project from your projects instead.', showHome, 'Back to projects');
+     return;
+   }
+-  const m = /#project=([^&]+)/.exec(location.hash);
+-  if (review) openReview(review);
+-  else if (m) {
+-    let id;
+-    try {
+-      id = decodeURIComponent(m[1]);
+-    } catch {
+-      errorScreen('This project link does not work', 'The project address is incomplete or damaged. Open the project from your projects instead.', showHome, 'Back to projects');
+-      return;
+-    }
+-    openProject(id);
+-  } else showHome();
++  openProject(id);
+ }
+ 
+ async function boot() {
+-  if (import.meta.env.DEV && new URLSearchParams(location.search).has('local')) {
+-    startLocal('web');
+-    return;
+-  }
+-  // Wait briefly for the deferred Puter.js script.
+-  for (let i = 0; i < 50 && typeof puter === 'undefined'; i++) await new Promise((r) => setTimeout(r, 100));
+-  if (typeof puter === 'undefined') {
+-    // Offline or blocked: still usable, saving in this browser.
+-    startLocal('web');
+-    return;
+-  }
+-  // In a browser tab the Puter desktop opened, the session is handed over a moment after load:
+-  // wait for it (briefly), so the app starts signed in and the file it was opened with can be read.
+-  if (typeof puter.openerLaunch_?.then === 'function') {
+-    await Promise.race([Promise.resolve(puter.openerLaunch_).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+-  }
+-  const env = puter.env;
+-  if (env === 'app' || puter.auth.isSignedIn()) startSignedIn(env);
+-  else startLocal(env);
++  startSignedIn('app');
+ }
+ 
+-// A review link pasted into an open tab only changes the hash.
+-window.addEventListener('hashchange', () => {
+-  if (!library) return;
+-  let link = null;
+-  try {
+-    link = parseReviewHash(location.hash);
+-  } catch {
+-    return;
+-  }
+-  if (link && (view?.link?.review !== link.review || link.token)) openReview(link);
+-});
+-
+ // Media still uploading (or waiting to be tried again) after leaving the editor: warn before the page closes.
+ window.addEventListener('beforeunload', (e) => {
+   if (leaving || !library?.unsavedMedia) return;
+@@ -448,25 +304,3 @@ window.addEventListener('unhandledrejection', (e) => {
+ 
+ if (typeof window !== 'undefined' && !window.__VIDEO_STUDIO_TEST__) boot();
+ 
+-// Development hook: drive the app from the console or browser automation.
+-//   await vs.importDev(['clip-a.mp4', 'music.mp3'], { add: true })
+-if (import.meta.env.DEV) {
+-  window.vs = {
+-    get view() {
+-      return view;
+-    },
+-    get ctx() {
+-      return view?.ctx;
+-    },
+-    // What signing out and closing the Puter window do before the page goes.
+-    leavePage: () => leavePage(),
+-    async importDev(names, { add = false } = {}) {
+-      const files = [];
+-      for (const n of names) {
+-        const blob = await (await fetch(`/.dev-media/${n}`)).blob();
+-        files.push(new File([blob], n, { type: blob.type }));
+-      }
+-      return view.ctx.actions.importFiles(files, { addToTimeline: add });
+-    },
+-  };
+-}
+diff --git a/src/video-studio/src/media/ai-agent.js b/src/video-studio/src/media/ai-agent.js
+index bb39e5c5..f48c78dc 100644
+--- a/src/video-studio/src/media/ai-agent.js
++++ b/src/video-studio/src/media/ai-agent.js
+@@ -49,7 +49,9 @@ const cutText = (text, max) => {
+   return s.length > max ? s.slice(0, max).replace(/[\uD800-\uDBFF]$/, '') : s;
+ };
+ 
+-export const SYSTEM_PROMPT = `You are the AI assistant built into Video Studio, a multi-track video editor in the browser. You help the user make and edit the video project open beside this chat: you generate video clips, pictures and voiceovers with Puter AI, and you edit the timeline with the editor's own tools.
++export const SYSTEM_PROMPT = `You are the AI assistant built into Video Studio, a multi-track video editor in the browser. You help the user make and edit the video project open beside this chat: you generate video clips, pictures and voiceovers with AI, and you edit the timeline with the editor's own tools.
++
++Always answer in the language the user writes in; the editor's own language is Indonesian.
+ 
+ How to work
+ - Each message comes with a short state of the project: settings, tracks and clips with their ids, the selection and the playhead. Use the ids exactly as given; never invent them. Call get_project after changes when you need the new ids, and list_media for the media library.
+@@ -62,7 +64,7 @@ How to work
+ Making media
+ - generate_video makes a clip from a description. Write a vivid, concrete prompt: subject, action, setting, camera movement, lighting, mood and style, in one or two sentences. Keep the look consistent across clips meant to go together (same characters, palette, time of day).
+ - To start a clip from a picture (image to video) pass first_frame: an attached picture's media id, an image clip, or a frame of a video clip. animate_image does this in place for an image clip. extend_clip continues a shot from its last frame. generate_transition bridges two base track clips with a shot that morphs from one into the other.
+-- Video costs the user Puter credits by its length and takes from half a minute to a few minutes per clip, so make only what was asked for: one clip unless more were requested, at the default length unless a length was asked for. Several clips are made one after another.
++- Video costs the user AI credits by its length and takes from half a minute to a few minutes per clip, so make only what was asked for: one clip unless more were requested, at the default length unless a length was asked for. Several clips are made one after another.
+ - generate_image makes a still (a backdrop, a title card, a picture to animate next); edit_image changes a picture as described. add_voiceover speaks a script.
+ - By default new clips go to the end of the base track. Use place=overlay for something over other clips, after_selected or playhead to insert, media to only add it to the library.
+ 
+diff --git a/src/video-studio/src/media/ai-chat.js b/src/video-studio/src/media/ai-chat.js
+index 8fba805c..695ed13a 100644
+--- a/src/video-studio/src/media/ai-chat.js
++++ b/src/video-studio/src/media/ai-chat.js
+@@ -40,7 +40,7 @@ export async function* aiChatStream(messages, { model, tools, maxTokens, signal
+         // A stream says nothing of why it ended; its closing token count is how a cut-off reply shows.
+         else if (part.type === 'usage') {
+           // Puter ends a reply the account's credits ran out during as if it reached the length limit.
+-          if (part.metadata?.usage_limited) throw Object.assign(new Error('Your Puter account ran out of AI credits, so the reply stopped.'), { code: 'insufficient_funds' });
++          if (part.metadata?.usage_limited) throw Object.assign(new Error('The AI ran out of credits, so the reply stopped.'), { code: 'insufficient_funds' });
+           if (reachedLimit(part.usage, maxTokens)) yield { type: 'cut' };
+         } else if (typeof part.text === 'string' && part.text) yield { type: 'text', text: part.text };
+       }
+@@ -149,8 +149,8 @@ export function friendlyAiError(error, { firstMessage = false } = {}) {
+   const code = String(error?.code || '');
+   if (tooLongForAi(error)) return firstMessage ? 'This message is too long for the AI. Shorten it.' : 'This chat has grown too long for the AI. Start a new chat to carry on.';
+   if (/rate.?limit|too many requests|\b429\b|overloaded|try again later/i.test(`${text} ${code}`)) return 'The AI service is busy. Wait a moment, then try again.';
+-  if (/insufficient.?(funds|credit|balance)|out of credit|quota|usage.?limit|allowance|billing|payment required|\b402\b/i.test(`${text} ${code}`)) return 'Your Puter AI allowance has run out for now.';
+-  if (/sign.?in|not signed|unauthori[sz]ed|\b401\b|auth(entication)? (required|failed)/i.test(`${text} ${code}`)) return 'Sign in to Puter to use the assistant.';
++  if (/insufficient.?(funds|credit|balance)|out of credit|quota|usage.?limit|allowance|billing|payment required|\b402\b/i.test(`${text} ${code}`)) return 'The AI quota has run out for now.';
++  if (/sign.?in|not signed|unauthori[sz]ed|\b401\b|auth(entication)? (required|failed)/i.test(`${text} ${code}`)) return 'Fill in an AI in ekoffice settings to use the assistant.';
+   if (/network|failed to fetch|offline|timed? ?out|took too long|deadline exceeded|context canceled|ECONN|connection/i.test(text)) return 'The AI service could not be reached. Check your connection.';
+-  return text ? `The AI service said: ${text.slice(0, 300)}` : 'The AI service did not answer.';
++  return text ? text.slice(0, 500) : 'The AI service did not answer.';
+ }
+diff --git a/src/video-studio/src/media/ai-tools.js b/src/video-studio/src/media/ai-tools.js
+index d9b54377..46e6c9dc 100644
+--- a/src/video-studio/src/media/ai-tools.js
++++ b/src/video-studio/src/media/ai-tools.js
+@@ -21,7 +21,7 @@
+  * shows it.
+  */
+ import { TOOLS as EDIT_TOOLS, CLIP_WORDS, secs, projectBrief } from './edit-assistant.js';
+-import { VIDEO_ASPECTS, VIDEO_PROMPT_MAX, modelForFrames, fitSeconds, estimateCents, formatCents } from './ai-video.js';
++import { VIDEO_ASPECTS, VIDEO_PROMPT_MAX, modelForFrames, fitSeconds } from './ai-video.js';
+ import { IMAGE_ASPECTS, IMAGE_STYLES } from './imagegen.js';
+ import { TTS_VOICES } from './tts.js';
+ 
+@@ -63,7 +63,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'generate_video',
+-    description: 'Make a new video clip with Puter AI from a description, optionally starting from a picture (image to video) and/or ending on one. Takes from about half a minute to a few minutes, and costs the user Puter credits by its length.',
++    description: 'Make a new video clip with AI from a description, optionally starting from a picture (image to video) and/or ending on one. Takes from about half a minute to a few minutes, and costs the user money by its length.',
+     parameters: obj({
+       prompt: { type: 'string', description: 'What happens in the clip: subject, action, setting, camera movement, lighting and mood. With a first frame, describe the motion from that picture.' },
+       seconds: SECONDS('Length (default 5; the model rounds to what it makes)'),
+@@ -78,7 +78,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'animate_image',
+-    description: 'Turn an image clip into a video clip that starts from its picture and moves as described, in its place on the timeline (keeping its position, look and effects). Costs Puter credits.',
++    description: 'Turn an image clip into a video clip that starts from its picture and moves as described, in its place on the timeline (keeping its position, look and effects). Costs the user money.',
+     parameters: obj({
+       clip: CLIP,
+       prompt: { type: 'string', description: 'The motion: what moves and how, camera movement, mood.' },
+@@ -88,7 +88,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'extend_clip',
+-    description: 'Make the shot go on: a new clip that starts from the last frame of a video or image clip and continues as described, put right after it. Costs Puter credits.',
++    description: 'Make the shot go on: a new clip that starts from the last frame of a video or image clip and continues as described, put right after it. Costs the user money.',
+     parameters: obj({
+       clip: CLIP,
+       prompt: { type: 'string', description: 'What happens next, continuing the shot.' },
+@@ -98,7 +98,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'generate_transition',
+-    description: 'Make a short AI shot that morphs from the last frame of a base track clip into the first frame of the clip after it, and put it between them. Costs Puter credits.',
++    description: 'Make a short AI shot that morphs from the last frame of a base track clip into the first frame of the clip after it, and put it between them. Costs the user money.',
+     parameters: obj({
+       after_clip: CLIP,
+       prompt: { type: 'string', description: 'How the first shot becomes the second (e.g. "the camera flies through the window into the next scene"). Optional.' },
+@@ -107,7 +107,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'generate_image',
+-    description: 'Make a picture with Puter AI and add it as an image clip (a backdrop, a title card, a still to animate later).',
++    description: 'Make a picture with AI and add it as an image clip (a backdrop, a title card, a still to animate later).',
+     parameters: obj({
+       prompt: { type: 'string', description: 'What the picture shows.' },
+       aspect: { type: 'string', enum: IMAGE_ASPECTS.map((a) => a.id), description: 'Shape (default: the project\'s)' },
+@@ -119,7 +119,7 @@ const MAKE_TOOLS = [
+   },
+   {
+     name: 'edit_image',
+-    description: 'Change a picture as described with Puter AI ("make it night", "remove the car", "add snow"). From an image clip it replaces that clip\'s picture (unless replace is false); from a video frame or media it makes a new image clip.',
++    description: 'Change a picture as described with AI ("make it night", "remove the car", "add snow"). From an image clip it replaces that clip\'s picture (unless replace is false); from a video frame or media it makes a new image clip.',
+     parameters: obj({
+       source: PICTURE('The picture to change'),
+       instruction: { type: 'string', description: 'The change to make.' },
+@@ -246,8 +246,8 @@ export function describeCall(name, args = {}, { videoModel = null, seconds } = {
+       const want = Number.isFinite(num(a.seconds)) ? num(a.seconds) : Number.isFinite(seconds) ? seconds : name === 'generate_transition' ? shortest : undefined;
+       const len = fitSeconds(model, want);
+       const bits = [`with ${model.label}${fallback ? ' (the chosen model can\'t start from a picture)' : ''}`, len ? `${len}s long` : 'at the length the model picks', a.aspect].filter(Boolean).join(', ');
+-      parts.push(`Made ${bits}. About ${formatCents(estimateCents(model, want))} in Puter credits.`);
+-    } else parts.push('Uses Puter credits.');
++      parts.push(`Made ${bits}. Video AI is paid: you are asked before it is used.`);
++    } else parts.push('Video AI is paid: you are asked before it is used.');
+     out.detail = parts.filter(Boolean).join(' ');
+   } else if (prompt) out.detail = `"${String(prompt).slice(0, 600)}"`;
+   else if (name === 'add_voiceover' && a.text) out.detail = `"${String(a.text).slice(0, 600)}"`;
+diff --git a/src/video-studio/src/media/ai-video.js b/src/video-studio/src/media/ai-video.js
+index 79b59fca..3ef7819d 100644
+--- a/src/video-studio/src/media/ai-video.js
++++ b/src/video-studio/src/media/ai-video.js
+@@ -29,110 +29,16 @@ export const VIDEO_PROMPT_MAX = 1500;
+  * The ids of the first three models offered (wan, seedance, veo) are kept,
+  * as settings remember them.
+  */
++const ekoVideo = () => (typeof puter !== 'undefined' && puter.ai?.videographers?.()) || [];
++const service = (id, label, hint, endFrame) => ({ id, label, hint, t2v: id, i2v: id, endFrame, seconds: { min: 2, max: 15 }, res: 720, centsPerSecond: 0 });
++// ekoffice: the choices are the AI services filled in under Pengaturan > AI.
+ export const VIDEO_MODELS = [
+-  {
+-    id: 'seedance25',
+-    label: 'Seedance 2.5',
+-    hint: 'Newest, up to 30 s, sound',
+-    t2v: 'dreamina-seedance-2-5-260628',
+-    i2v: 'dreamina-seedance-2-5-260628',
+-    endFrame: true,
+-    seconds: { min: 4, max: 30 },
+-    res: 1080,
+-    centsPerSecond: 23.2,
+-  },
+-  {
+-    id: 'veo31',
+-    label: 'Veo 3.1',
+-    hint: 'Top quality, sound',
+-    t2v: 'togetherai:google/veo-3.1',
+-    i2v: 'togetherai:google/veo-3.1',
+-    endFrame: true,
+-    seconds: [4, 6, 8],
+-    res: 1080,
+-    centsPerSecond: 60,
+-  },
+-  {
+-    id: 'seedance20',
+-    label: 'Seedance 2.0',
+-    hint: 'Up to 15 s, sound',
+-    t2v: 'dreamina-seedance-2-0-260128',
+-    i2v: 'dreamina-seedance-2-0-260128',
+-    endFrame: true,
+-    seconds: { min: 4, max: 15 },
+-    res: 1080,
+-    centsPerSecond: 15.2,
+-  },
+-  {
+-    id: 'happyhorse11',
+-    label: 'HappyHorse 1.1',
+-    hint: 'Starts from a picture',
+-    t2v: 'togetherai:alibaba/happyhorse-1.1-t2v',
+-    i2v: 'togetherai:alibaba/happyhorse-1.1-i2v',
+-    endFrame: false,
+-    seconds: null,
+-    res: 1080,
+-    centsPerSecond: 18,
+-  },
+-  {
+-    id: 'minimaxh3',
+-    label: 'MiniMax H3',
+-    hint: '2K, from words only',
+-    t2v: 'togetherai:minimaxai/minimax-h3',
+-    i2v: null,
+-    endFrame: false,
+-    seconds: null,
+-    res: 1080,
+-    centsPerSecond: 13.91,
+-  },
+-  {
+-    id: 'flux3',
+-    label: 'FLUX 3',
+-    hint: 'From words only',
+-    t2v: 'togetherai:black-forest-labs/flux-3',
+-    i2v: null,
+-    endFrame: false,
+-    seconds: null,
+-    res: 1080,
+-    centsPerSecond: 29,
+-  },
+-  {
+-    id: 'wan',
+-    label: 'Wan 2.7',
+-    hint: 'Cheapest, 2 to 15 s',
+-    t2v: 'togetherai:wan-ai/wan2.7-t2v',
+-    i2v: 'togetherai:wan-ai/wan2.7-i2v',
+-    endFrame: true,
+-    seconds: { min: 2, max: 15 },
+-    res: 1080,
+-    centsPerSecond: 2,
+-  },
+-  {
+-    id: 'seedance',
+-    label: 'Seedance 2.0 Mini',
+-    hint: 'Fast, low cost',
+-    t2v: 'dreamina-seedance-2-0-mini-260615',
+-    i2v: 'dreamina-seedance-2-0-mini-260615',
+-    endFrame: true,
+-    seconds: { min: 4, max: 15 },
+-    res: 720,
+-    centsPerSecond: 7.6,
+-  },
+-  {
+-    id: 'veo',
+-    label: 'Veo 3.1 Lite',
+-    hint: 'With sound, 4, 6 or 8 s',
+-    t2v: 'togetherai:google/veo-3.1-lite',
+-    i2v: 'togetherai:google/veo-3.1-lite',
+-    endFrame: true,
+-    seconds: [4, 6, 8],
+-    res: 720,
+-    centsPerSecond: 8,
+-  },
++  service('auto', 'Automatic', 'From ekoffice settings', true),
++  ...ekoVideo().map(([id, label]) => service(id, label, 'Paid', /^(openrouter|puter)$/.test(id))),
+ ];
+-export const DEFAULT_VIDEO_MODEL = 'seedance25';
++export const DEFAULT_VIDEO_MODEL = 'auto';
+ /** The model a clip that starts or ends on a picture is made with when the chosen one can't. */
+-export const FRAME_FALLBACK = 'seedance25';
++export const FRAME_FALLBACK = 'auto';
+ export const DEFAULT_SECONDS = 5;
+ 
+ /** Frame shapes, by their 720p size; models that take no size use their own. */
+@@ -184,7 +90,7 @@ export function modelSummary(id) {
+   const m = videoModel(id);
+   const len = !m.seconds ? 'length picked by the model' : Array.isArray(m.seconds) ? `${m.seconds.join(', ')} s` : `${m.seconds.min} to ${m.seconds.max} s`;
+   const frames = !m.i2v ? `words only, clips from a picture are made with ${videoModel(FRAME_FALLBACK).label}` : m.endFrame ? 'starts and ends on pictures' : 'starts from a picture';
+-  return `${m.label} (${len}; ${frames}; about ${formatCents(m.centsPerSecond)} a second)`;
++  return `${m.label} (${len}; ${frames}; paid)`;
+ }
+ 
+ /** "$1.16" for 116 cents, "23¢" under a dollar. */
+@@ -219,6 +125,7 @@ export function txt2vidOptions({ prompt, model = DEFAULT_VIDEO_MODEL, seconds, a
+   const neg = String(negativePrompt || '').trim().slice(0, 500);
+   if (neg) out.negative_prompt = neg;
+   if (outputPath) out.puter_output_path = outputPath;
++  out.aspect = aspect;
+   if (testMode) out.test_mode = true;
+   return out;
+ }
+@@ -228,11 +135,11 @@ export function videoErrorMessage(err) {
+   const code = String(err?.code || err?.error?.code || '');
+   const why = String(err?.errorCode || err?.error?.errorCode || '');
+   if (why === 'moderation_flagged' || code === 'moderation_flagged') return 'The request was declined by the content filter. Try a different description or picture.';
+-  if (code === 'insufficient_funds') return 'Your Puter balance is too low to make this video. A shorter clip may fit.';
++  if (code === 'insufficient_funds') return 'The AI balance is too low to make this video. A shorter clip may fit.';
+   if (code === 'upstream_timeout') return 'The video took too long to make. Try again, or ask for a shorter clip.';
+   if (code === 'upstream_failed') return 'The video service could not make this clip. Try again.';
+   if (code === 'prompt_required') return 'Describe the video first.';
+-  if (code === 'network_error' || code === 'request_timeout' || err instanceof TypeError) return 'The AI service could not be reached. Check your connection and try again.';
++  if (code === 'network_error' || code === 'request_timeout' || (err instanceof TypeError && /fetch|network/i.test(err.message))) return 'The AI service could not be reached. Check your connection and try again.';
+   return errorMessage(err, "Couldn't make the video. Try again.");
+ }
+ 
+@@ -323,10 +230,10 @@ export async function cleanAiTemp(backend, { now = Date.now(), maxAge = TEMP_MAX
+ }
+ 
+ const defaultTxt2vid = (options) => {
+-  if (typeof puter === 'undefined' || !puter.ai?.txt2vid) throw new Error('Video generation needs Puter.');
++  if (typeof puter === 'undefined' || !puter.ai?.txt2vid) throw new Error('AI is not available here.');
+   return puter.ai.txt2vid(options);
+ };
+-const defaultFs = () => (typeof puter !== 'undefined' ? puter.fs : null);
++const defaultFs = () => null;
+ 
+ /**
+  * Make a clip: { blob, prompt, options }. opts are txt2vidOptions' (with
+diff --git a/src/video-studio/src/media/imagegen.js b/src/video-studio/src/media/imagegen.js
+index e0c0ebfa..ddff2860 100644
+--- a/src/video-studio/src/media/imagegen.js
++++ b/src/video-studio/src/media/imagegen.js
+@@ -46,11 +46,8 @@ export function aspectForSize(width, height) {
+  * no model and lets Puter choose (GPT Image 2). options go with each request.
+  */
+ export const IMAGE_MODELS = [
+-  { id: 'default', label: 'GPT Image 2', hint: "Puter's default", model: null },
+-  { id: 'gpt-image-2.5', label: 'GPT Image 2.5', hint: 'Newest from OpenAI', model: 'gpt-image-2.5-sunburst', options: { quality: 'medium' } },
+-  { id: 'gemini-3-pro', label: 'Gemini 3 Pro Image', hint: 'Detailed, good with text', model: 'gemini-3-pro-image' },
+-  { id: 'nano-banana-2.1', label: 'Nano Banana 2.1', hint: 'Fast, strong at edits', model: 'gemini-nano-banana-2.1' },
+-  { id: 'seedream-5-pro', label: 'Seedream 5.0 Pro', hint: 'ByteDance, photoreal', model: 'dola-seedream-5-0-pro-260628' },
++  { id: 'default', label: 'Automatic', hint: 'Free first', model: null },
++  ...((typeof puter !== 'undefined' && puter.ai?.painters?.()) || []).map(([id, label]) => ({ id, label, hint: '', model: id })),
+ ];
+ export const DEFAULT_IMAGE_MODEL = 'default';
+ export const imageModel = (id) => IMAGE_MODELS.find((m) => m.id === id) || IMAGE_MODELS[0];
+@@ -71,8 +68,8 @@ export function txt2imgOptions(aspectId, { testMode = false, model = DEFAULT_IMA
+ export function imageErrorMessage(err) {
+   const code = String(err?.code || err?.error?.code || '');
+   if (code === 'moderation_flagged') return 'The request was declined by the content filter. Try a different description.';
+-  if (code === 'insufficient_funds') return 'Your Puter balance is too low to create a picture.';
+-  if (code === 'network_error' || code === 'request_timeout' || err instanceof TypeError) return 'The AI service could not be reached. Check your connection and try again.';
++  if (code === 'insufficient_funds') return 'The AI balance is too low to create a picture.';
++  if (code === 'network_error' || code === 'request_timeout' || (err instanceof TypeError && /fetch|network/i.test(err.message))) return 'The AI service could not be reached. Check your connection and try again.';
+   return errorMessage(err, "Couldn't create the picture. Try again.");
+ }
+ 
+@@ -145,7 +142,7 @@ export async function cropToAspect(blob, w, h) {
+ export async function generateImage(text, { aspect = '16:9', style = 'none', model = DEFAULT_IMAGE_MODEL, testMode = false } = {}) {
+   const prompt = buildPrompt(text, style);
+   if (!prompt) throw new Error('Describe the picture first.');
+-  if (typeof puter === 'undefined' || !puter.ai?.txt2img) throw new Error('Picture generation needs Puter.');
++  if (typeof puter === 'undefined' || !puter.ai?.txt2img) throw new Error('AI is not available here.');
+   let result;
+   try {
+     result = await puter.ai.txt2img(prompt, txt2imgOptions(aspect, { testMode, model }));
+diff --git a/src/video-studio/src/media/restyle.js b/src/video-studio/src/media/restyle.js
+index 0882c5fa..e04da97f 100644
+--- a/src/video-studio/src/media/restyle.js
++++ b/src/video-studio/src/media/restyle.js
+@@ -47,7 +47,7 @@ export async function blobToDataUri(blob) {
+ }
+ 
+ const defaultTxt2img = (prompt, options) => {
+-  if (typeof puter === 'undefined' || !puter.ai?.txt2img) throw new Error('Restyling needs Puter.');
++  if (typeof puter === 'undefined' || !puter.ai?.txt2img) throw new Error('AI is not available here.');
+   return puter.ai.txt2img(prompt, options);
+ };
+ 
+diff --git a/src/video-studio/src/media/transcribe.js b/src/video-studio/src/media/transcribe.js
+index c7950af1..b3e916cd 100644
+--- a/src/video-studio/src/media/transcribe.js
++++ b/src/video-studio/src/media/transcribe.js
+@@ -46,7 +46,7 @@ export const CAPTION_POSITIONS = { bottom: 0.34, center: 0, top: -0.34 };
+ /** Speech services work best around this rate, and it keeps uploads small. */
+ export const STT_RATE = 16000;
+ /** Longer mixes are sent in pieces of at most this many seconds. */
+-export const CHUNK_SECONDS = 600;
++export const CHUNK_SECONDS = 180;
+ 
+ // ---- Words to captions ----------------------------------------------------
+ 
+@@ -558,36 +558,21 @@ export async function transcribePiece(samples, sampleRate, { language = 'auto',
+   if (signal?.aborted) throw abortError();
+   const file = new File([encodeWav([samples], sampleRate)], 'captions.wav', { type: 'audio/wav' });
+   const lang = language && language !== 'auto' ? language : null;
+-  let firstError = null;
+   try {
+-    const opts = { file, provider: 'xai' };
+-    if (lang) Object.assign(opts, { language: lang, format: true });
++    const opts = { file, signal };
++    if (lang) opts.language = lang;
+     if (testMode) opts.test_mode = true;
+     const res = await puter.ai.speech2txt(opts);
+     if (signal?.aborted) throw abortError();
+     const words = normalizeWords(res);
+     if (words.length) return words;
+-    const text = typeof res === 'string' ? res : res?.text;
+-    return text ? distributeText(text, regionsOrAll(samples, sampleRate)) : [];
+-  } catch (err) {
+-    if (signal?.aborted) throw abortError();
+-    if (err?.name === 'AbortError') throw err;
+-    firstError = err;
+-  }
+-  try {
+-    const opts = {};
+-    if (lang) opts.language = lang;
+-    const res = testMode ? await puter.ai.speech2txt(file, true) : await puter.ai.speech2txt(file, opts);
+-    if (signal?.aborted) throw abortError();
+-    const words = normalizeWords(res);
+-    if (words.length) return words;
+     if (Array.isArray(res?.segments) && res.segments.length) return segmentsToWords(res.segments);
+     const text = typeof res === 'string' ? res : res?.text;
+     return text ? distributeText(text, regionsOrAll(samples, sampleRate)) : [];
+   } catch (err) {
+     if (signal?.aborted) throw abortError();
+     if (err?.name === 'AbortError') throw err;
+-    throw new Error(errorMessage(err, errorMessage(firstError, "Couldn't transcribe the audio.")));
++    throw new Error(errorMessage(err, "Couldn't transcribe the audio."));
+   }
+ }
+ 
+diff --git a/src/video-studio/src/media/tts.js b/src/video-studio/src/media/tts.js
+index 2e061ea0..5e96b949 100644
+--- a/src/video-studio/src/media/tts.js
++++ b/src/video-studio/src/media/tts.js
+@@ -7,15 +7,9 @@ import { errorMessage } from './transcribe.js';
+ 
+ export const TTS_MAX = 3000;
+ 
+-export const TTS_VOICES = [
+-  { id: 'polly', label: 'Joanna', hint: 'Standard', options: { provider: 'aws-polly', voice: 'Joanna', engine: 'neural' } },
+-  ...['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer'].map((v) => ({
+-    id: `openai-${v}`,
+-    label: v[0].toUpperCase() + v.slice(1),
+-    hint: 'Natural',
+-    options: { provider: 'openai', voice: v },
+-  })),
+-];
++// ekoffice: names for a voice; each AI service uses its own closest one (assets/js/ai-media.js).
++export const TTS_VOICES = [['sari', 'Sari', 'Woman, clear'], ['dewi', 'Dewi', 'Woman, warm'], ['putri', 'Putri', 'Woman, young'], ['intan', 'Intan', 'Woman, bright'], ['budi', 'Budi', 'Man, deep'], ['bagas', 'Bagas', 'Man, cheerful'], ['arif', 'Arif', 'Man, firm'], ['dimas', 'Dimas', 'Man, lively']]
++  .map(([id, label, hint]) => ({ id, label, hint, options: { suara: id } }));
+ 
+ /** Puter AI is present and the user is signed in (the project lives in Puter). */
+ export function aiAvailable(ctx) {
+@@ -38,7 +32,7 @@ export async function synthesize(text, voiceId, { testMode = false, signal } = {
+   if (cache.has(key)) return cache.get(key);
+   let audio;
+   try {
+-    audio = await puter.ai.txt2speech(t, { ...voice.options, ...(testMode ? { test_mode: true } : {}) });
++    audio = await puter.ai.txt2speech(t, { ...voice.options, signal, ...(testMode ? { test_mode: true } : {}) });
+   } catch (err) {
+     checkSpeech(signal);
+     throw new Error(errorMessage(err, "Couldn't create the speech."));
+diff --git a/src/video-studio/src/storage/bundle.js b/src/video-studio/src/storage/bundle.js
+index 66809514..0d2da792 100644
+--- a/src/video-studio/src/storage/bundle.js
++++ b/src/video-studio/src/storage/bundle.js
+@@ -22,8 +22,8 @@ import { zipBlobs, readZip } from './zip.js';
+ 
+ export const BUNDLE_FORMAT = 'video-studio-bundle';
+ export const BUNDLE_VERSION = 1;
+-export const BUNDLE_SUFFIX = '.video-studio.zip';
+-export const BUNDLE_ACCEPT = '.zip,application/zip,application/x-zip-compressed';
++export const BUNDLE_SUFFIX = '.video';
++export const BUNDLE_ACCEPT = '.video,.zip,application/zip,application/x-zip-compressed';
+ 
+ const mediaName = (a) => `media/${a.hash}${a.ext ? `.${a.ext}` : ''}`;
+ const lutPath = (id) => `luts/${id}.cube`;
+diff --git a/src/video-studio/src/ui/ai-panel.js b/src/video-studio/src/ui/ai-panel.js
+index 59e3cb34..5fdd8100 100644
+--- a/src/video-studio/src/ui/ai-panel.js
++++ b/src/video-studio/src/ui/ai-panel.js
+@@ -166,7 +166,7 @@ export function createAiPanel(ctx, { chat = null, services = {}, readFile = read
+       if (agent.busy) stop();
+       else submit();
+     },
+-  }, inputWrap, h('p.ai-disclaimer', 'The assistant can make mistakes. Generated video uses Puter credits.'));
++  }, inputWrap, h('p.ai-disclaimer', 'The assistant can make mistakes. Generated video is paid; you are asked first.'));
+   const body = h('div.ai-body', log, signedOut, form);
+ 
+   const resizer = h('div.ai-resize', { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize the assistant', tabindex: '0', 'aria-valuemin': MIN_WIDTH });
+diff --git a/src/video-studio/src/ui/ai-tool-runner.js b/src/video-studio/src/ui/ai-tool-runner.js
+index c391c261..2560a9de 100644
+--- a/src/video-studio/src/ui/ai-tool-runner.js
++++ b/src/video-studio/src/ui/ai-tool-runner.js
+@@ -165,7 +165,7 @@ export function createAiToolRunner(ctx, services = {}) {
+     synthesize: (text, voice, opts) => synthesize(text, voice, opts),
+     picture: (clip, time) => clipPicture(ctx, clip, time),
+     frame: (time) => framePicture(ctx, time),
+-    videoModel: () => 'seedance25',
++    videoModel: () => 'auto',
+     imageModel: () => 'default',
+     testMode: () => false,
+     ...services,
+diff --git a/src/video-studio/src/ui/commands.js b/src/video-studio/src/ui/commands.js
+index ef384dac..6982861f 100644
+--- a/src/video-studio/src/ui/commands.js
++++ b/src/video-studio/src/ui/commands.js
+@@ -154,8 +154,6 @@ export function createCommands(ctx) {
+     { id: 'nextTimeline', label: 'Next timeline', group: 'File', keys: [], run: () => stepTimeline(1), enabled: () => (ctx.timelines?.list().length || 0) > 1 },
+     { id: 'export', label: 'Export', group: 'File', keys: ['Mod+E'], run: () => ctx.openExport?.(), typing: 'fields' },
+     { id: 'scriptToVideo', label: 'Script to video', group: 'File', keys: [], run: () => ctx.openScriptVideo?.() },
+-    { id: 'shareReview', label: 'Share for review', group: 'File', keys: [], run: () => ctx.openShareReview?.() },
+-    { id: 'reviewComments', label: 'Show review comments', group: 'File', keys: [], run: () => ctx.review?.toggle() },
+     { id: 'save', label: 'Save now', group: 'File', keys: ['Mod+S'], run: () => ctx.saveNow?.(), typing: 'anywhere' },
+ 
+     { id: 'preferences', label: 'Preferences', group: 'File', keys: ['Mod+Comma'], run: () => ctx.openPreferences?.(), typing: 'fields' },
+diff --git a/src/video-studio/src/ui/dub-dialog.js b/src/video-studio/src/ui/dub-dialog.js
+index 867f27fa..36107b32 100644
+--- a/src/video-studio/src/ui/dub-dialog.js
++++ b/src/video-studio/src/ui/dub-dialog.js
+@@ -81,7 +81,7 @@ export function openDubDialog(ctx, { translate = translateLines, speak = synthes
+   const saved = prefs().dub || {};
+   const opts = {
+     to: saved.to || 'es',
+-    voice: TTS_VOICES.some((v) => v.id === saved.voice) ? saved.voice : 'openai-nova',
++    voice: TTS_VOICES.some((v) => v.id === saved.voice) ? saved.voice : 'sari',
+     original: saved.original in ORIGINAL_LEVELS ? saved.original : 'lower',
+     captions: Boolean(saved.captions),
+   };
+diff --git a/src/video-studio/src/ui/editor.js b/src/video-studio/src/ui/editor.js
+index 3e0c96d7..8fd051a2 100644
+--- a/src/video-studio/src/ui/editor.js
++++ b/src/video-studio/src/ui/editor.js
+@@ -29,7 +29,6 @@ import { openDialog, toast, installTooltips, setTooltipShortcuts } from './dialo
+ import { confirmLeave, finishUploads } from './leave.js';
+ import { openShortcutsDialog } from './shortcuts-dialog.js';
+ import { createHistoryPanel } from './history-panel.js';
+-import { createReviewPanel } from './review/review-panel.js';
+ import { createAiPanel } from './ai-panel.js';
+ import { openPreferences, pref, onPrefsChange } from './preferences-dialog.js';
+ import { prefs, setPref, onThemeChange } from './prefs.js';
+@@ -123,10 +122,6 @@ export class Editor {
+       },
+       openCrop: (id) => import('./crop-dialog.js').then((m) => m.openCropDialog(ctx, id)),
+       openTracking: (id) => import('./tracking-dialog.js').then((m) => m.openTrackingDialog(ctx, id)),
+-      openShareReview: () => {
+-        while (store.nest?.length) store.closeCompound();
+-        return import('./review/share-dialog.js').then((m) => m.openShareDialog(ctx));
+-      },
+       exportStill: () => this.exportStill(),
+       snapshotToMedia: () => this.exportStill({ toMedia: true }),
+       saveNow: async () => {
+@@ -181,8 +176,6 @@ export class Editor {
+     );
+     ctx.history = createHistoryPanel(ctx);
+     this.el.append(ctx.history.el);
+-    ctx.review = createReviewPanel(ctx);
+-    this.el.append(ctx.review.el);
+     ctx.mobile = createMobileChrome(ctx, this.el);
+     // Development builds make free sample clips with ?aitest (Puter's test mode).
+     ctx.aiTestMode = Boolean(import.meta.env?.DEV && new URLSearchParams(location.search).has('aitest'));
+@@ -416,8 +409,7 @@ export class Editor {
+       body: h('div.about',
+         h('div.about-logo', appIcon(64)),
+         h('p', 'A multi-track video editor that runs in your browser. Decoding and encoding use your device\'s hardware through WebCodecs, the preview is drawn with WebGL2, and audio math runs in WebAssembly.'),
+-        h('p', 'Projects and media are saved as files in your Puter cloud.'),
+-        h('p', h('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Powered by Puter')),
++        h('p', 'Projects and media are saved on this device.'),
+       ),
+     });
+   }
+diff --git a/src/video-studio/src/ui/export-dialog.js b/src/video-studio/src/ui/export-dialog.js
+index 395ebc16..1fb8a728 100644
+--- a/src/video-studio/src/ui/export-dialog.js
++++ b/src/video-studio/src/ui/export-dialog.js
+@@ -190,7 +190,7 @@ export function openExportDialog(ctx) {
+   const nameRow = h('div.export-row', h('label.export-label', { for: nameId }, 'File name'), nameInput);
+ 
+   const destOptions = [{ value: 'device', label: 'This device', icon: 'saveLocal' }];
+-  if (signedIn(ctx)) destOptions.push({ value: 'puter', label: 'Puter', icon: 'cloud' });
++  if (signedIn(ctx)) destOptions.push({ value: 'puter', label: 'ekoffice', icon: 'drive' });
+   const destGroup = h('div.segmented.export-dest', { role: 'radiogroup', 'aria-labelledby': `${nameId}-dest` });
+   const destButtons = destOptions.map((o) => {
+     const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(s.destination === o.value), tabindex: s.destination === o.value ? '0' : '-1' }, icon(o.icon, 15), o.label);
+@@ -391,7 +391,7 @@ export function openExportDialog(ctx) {
+     else audioHint.textContent = s.video ? 'Also saves the sound as a separate file.' : 'Audio only: exports just the sound.';
+     const wavTooLong = s.audio && s.audioFormat === 'wav' && duration > WAV_MAX_US;
+     if (wavTooLong) audioHint.replaceChildren(icon('alert', 14), WAV_TOO_LONG);
+-    destHint.textContent = s.destination === 'puter' ? 'Saved to the Videos folder in your Puter account.' : 'Downloaded by your browser.';
++    destHint.textContent = s.destination === 'puter' ? 'Saved to the Video folder in ekoffice.' : 'Downloaded by your browser.';
+     const gifW = Math.min(s.gifWidth, projW);
+     const gifFrames = Math.ceil((duration / US) * s.gifFps);
+     // GIFs land around half a byte per pixel per frame for video content.
+@@ -568,29 +568,28 @@ export function openExportDialog(ctx) {
+   }
+ 
+   async function saveToVideos(r, statusEl) {
+-    statusEl.textContent = 'Saving to Puter...';
++    statusEl.textContent = 'Saving...';
+     try {
+-      const user = ctx.account?.user || (await puter.auth.getUser());
+-      const item = await puter.fs.write(`/${user.username}/Videos/${r.fileName}`, r.blob, { dedupeName: true, createMissingParents: true, overwrite: false });
+-      statusEl.textContent = `Saved to ${item?.path || `Videos/${r.fileName}`}`;
+-      announce(`Saved ${r.fileName} to Puter`);
++      const item = await puter.fs.write(`/Video/${r.fileName}`, r.blob, { dedupeName: true, createMissingParents: true, overwrite: false });
++      statusEl.textContent = `Saved to ${item?.path || `Video/${r.fileName}`}`;
++      announce(`Saved ${r.fileName}`);
+     } catch (err) {
+-      statusEl.textContent = 'Could not save to Puter.';
+-      toast(`Could not save to Puter: ${err?.message || err}`, { kind: 'error' });
++      statusEl.textContent = 'Could not save.';
++      toast(`Could not save: ${err?.message || err}`, { kind: 'error' });
+     }
+   }
+ 
+   async function saveWithPicker(r, statusEl) {
+     if (!puter.ui?.showSaveFilePicker) return saveToVideos(r, statusEl);
+-    statusEl.textContent = 'Choose where to save it in Puter.';
++    statusEl.textContent = 'Choose where to save it in ekoffice.';
+     try {
+       // The picker never resolves when dismissed, so the status just stays as a prompt.
+       const item = await puter.ui.showSaveFilePicker(r.blob, r.fileName);
+-      statusEl.textContent = `Saved to ${item?.path || item?.name || 'Puter'}`;
+-      announce(`Saved ${r.fileName} to Puter`);
++      statusEl.textContent = `Saved to ${item?.path || item?.name || r.fileName}`;
++      announce(`Saved ${r.fileName}`);
+     } catch (err) {
+-      statusEl.textContent = 'Could not save to Puter.';
+-      toast(`Could not save to Puter: ${err?.message || err}`, { kind: 'error' });
++      statusEl.textContent = 'Could not save.';
++      toast(`Could not save: ${err?.message || err}`, { kind: 'error' });
+     }
+   }
+ 
+@@ -604,7 +603,7 @@ export function openExportDialog(ctx) {
+       // Several files each have these buttons: their spoken names say which file.
+       const dl = h('button.btn', { type: 'button', 'aria-label': `Download ${r.fileName}` }, icon('download', 16), 'Download');
+       dl.addEventListener('click', () => download(r));
+-      const save = cloud ? h('button.btn', { type: 'button', 'aria-label': `Save ${r.fileName} to Puter` }, icon('cloud', 16), 'Save to Puter') : null;
++      const save = cloud ? h('button.btn', { type: 'button', 'aria-label': `Save ${r.fileName}` }, icon('drive', 16), 'Save to ekoffice') : null;
+       save?.addEventListener('click', () => saveWithPicker(r, status));
+       const meta = r.kind === 'video' || r.kind === 'gif'
+         ? `${r.width} x ${r.height}, ${clock(r.duration)}, ${formatBytes(r.blob.size)}`
+diff --git a/src/video-studio/src/ui/home.js b/src/video-studio/src/ui/home.js
+index 5ca5c7b9..284f6f88 100644
+--- a/src/video-studio/src/ui/home.js
++++ b/src/video-studio/src/ui/home.js
+@@ -199,19 +199,18 @@ export class Home {
+     this.usageEl = h('p.storage-usage');
+     const backend = this.library.backend.kind;
+     const where = backend === 'puter'
+-      ? [icon('cloudCheck', 16), 'Saved to your Puter cloud']
++      ? [icon('drive', 16), 'Saved on this device']
+       : backend === 'local'
+         ? [icon('drive', 16), 'Saved in this browser only']
+         : [icon('alert', 16), 'Not saved: temporary storage'];
+-    const user = this.account?.user;
+-    const signIn = !user && this.account?.onSignIn
++    const signIn = this.account?.onSignIn
+       ? h('button.btn.small.primary.block', { type: 'button', onclick: () => this.account.onSignIn() }, icon('cloud', 14), 'Sign in to save to Puter')
+       : null;
+     // Where puter.js has <puter-user-menu>, it holds the account at the top of the page, after Settings
+     // for the theme; the sidebar's account row stands down.
+     const sdkMenu = userMenu(this.account || {});
+     const accountBar = sdkMenu ? h('div.home-account', settingsButton(themeMenuItems), sdkMenu) : null;
+-    const accountRow = sdkMenu ? null : h('div.side-account', accountButton(this.account || {}), h('span.side-user', user?.username || 'Guest'));
++    const accountRow = null;
+     const storage = h('div.side-storage', h('p.storage-where', ...where), this.usageEl, signIn);
+     this.side = h('aside.home-side',
+       h('div.side-brand', appIcon(26), h('span.brand-name', 'Video Studio')),
+@@ -224,7 +223,6 @@ export class Home {
+     this.mobileStorage = h('div.home-mobile-storage', h('p.storage-where', ...where.map((n) => (typeof n === 'string' ? n : n.cloneNode(true)))), h('p.storage-usage'));
+     this.content = h('div.home-content');
+     this.mainEl = h('main#main.home-main', { tabindex: '-1' }, this.content, this.mobileStorage,
+-      h('footer.home-footer', h('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Powered by Puter')),
+       this.importInput, this.bundleInput);
+     this.dropHint = h('div.home-drop', { 'aria-hidden': 'true' }, h('div.home-drop-box', icon('import', 28), h('strong', 'Drop to start'), h('span', 'Media opens in a new project. Project files are added to your projects.')));
+     const page = h('div.home', this.side, accountBar, this.mainEl, this.dropHint);
+@@ -704,7 +702,7 @@ export class Home {
+     }
+     const status = h('p.dialog-text', { role: 'status' }, `${fileName} (${formatSize(blob.size)})`);
+     const dl = h('button.btn', { type: 'button' }, icon('download', 16), 'Download');
+-    const save = h('button.btn.primary', { type: 'button' }, icon('cloud', 16), 'Save to Puter');
++    const save = h('button.btn.primary', { type: 'button' }, icon('drive', 16), 'Save to ekoffice');
+     const d = openDialog({ title: 'Project file ready', body: status, actions: [dl, save], className: 'small' });
+     dl.addEventListener('click', () => {
+       downloadBlob(blob, fileName);
+@@ -720,13 +718,12 @@ export class Home {
+         let item;
+         if (puter.ui?.showSaveFilePicker) item = await puter.ui.showSaveFilePicker(blob, fileName);
+         else {
+-          const user = this.account?.user || (await puter.auth.getUser());
+-          item = await puter.fs.write(`/${user.username}/Documents/${fileName}`, blob, { dedupeName: true, createMissingParents: true, overwrite: false });
++          item = await puter.fs.write(`/Video/${fileName}`, blob, { dedupeName: true, createMissingParents: true, overwrite: false });
+         }
+-        toast(`Saved to ${item?.path || item?.name || 'Puter'}`, { kind: 'success' });
++        toast(`Saved as ${item?.name || fileName}`, { kind: 'success' });
+         d.close();
+       } catch (err) {
+-        toast(`Could not save to Puter: ${err?.message || err}`, { kind: 'error' });
++        toast(`Could not save: ${err?.message || err}`, { kind: 'error' });
+         save.disabled = false;
+       } finally {
+         window.removeEventListener('focus', back);
+@@ -783,7 +780,7 @@ export class Home {
+       depth = 0;
+       page.classList.remove('dropping');
+       const files = [...e.dataTransfer.files];
+-      const bundles = files.filter((f) => /\.zip$/i.test(f.name));
++      const bundles = files.filter((f) => /\.(zip|video)$/i.test(f.name));
+       const media = files.filter((f) => !bundles.includes(f));
+       // Both at once: the project files are added, then the media opens in a new project.
+       if (bundles.length) await this.importBundles(bundles);
+diff --git a/src/video-studio/src/ui/launch.js b/src/video-studio/src/ui/launch.js
+index b210027e..9184c446 100644
+--- a/src/video-studio/src/ui/launch.js
++++ b/src/video-studio/src/ui/launch.js
+@@ -10,7 +10,7 @@ import { toast } from './dialog.js';
+ import { guessKind } from '../media/media-types.js';
+ 
+ /** Project files exported from Home (see storage/bundle.js). */
+-export const isBundleName = (name) => /\.zip$/i.test(name || '');
++export const isBundleName = (name) => /\.(zip|video)$/i.test(name || '');
+ 
+ const isDir = (it) => Boolean(it.is_dir || it.isDir || it.isDirectory || it.fsentry_is_dir);
+ const baseName = (path) => String(path || '').replace(/\/+$/, '').split('/').pop() || '';
+@@ -48,7 +48,7 @@ export async function readDriveItems(puter, given) {
+       failed.push(name);
+     }
+   }
+-  if (failed.length) toast(`Couldn't read ${listOf(failed)} from Puter.`, { kind: 'error' });
++  if (failed.length) toast(`Couldn't read ${listOf(failed)}.`, { kind: 'error' });
+   return files;
+ }
+ 
+@@ -69,7 +69,7 @@ export function installLaunchOpen(puter, onFiles) {
+       })
+       .catch((err) => {
+         console.error(err);
+-        toast(err?.message || "Couldn't open the files from Puter.", { kind: 'error' });
++        toast(err?.message || "Couldn't open the files.", { kind: 'error' });
+       });
+     return chain;
+   };
+diff --git a/src/video-studio/src/ui/leave.js b/src/video-studio/src/ui/leave.js
+index e3349b5f..b865c869 100644
+--- a/src/video-studio/src/ui/leave.js
++++ b/src/video-studio/src/ui/leave.js
+@@ -10,7 +10,7 @@ import { confirmDialog, toast } from './dialog.js';
+  * media: how many media files aren't stored. Resolves true to leave.
+  */
+ export function confirmLeave(library, { edits = false, media = 0 }) {
+-  const where = library.backend.kind === 'local' ? 'in this browser' : 'to your Puter cloud';
++  const where = library.backend.kind === 'local' ? 'in this browser' : 'on this device';
+   const what = [edits ? 'your latest changes' : null, media ? `${media} media file${media === 1 ? '' : 's'}` : null].filter(Boolean).join(' and ');
+   const answer = confirmDialog({
+     title: "Couldn't save your changes",
+diff --git a/src/video-studio/src/ui/panels/captions.js b/src/video-studio/src/ui/panels/captions.js
+index d8433900..db3ea335 100644
+--- a/src/video-studio/src/ui/panels/captions.js
++++ b/src/video-studio/src/ui/panels/captions.js
+@@ -883,7 +883,7 @@ function openTranslate(ctx, { onClose } = {}) {
+   const source = editingContext(store);
+   const current = () => !closed && editingContext(store) === source;
+   // However the dialog closes (Cancel, Escape, the X, the backdrop), stop translating.
+-  const d = openDialog({ title: 'Translate captions', body: h('div.cap-form', h('p.dialog-text', `${clips.length} caption${clips.length === 1 ? '' : 's'} will be translated with Puter AI.`), lang.el, h('div.field', h('span.field-label', 'Put the translation'), how.el), status), actions: [cancel, go], className: 'small', onClose: () => { closed = true; abort?.abort(); off(); onClose?.(); } });
++  const d = openDialog({ title: 'Translate captions', body: h('div.cap-form', h('p.dialog-text', `${clips.length} caption${clips.length === 1 ? '' : 's'} will be translated with AI.`), lang.el, h('div.field', h('span.field-label', 'Put the translation'), how.el), status), actions: [cancel, go], className: 'small', onClose: () => { closed = true; abort?.abort(); off(); onClose?.(); } });
+   off = store.on('change', () => {
+     if (current()) return;
+     d.close();
+diff --git a/src/video-studio/src/ui/panels/media.js b/src/video-studio/src/ui/panels/media.js
+index a4158f8d..feefd7cb 100644
+--- a/src/video-studio/src/ui/panels/media.js
++++ b/src/video-studio/src/ui/panels/media.js
+@@ -118,7 +118,7 @@ export function mediaTab(ctx) {
+       }
+       if (files.length) await importWithProgress(files);
+     } catch (err) {
+-      if (err) toast("Couldn't open that file from Puter.", { kind: 'error' });
++      if (err) toast("Couldn't open that file.", { kind: 'error' });
+     }
+   }
+ 
+@@ -133,7 +133,7 @@ export function mediaTab(ctx) {
+   const folderBtn = h('button.icon-btn', { type: 'button', 'aria-label': 'New folder', 'data-tip': 'New folder' }, icon('folderPlus', 18));
+   folderBtn.addEventListener('click', () => newFolder());
+   const puterBtn = typeof puter !== 'undefined' && ctx.library.backend.kind === 'puter'
+-    ? h('button.icon-btn', { type: 'button', 'aria-label': 'Import from Puter', 'data-tip': 'Import from Puter' }, icon('cloud', 18))
++    ? h('button.icon-btn', { type: 'button', 'aria-label': 'Import from ekoffice', 'data-tip': 'Import from ekoffice' }, icon('folder', 18))
+     : null;
+   puterBtn?.addEventListener('click', fromPuter);
+ 
+diff --git a/src/video-studio/src/ui/panels/text-ai.js b/src/video-studio/src/ui/panels/text-ai.js
+index d5fb2773..24ac5c2b 100644
+--- a/src/video-studio/src/ui/panels/text-ai.js
++++ b/src/video-studio/src/ui/panels/text-ai.js
+@@ -91,7 +91,7 @@ export function textAiPanel(ctx, { chat = (p) => puter.ai.chat(p) } = {}) {
+   }
+ 
+   const form = h('div.cap-form.ai-form',
+-    h('p.asset-hint', 'Get ideas for text from Puter AI, then click one to add it at the playhead.'),
++    h('p.asset-hint', 'Get ideas for text from AI, then click one to add it at the playhead.'),
+     h('div.field', h('span.field-label', 'Write'), kindSel),
+     h('div.field', h('span.field-label', 'Tone'), toneSel),
+     topic,
+diff --git a/src/video-studio/src/ui/script-video.js b/src/video-studio/src/ui/script-video.js
+index 9487a357..c4e6a9f5 100644
+--- a/src/video-studio/src/ui/script-video.js
++++ b/src/video-studio/src/ui/script-video.js
+@@ -94,7 +94,7 @@ export function puterServices(library) {
+   };
+ }
+ 
+-const DEFAULTS = { tone: 'Friendly', length: 'medium', ratio: '16:9', voice: 'openai-nova', style: 'cinematic', captions: 'clean-caption', music: 'still-water' };
++const DEFAULTS = { tone: 'Friendly', length: 'medium', ratio: '16:9', voice: 'sari', style: 'cinematic', captions: 'clean-caption', music: 'still-water' };
+ 
+ function savedOpts() {
+   const s = { ...DEFAULTS, ...(prefs().scriptVideo || {}) };
+diff --git a/src/video-studio/src/ui/topbar.js b/src/video-studio/src/ui/topbar.js
+index 8c88cddd..8722851f 100644
+--- a/src/video-studio/src/ui/topbar.js
++++ b/src/video-studio/src/ui/topbar.js
+@@ -71,7 +71,10 @@ export function createTopbar(ctx) {
+   };
+   nameBtn.addEventListener('click', async () => {
+     const name = await promptDialog({ title: 'Rename project', label: 'Project name', value: store.project.name, confirm: 'Rename' });
+-    if (name) ctx.actions.renameProject(name);
++    if (name) {
++      ctx.actions.renameProject(name);
++      puter.ui.setWindowTitle(name);
++    }
+   });
+   renderName();
+   store.on('change', renderName);
+@@ -90,8 +93,6 @@ export function createTopbar(ctx) {
+     cmd('findHighlights', { icon: 'highlights', label: 'Find highlights...' }),
+     cmd('assistant', { icon: 'effects' }),
+     cmd('export', { icon: 'export', label: 'Export...' }),
+-    cmd('shareReview', { icon: 'shareReview', label: 'Share for review...' }),
+-    cmd('reviewComments', { icon: 'comment', label: 'Review comments' }),
+     cmd('save', { icon: 'cloudCheck' }),
+     'separator',
+     cmd('undo', { icon: 'undo' }),
+@@ -119,8 +120,6 @@ export function createTopbar(ctx) {
+       { label: 'Timelines', icon: 'timelines', submenu: () => ctx.timelines?.menuItems() || [] },
+       'separator',
+       cmd('export', { icon: 'export', label: 'Export...' }),
+-      cmd('shareReview', { icon: 'shareReview', label: 'Share for review...' }),
+-      cmd('reviewComments', { icon: 'comment', label: 'Review comments', checked: Boolean(ctx.review?.open) }),
+       ctx.exportStill ? { label: 'Export frame as image', icon: 'image', onSelect: () => ctx.exportStill() } : null,
+       cmd('save', { icon: 'cloudCheck' }),
+       'separator',
+@@ -236,8 +235,6 @@ export function createTopbar(ctx) {
+ 
+   const exportBtn = h('button.btn.primary.export-btn', { type: 'button', 'data-tip': 'Export', 'data-tip-cmd': 'export' }, icon('export', 16), h('span', 'Export'));
+   exportBtn.addEventListener('click', () => ctx.openExport());
+-  const shareBtn = h('button.btn.share-btn', { type: 'button', 'data-tip': 'Share for review' }, icon('shareReview', 16), h('span', 'Share'));
+-  shareBtn.addEventListener('click', () => commands.run('shareReview'));
+   const shortcutsBtn = h('button.icon-btn', { type: 'button', 'aria-label': 'Keyboard shortcuts', 'data-tip': 'Keyboard shortcuts' }, icon('keyboard', 18));
+   const aiBtn = h('button.icon-btn.ai-btn', { type: 'button', 'aria-label': 'AI assistant', 'aria-controls': 'ai-panel', 'data-tip': 'AI assistant', 'data-tip-cmd': 'assistant' }, icon('effects', 18));
+   aiBtn.addEventListener('click', () => commands.run('assistant'));
+@@ -246,11 +243,10 @@ export function createTopbar(ctx) {
+   // Where puter.js has <puter-user-menu> it ends the bar and holds the account; the theme, which the
+   // account menu also has, is in the View menu and the app menu.
+   const sdkMenu = userMenu(ctx.account);
+-  const account = sdkMenu ? null : accountButton(ctx.account);
+   const el = h('header.topbar', { role: 'banner' },
+     h('div.topbar-left', menuBtn, menubar, status),
+     h('div.topbar-center', nameBtn),
+-    h('div.topbar-right', aiBtn, layoutBtn, shortcutsBtn, account, shareBtn, exportBtn, sdkMenu),
++    h('div.topbar-right', aiBtn, layoutBtn, shortcutsBtn, exportBtn, sdkMenu),
+   );
+ 
+   const fmt = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 diff --git a/src/whiteboard/public/worker/whiteboard-worker.js b/src/whiteboard/public/worker/whiteboard-worker.js
 index abddabc5..b894ae93 100644
 --- a/src/whiteboard/public/worker/whiteboard-worker.js

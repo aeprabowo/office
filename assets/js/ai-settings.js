@@ -1,6 +1,7 @@
 // Pengaturan AI: token Expert, daftar AI lain, uji sambungan.
 import { appName, h, icon, btn, guard, toast, dialog, confirmBox, field } from './core.js';
-import { PROVIDERS, MAX, BUY, DONATE, config, saveConfig, listModels, test, expertEntry, nameOf, biaya, KATA_BIAYA, bisaDitandai, beriIzin, utamakanGratis, alamatCloudflare } from './ai.js';
+import { PROVIDERS, MAX, BUY, DONATE, config, saveConfig, listModels, test, expertEntry, nameOf, biaya, KATA_BIAYA, bisaDitandai, beriIzin, utamakanGratis, alamatCloudflare, JENIS } from './ai.js';
+import { masuk, jelaskan } from './ai-puter.js';
 import { ujiAlat } from './ai-alat.js';
 import { pilihanGambar, buatGambar, TANPA } from './ai-gambar.js';
 import { FOTO, kunciFoto, simpanKunci } from './ai-cari.js';
@@ -41,11 +42,11 @@ export function aiTab(redraw) {
 
 /** Biaya: urutan gratis dulu, dan daftar izin AI berbayar yang bisa dibatalkan. */
 function izinTab(c, redraw) {
-  const l = c.list.flatMap((e) => ['teks', 'gambar'].filter((j) => e.izin?.[j]).map((j) => [e, j]));
+  const l = c.list.flatMap((e) => Object.keys(JENIS).filter((j) => e.izin?.[j]).map((j) => [e, j]));
   return [h('h3', null, 'Biaya dan izin'),
     h('label.ck', null, h('input', { type: 'checkbox', checked: utamakanGratis(), onchange: (e) => { saveConfig({ gratisDulu: e.target.checked }); redraw(); } }), 'Utamakan AI gratis'),
     h('p.mut', null, l.length ? 'AI ini boleh dipakai tanpa bertanya lagi:' : 'AI yang punya paket gratis langsung dipakai. AI berbayar baru dianjurkan bila yang gratis tidak bisa, dan persetujuan Anda diminta lebih dulu. Belum ada izin tetap.'),
-    l.length > 0 && h('div.ailist', null, l.map(([e, j]) => h('div.airowset', null, h('div', null, h('b', null, nameOf(e)), h('small', null, `${j === 'gambar' ? 'Membuat gambar' : 'Teks'} · diizinkan ${new Date(e.izin[j]).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`)),
+    l.length > 0 && h('div.ailist', null, l.map(([e, j]) => h('div.airowset', null, h('div', null, h('b', null, nameOf(e)), h('small', null, `${JENIS[j]} · diizinkan ${new Date(e.izin[j]).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`)),
       h('button.b', { type: 'button', onclick: () => { beriIzin(e, j, false); toast(`Izin ${nameOf(e)} dibatalkan`); redraw(); } }, 'Batalkan'))))];
 }
 function gambarTab(run) {
@@ -66,7 +67,7 @@ async function edit(i) {
   const kind = h('select.f', { 'aria-label': 'Penyedia', onchange: () => draw() }, Object.entries(PROVIDERS).filter(([k]) => k !== 'chat' || !c.list.some((e) => e.p === 'chat')).map(([k, p]) => h('option', { value: k, selected: k === old.p }, p.label)));
   let key, url, model, dl, tarif;
   const value = () => { const p = kind.value, P = PROVIDERS[p], e = { p, on: old.on !== false }; if (p === 'chat') return e; const k = key.value.trim(), u = (url?.value || '').trim().replace(/\/+$/, '').replace(/\/(chat\/completions|models)$/i, '');
-    if (!k && !P.optKey) throw new Error('API key belum diisi.'); if (P.akun) { const id = u.toLowerCase().match(/[0-9a-f]{32}/)?.[0]; if (!id) throw new Error('Account ID belum benar. Isinya 32 huruf dan angka, ada di dasbor Cloudflare.'); e.url = alamatCloudflare(id); } if (P.free && !/^https?:\/\/\S+$/i.test(u)) throw new Error('Isi alamat AI, misalnya http://localhost:1234/v1');
+    if (!k && !P.optKey) throw new Error(P.masuk ? 'Masuk ke Puter dulu, atau tempel tokennya.' : 'API key belum diisi.'); if (P.akun) { const id = u.toLowerCase().match(/[0-9a-f]{32}/)?.[0]; if (!id) throw new Error('Account ID belum benar. Isinya 32 huruf dan angka, ada di dasbor Cloudflare.'); e.url = alamatCloudflare(id); } if (P.free && !/^https?:\/\/\S+$/i.test(u)) throw new Error('Isi alamat AI, misalnya http://localhost:1234/v1');
     if (k) e.k = k; if (u && !P.akun) e.url = u; if (model.value.trim()) e.m = model.value.trim(); if (tarif?.value) e.tarif = tarif.value;
     if (old.izin && e.p === old.p && e.k === old.k && (e.url || '') === (old.url || '') && e.m === old.m) e.izin = old.izin; return e; }; // key atau model lain: izinnya ditanyakan lagi
   const full = () => { const e = value(); return { ...e, url: e.url || PROVIDERS[e.p].url }; };
@@ -74,12 +75,12 @@ async function edit(i) {
   function draw() {
     const p = kind.value, P = PROVIDERS[p], same = p === old.p; say.textContent = '';
     if (p === 'chat') return box.replaceChildren(h('p.mut', null, P.hint));
-    const [k, eye] = secret(same ? old.k : '', P.optKey ? 'Boleh kosong' : 'Tempel API key'); key = k;
+    const [k, eye] = secret(same ? old.k : '', P.optKey ? 'Boleh kosong' : P.masuk ? 'Terisi sendiri setelah masuk' : 'Tempel API key'); key = k;
     url = P.urls ? h('select.f', null, Object.entries(P.urls).map(([u, l]) => h('option', { value: u, selected: same && u === old.url }, l))) : P.akun ? h('input.f', { value: (same && old.url?.match(/[0-9a-f]{32}/)?.[0]) || '', placeholder: '32 huruf dan angka', autocomplete: 'off', autocapitalize: 'off', spellcheck: false }) : P.free ? h('input.f', { value: (same && old.url) || P.url, placeholder: 'https://alamat/v1', inputMode: 'url', autocapitalize: 'off' }) : null;
     dl = h('datalist', { id: 'aimodel' }); model = h('input.f', { value: (same && old.m) || '', placeholder: 'Otomatis', autocomplete: 'off', autocapitalize: 'off' }); model.setAttribute('list', 'aimodel');
     tarif = bisaDitandai(p) ? h('select.f', null, [['', 'Paket gratis'], ['bayar', 'Berbayar, tanya saya dulu']].map(([v, t]) => h('option', { value: v, selected: same && (old.tarif || '') === v }, t))) : null;
-    box.replaceChildren(P.hint ? h('p.mut', null, P.hint) : '', url ? field(P.urls ? 'Wilayah' : P.akun ? 'Account ID' : 'Alamat', url) : '', field('API key', h('div.srow', null, k, eye)), field('Model', model), dl, tarif ? field('Biaya key ini', tarif, `${appName()} tidak bisa memeriksanya sendiri. Pilih Berbayar bila penagihan aktif di key ini.`) : '',
-      h('div.srow.wrap', null, h('button.b', { type: 'button', onclick: run(async () => { const l = await listModels(full()); dl.replaceChildren(...l.map((m) => h('option', { value: m }))); return `${l.length} model tersedia. Ketik atau pilih di kolom Model.`; }) }, 'Ambil daftar model'), h('button.b', { type: 'button', onclick: run(() => test(full())) }, 'Uji sambungan'), P.site && out(P.site, 'Buat key'), P.donate && out(DONATE, 'Donasi')), say);
+    box.replaceChildren(P.hint ? h('p.mut', null, P.hint) : '', url ? field(P.urls ? 'Wilayah' : P.akun ? 'Account ID' : 'Alamat', url) : '', P.masuk ? h('div.srow', null, h('button.b.pri', { type: 'button', onclick: run(async () => { if (!await jelaskan()) return ''; k.value = await masuk(); return 'Tersambung ke Puter. Tekan Simpan.'; }) }, 'Masuk ke Puter')) : '', field(P.masuk ? 'Token Puter' : 'API key', h('div.srow', null, k, eye)), field('Model', model), dl, tarif ? field('Biaya key ini', tarif, `${appName()} tidak bisa memeriksanya sendiri. Pilih Berbayar bila penagihan aktif di key ini.`) : '',
+      h('div.srow.wrap', null, h('button.b', { type: 'button', onclick: run(async () => { const l = await listModels(full()); dl.replaceChildren(...l.map((m) => h('option', { value: m }))); return `${l.length} model tersedia. Ketik atau pilih di kolom Model.`; }) }, 'Ambil daftar model'), h('button.b', { type: 'button', onclick: run(() => test(full())) }, 'Uji sambungan'), P.site && out(P.site, P.masuk ? 'Buat token' : 'Buat key'), P.donate && out(DONATE, 'Donasi')), say);
   }
   draw();
   return dialog({ title: i < 0 ? 'Tambah AI lain' : 'Ubah ' + nameOf(old), body: h('div', null, field('Penyedia', kind), box), buttons: [{ label: 'Batal' }, { label: 'Simpan', primary: true, run: () => { const e = value(), l = [...c.list]; if (i < 0) l.push(e); else l[i] = e; saveConfig({ list: l }); return true; } }] });
