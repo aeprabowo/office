@@ -3,13 +3,13 @@ import { logo } from './gaya.js';
 import { h, icon, btn, namaku, state, setPrefs, bus, guard, toast, dialog, copyText } from './core.js';
 
 const UA = navigator.userAgent, android = /Android/i.test(UA), sentuh = navigator.maxTouchPoints > 1;
-const terbuka = () => ['standalone', 'window-controls-overlay', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
+export const terbuka = () => ['standalone', 'window-controls-overlay', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
 /** true bila pemasangan perlu ditawarkan. Di HP Android yang ditawarkan adalah APK. */
 export const perlu = () => !window.EkoHP && !android && !terbuka() && !state.prefs.pwa;
 const kabar = () => bus.dispatchEvent(new Event('install'));
 
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.install = e; if (state.prefs?.pwa) setPrefs({ pwa: false }).then(kabar); else kabar(); }); // muncul lagi berarti aplikasinya sudah dicopot
-addEventListener('appinstalled', () => { state.install = null; toast(`${namaku()} sudah terpasang. Cari ikonnya di desktop atau di daftar aplikasi komputer ini.`, { long: true }); setPrefs({ pwa: true }).then(kabar); });
+addEventListener('appinstalled', () => { state.install = null; toast(`${namaku()} sudah terpasang. Cari ikonnya di desktop atau di daftar aplikasi komputer ini.`, { long: true, action: 'Jadikan default', run: () => import('./settings.js').then((m) => m.open('app')) }); setPrefs({ pwa: true }).then(kabar); });
 
 function langkah() {
   if (!window.isSecureContext) return [`Alamat ini memakai http biasa, jadi browser tidak mengizinkan pemasangan. Buka ${namaku()} lewat alamat https.`];

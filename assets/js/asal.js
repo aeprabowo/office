@@ -1,6 +1,6 @@
 // File dari luar ekoffice: dibuka lewat klik ganda di komputer, atau lewat aplikasi lain di HP, atau dipilih dari folder cloud.
 // Isinya disalin ke ekoffice, lalu setiap simpanan ditulis kembali ke file aslinya bila diizinkan.
-import { appName, get, post, read, toast, bus, guard, changed, splitExt } from './core.js';
+import { appName, get, post, read, toast, bus, guard, changed, splitExt, state, setPrefs } from './core.js';
 import { openNode } from './apps.js';
 import { receiveFile } from './transfer.js';
 import { kindOf } from './types.js';
@@ -112,7 +112,7 @@ export function start() {
   bus.addEventListener('files', sync);
   // file yang pernah dihubungkan tetap terhubung setelah halaman dimuat ulang
   guard(async () => { for (const [id, l] of Object.entries(await get('asal'))) if (!links.has(id) && !l.stop && (l.handle || (l.uri && l.keep))) links.set(id, { ...l, ext: l.ext ?? splitExt(l.name)[1] }); await sync(); })();
-  if ('launchQueue' in window) window.launchQueue.setConsumer(guard(async (p) => { for (const handle of p.files || []) { const f = await handle.getFile(); await openOuter({ name: f.name, blob: f, handle, at: f.lastModified }); } }));
+  if ('launchQueue' in window) window.launchQueue.setConsumer(guard(async (p) => { if (p.files?.length && !state.prefs.pwa) setPrefs({ pwa: true }).then(() => bus.dispatchEvent(new Event('install'))); for (const handle of p.files || []) { if (/^Cek aplikasi default/i.test(handle.name) && await (await import('./bawaan.js')).terbuka(handle.name)) continue; const f = await handle.getFile(); await openOuter({ name: f.name, blob: f, handle, at: f.lastModified }); } }));
 }
 /** File yang dibagikan dari aplikasi lain ke ekoffice (Android, bila dipasang dari alamat HTTPS). */
 export async function shared() {

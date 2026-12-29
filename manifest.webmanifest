@@ -61,6 +61,12 @@
     ],
     "text/csv": [
      ".csv"
+    ],
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.template": [
+     ".xltx"
+    ],
+    "text/tab-separated-values": [
+     ".tsv"
     ]
    },
    "launch_type": "single-client"
@@ -73,6 +79,12 @@
     ],
     "application/vnd.openxmlformats-officedocument.presentationml.slideshow": [
      ".ppsx"
+    ],
+    "application/vnd.openxmlformats-officedocument.presentationml.template": [
+     ".potx"
+    ],
+    "application/vnd.ms-powerpoint.presentation.macroenabled.12": [
+     ".pptm"
     ]
    },
    "launch_type": "single-client"
@@ -100,7 +112,8 @@
      ".azw"
     ],
     "application/vnd.amazon.mobi8-ebook": [
-     ".azw3"
+     ".azw3",
+     ".kf8"
     ],
     "image/vnd.djvu": [
      ".djvu",
@@ -111,6 +124,12 @@
     ],
     "application/vnd.comicbook-rar": [
      ".cbr"
+    ],
+    "application/x-cb7": [
+     ".cb7"
+    ],
+    "application/x-cbt": [
+     ".cbt"
     ]
    },
    "launch_type": "single-client"
@@ -120,7 +139,9 @@
    "accept": {
     "application/x-ekoffice": [
      ".aep",
-     ".papan"
+     ".papan",
+     ".photo",
+     ".video"
     ]
    },
    "launch_type": "single-client"
@@ -159,6 +180,69 @@
     ],
     "text/javascript": [
      ".js"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "image/png": [
+     ".png"
+    ],
+    "image/jpeg": [
+     ".jpg",
+     ".jpeg"
+    ],
+    "image/gif": [
+     ".gif"
+    ],
+    "image/webp": [
+     ".webp"
+    ],
+    "image/bmp": [
+     ".bmp"
+    ],
+    "image/avif": [
+     ".avif"
+    ],
+    "image/tiff": [
+     ".tif",
+     ".tiff"
+    ],
+    "image/vnd.adobe.photoshop": [
+     ".psd",
+     ".psb"
+    ],
+    "image/svg+xml": [
+     ".svg"
+    ]
+   },
+   "launch_type": "single-client"
+  },
+  {
+   "action": "./",
+   "accept": {
+    "video/mp4": [
+     ".mp4"
+    ],
+    "video/webm": [
+     ".webm"
+    ],
+    "video/quicktime": [
+     ".mov"
+    ],
+    "audio/mpeg": [
+     ".mp3"
+    ],
+    "audio/wav": [
+     ".wav"
+    ],
+    "audio/ogg": [
+     ".ogg"
+    ],
+    "audio/mp4": [
+     ".m4a"
     ]
    },
    "launch_type": "single-client"

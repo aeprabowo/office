@@ -25,13 +25,9 @@ export function open(name) {
   show(name === 'ai' ? 1 : name === 'app' ? 4 : name === 'cloud' ? 5 : name === 'lokasi' ? 3 : 0);
 
   async function app() {
-    const inst = matchMedia('(display-mode: standalone)').matches, types = 'Word, Excel, PowerPoint, PDF, EPUB, MOBI, AZW3, DJVU, CBR, CBZ, CSV, HTML, teks, dan .aep', li = (...x) => h('li', null, ...x), out = [];
+    const types = 'Word, Excel, PowerPoint, PDF, EPUB, MOBI, AZW3, DJVU, CBR, CBZ, CSV, HTML, teks, dan .aep', out = [];
     if (window.EkoHP) return [...(await import('./perbarui.js')).panel(), ...await (await import('./unduhan.js')).panel(() => show(4)), h('h3', null, 'Aplikasi default'), h('p', null, `Ketuk file ${types} di HP, pilih ekoffice, lalu pilih "Selalu".`), h('p.mut', null, 'Bila file selalu terbuka di aplikasi lain, buka pengaturan aplikasi itu lalu hapus setelan bawaannya.'), h('button.b.pri', { onclick: guard(async () => (await import('./hp.js')).setDefault()) }, icon('settings', 16), 'Buka pengaturan Android')];
-    out.push(...(await import('./baru.js')).panel(() => show(4)), ...await (await import('./unduhan.js')).panel(() => show(4)), h('h3', null, 'Di komputer ini'));
-    if (inst) out.push(h('p', null, `${namaku()} sudah terpasang sebagai aplikasi.`));
-    else out.push(h('p', null, `Pasang dulu supaya ${namaku()} muncul di pilihan "Buka dengan".`), h('button.b.pri', { onclick: async () => { await (await import('./pasang.js')).pasang(); show(4); } }, icon('download', 16), `Pasang ${namaku()}`));
-    out.push(h('p', null, 'Setelah terpasang, jadikan default untuk tiap jenis file:'), h('ol', null, li('Klik kanan sebuah file, misalnya .docx.'), li('Pilih Buka dengan, lalu Pilih aplikasi lain.'), li(`Pilih ${namaku()}, lalu klik Selalu.`)),
-      h('p.mut', null, `Berlaku untuk ${types}. Saat file dibuka, klik Izinkan supaya perubahan langsung tersimpan ke file aslinya. Tanpa izin itu, perubahan hanya ada di ekoffice.`));
+    out.push(...(await import('./baru.js')).panel(() => show(4)), h('h3', null, 'Aplikasi default di komputer ini'), ...(await import('./bawaan.js')).panel(() => show(4)), ...await (await import('./unduhan.js')).panel(() => show(4)));
     const apk = await fetch('ekoffice.apk', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /android|octet/.test(r.headers.get('Content-Type') || '')).catch(() => false);
     if (apk) { const b = await baseUrl(), u = b && new URL('ekoffice.apk', b).href; out.push(h('h3', null, 'Di HP Android'), h('p', null, 'Pasang aplikasinya. Pindai kode ini dengan kamera HP yang tersambung ke WiFi yang sama, atau unduh lalu kirim ke HP.'), u && await qr(u), h('p', null, h('a.b', { href: 'ekoffice.apk', download: 'ekoffice.apk' }, icon('download', 16), 'Unduh ekoffice.apk')), h('p.mut', null, 'Android akan meminta izin memasang aplikasi dari luar Play Store. Data di aplikasi terpisah dari data di browser HP.')); }
     return out;

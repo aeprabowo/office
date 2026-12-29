@@ -88,7 +88,7 @@ Dokumen, spreadsheet, dan papan tulis bisa diubah beberapa orang sekaligus lewat
 
 ## Aplikasi default
 
-- **Windows (Chrome atau Edge):** klik **Pasang di komputer** di bilah atas atau di menu utama. Lalu klik kanan sebuah file > Buka dengan > ekoffice > Selalu. Hanya berjalan dari `localhost` atau `https`.
+- **Windows (Chrome atau Edge):** klik **Pasang di komputer** di bilah atas atau di menu utama. Lalu klik kanan sebuah file > Buka dengan > ekoffice > Selalu. Pengaturan > Aplikasi memeriksa tiap jenis file lewat file contoh, karena halaman web tidak bisa membaca atau mengganti aplikasi default Windows. Jenis file yang didaftarkan ada di `file_handlers` pada `manifest.webmanifest`. Hanya berjalan dari `localhost` atau `https`.
 - **Android:** pasang `ekoffice.apk`, ketuk file dari pengelola file atau WhatsApp, pilih ekoffice, lalu Selalu. Aplikasi ini berisi seluruh ekoffice dan jalan tanpa internet. Datanya terpisah dari data di browser HP.
 - File yang dibuka dari luar disimpan kembali ke file aslinya bila perangkat mengizinkan. Bila file asli sudah berubah di tempat lain, file itu tidak ditimpa.
 
