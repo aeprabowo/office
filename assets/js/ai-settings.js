@@ -36,6 +36,7 @@ export function aiTab(redraw) {
     h('div.srow', null, h('button.b', { type: 'button', onclick: run(bisa, async () => { saveTok(); return ujiAlat(); }) }, 'Uji kemampuan mengubah file')), bisa,
     h('p.mut', null, 'Bila AI utama gagal atau tidak mampu, AI berikutnya di daftar yang sudah diisi melanjutkan, dan jawabannya menyebut siapa yang mengerjakan. Isi permintaan ikut terkirim ke AI itu.'),
     ...gambarTab(run), ...fotoTab(redraw),
+    h('h3', null, 'Pencarian referensi'), h('p.mut', null, 'API key gratis dari OpenAlex, CORE, dan Semantic Scholar menambah jatah dan sumber artikel di Referensi.'), h('div.srow.wrap', null, h('button.b', { type: 'button', onclick: guard(async () => { await (await import('./pustaka.js')).aturKunciCari(); redraw(); }) }, icon('plus', 15), 'Atur API key pencarian')),
     h('h3', null, 'Privasi'), h('p.mut', null, 'Token dan key disimpan di browser ini saja dan tidak ikut dalam file .aep maupun kirim langsung. Saat AI dipakai, permintaan dan isi file yang dibaca dikirim ke penyedia AI yang Anda pilih. Untuk isi yang rahasia, pakai AI lokal.'),
   ];
 }

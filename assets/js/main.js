@@ -26,6 +26,7 @@ export const APPS = [
   { id: 'video', name: 'Editor video', icon: 'clapperboard', color: '#c2571b', run: async () => (await import('./office.js')).open('video') },
   { id: 'ebook', name: 'Ebook', icon: 'book-open', color: '#9a5b13', run: () => ebooks() },
   { id: 'pindai', name: 'Pindai & OCR', icon: 'scan-text', color: '#2d6a8f', run: async () => (await import('./pindai.js')).buka() },
+  { id: 'pustaka', name: 'Referensi', icon: 'book-marked', color: '#3f6f4a', run: async () => (await import('./pustaka.js')).buka() },
   { id: 'text', name: 'Editor teks', icon: 'notebook-text', color: '#8a7a2e', run: async () => (await import('./text.js')).buka() },
   { id: 'ai', name: 'Asisten AI', icon: 'sparkles', color: '#4a55b5', run: async () => (await import('./ai-panel.js')).open() },
   { id: 'tpl', name: 'Templat', icon: 'layers', color: '#7a4fc4', run: () => templates() },

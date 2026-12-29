@@ -43,6 +43,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
     win.extra.append(win.bersama.tombol);
     host.bagikan = () => win.bersama.tombol.click();
   }
+  if (app === 'documents') host.pustaka = await (await import('./pustaka-editor.js')).untuk(host);
   if (!tamu && app !== 'pdf') host.sisipGambar = guard(async () => (await import('./gambar-editor.js')).sisipkan(host, frame));
   // nomor versi di alamat: browser tidak bisa memakai halaman editor lama yang masih tersimpan
   const url = `editor/${app}/index.html?v=${VERSI.code}${tamu ? tamu.hash : start ? '#/home' : ''}`;
@@ -83,7 +84,7 @@ export async function open(app, node, parent = null, start = false, tamu = null)
 async function pathOf(n) { const { path } = await get('list', { view: 'folder', id: n.parent || 0 }); return '/' + [...path.map((p) => p.name), n.name].join('/'); }
 
 /** Pilih file yang ada, atau ambil dari perangkat. accept: '.docx' atau ['.png', 'image/*']. */
-async function pickOpen({ accept, tanpaAmbil } = {}) {
+export async function pickOpen({ accept, tanpaAmbil } = {}) {
   const want = [accept].flat(2).filter(Boolean).flatMap((x) => String(x).split(',')).map((x) => x.trim().toLowerCase()), fits = (n) => !want.length || want.some((x) => (x.startsWith('.') ? n.name.toLowerCase().endsWith(x) : x.startsWith('image') ? kindOf(n) === 'image' : true));
   let at = null, form;
   const path = h('div.crumbs'), box = h('div.pick');

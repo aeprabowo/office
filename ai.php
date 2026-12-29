@@ -19,6 +19,8 @@ const URLS = [
     'xai' => ['https://api.x.ai/v1'],
     'together' => ['https://api.together.ai/v1'],
     'cerebras' => ['https://api.cerebras.ai/v1'],
+    // Bukan AI: pencarian artikel di CORE, yang juga tidak bisa dihubungi langsung dari browser
+    'core' => ['https://api.core.ac.uk/v3'],
 ];
 // Jalur selain percakapan dan daftar model: gambar, video, dan suara.
 const JALUR = [
@@ -27,6 +29,7 @@ const JALUR = [
     'openrouter' => '#^(images(/models)?|videos(/models|/[A-Za-z0-9_\-]{6,80}(/content\?index=0)?)?|audio/(speech|transcriptions)|models\?output_modalities=(speech|transcription))$#D',
     'gemini' => '#^(models/[a-z0-9][a-z0-9.\-]{1,80}:generateContent|interactions|files/[A-Za-z0-9_\-]{4,80}(:download\?alt=media)?)$#D',
     'groq' => '#^audio/(speech|transcriptions)$#D',
+    'core' => '#^search/works/\?[A-Za-z0-9_.~%&=()\-]{3,3000}$#D',
     'cloudflare' => '#^run/@cf/(black-forest-labs/flux-(1-schnell|2-klein-4b)|openai/whisper-large-v3-turbo)$#D',
     'lokal' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D', 'server' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D', 'custom' => '#^(images/(generations|edits)|audio/(speech|transcriptions))$#D',
 ];
@@ -87,6 +90,7 @@ $jalur = (string)($in['jalur'] ?? '');
 $unduh = $p === 'xai' && $biner && preg_match('#^https://([a-z0-9\-]+\.)*(x\.ai|grok\.com)/[^\s\\\\]+$#D', $jalur) ? $jalur : '';
 if ($unduh !== '') $key = '';
 elseif ($jalur !== '' && !preg_match(JALUR[$p] ?? '#^$#', $jalur)) out(['error' => 'Jalur AI tidak dikenal.'], 400);
+if ($p === 'core' && ($key === '' || $jalur === '')) out(['error' => 'API key CORE belum diisi.'], 400);
 $asli = $p === 'gemini' && $jalur !== '';
 if ($asli) $url = substr($url, 0, -strlen('/openai'));
 if ($p === 'cloudflare' && $jalur !== '') $url = substr($url, 0, -strlen('/v1'));

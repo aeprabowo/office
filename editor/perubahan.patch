@@ -25,6 +25,32 @@ index 1c88c9ff..fd89edc7 100644
    }
    /**
     * Leaving the room can be needed when nothing awaited would still run (the page closing): the request is signed
+diff --git a/src/documents/src/engine/bibliography-fields.js b/src/documents/src/engine/bibliography-fields.js
+index 57931d7d..a22045bb 100644
+--- a/src/documents/src/engine/bibliography-fields.js
++++ b/src/documents/src/engine/bibliography-fields.js
+@@ -79,6 +79,7 @@ export function writeBibliographyPart(parts, data) {
+ /* ---- Fields ---- */
+ /** Style id for a part's stored style (its SelectedStyle/StyleName), else the default. */
+ export function styleOf(data) {
++  if (Object.hasOwn(CITATION_STYLES, data?.style)) return data.style;
+   const text = `${data?.style || ''} ${data?.styleName || ''}`.toLowerCase();
+   return Object.keys(CITATION_STYLES).find(id => new RegExp(`(^|[^a-z])${id}([^a-z]|$)`).test(text)) || DEFAULT_STYLE;
+ }
+@@ -153,11 +154,11 @@ export function insertCitation(doc, citation, sources, style) {
+   }
+   // A citation typed straight after a word (or placed after another citation) gets a space before it, as one would type it.
+   const before = doc.text[at - 1] || '';
+-  if (moved ? before && !/\s/u.test(before) : /[\p{L}\p{N}]/u.test(before)) { doc.select(at, doc.range[1]); doc.replaceUntracked(' ', { checkpoint: false }); }
++  if (moved ? before && !/\s/u.test(before) : /[\p{L}\p{N}.,;:!?%”’)\]]/u.test(before)) { doc.select(at, doc.range[1]); doc.replaceUntracked(' ', { checkpoint: false }); }
+   const context = citationContext(style, sources, [...citedTags(doc.paragraphs), ...citation.tags]);
+   const range = writeInlineField(doc, { field, runs: citationRuns(parseCitation(field.instruction), sources, style, context) });
+   // IEEE numbers follow citation order, so earlier numbers can shift.
+-  if (style === 'ieee') updateCitations(doc, sources, style);
++  if (CITATION_STYLES[style]?.numbered) updateCitations(doc, sources, style);
+   return range;
+ }
+ 
 diff --git a/src/documents/src/engine/canvas-editor.js b/src/documents/src/engine/canvas-editor.js
 index 1ece3488..c7616aac 100644
 --- a/src/documents/src/engine/canvas-editor.js
@@ -93,6 +119,267 @@ index b64d41b8..ce1d3445 100644
    // A later layout failure must not leave fitted scenes in the package that
    // the read-only retry will receive. Publish only a successful preparation.
    Object.assign(pkg, { assets, drawingLayouts });
+diff --git a/src/documents/src/engine/citation-styles.js b/src/documents/src/engine/citation-styles.js
+index 5f47ef5e..4995d50e 100644
+--- a/src/documents/src/engine/citation-styles.js
++++ b/src/documents/src/engine/citation-styles.js
+@@ -8,14 +8,23 @@ import { isPlaceholder } from './bibliography.js';
+ 
+ export const CITATION_STYLES = {
+   apa: { name: 'APA', edition: 'Seventh Edition', heading: 'References', numbered: false },
++  // APA as Indonesian writing uses it: "dan", "dkk.", "t.t.", Indonesian months.
++  apaid: { name: 'APA (Indonesia)', edition: 'Seventh Edition', heading: 'Daftar Pustaka', numbered: false },
+   chicago: { name: 'Chicago', edition: 'Author-Date, 17th Edition', heading: 'References', numbered: false },
+   harvard: { name: 'Harvard', edition: 'Author-Date', heading: 'Reference List', numbered: false },
+   ieee: { name: 'IEEE', edition: '2021', heading: 'References', numbered: true },
+   mla: { name: 'MLA', edition: 'Ninth Edition', heading: 'Works Cited', numbered: false },
++  vancouver: { name: 'Vancouver', edition: 'NLM', heading: 'References', numbered: true },
+ };
+ export const DEFAULT_STYLE = 'apa';
+ 
+ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
++const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
++/** The words APA entries and citations use: English, or Indonesian while an APA (Indonesia) entry is written. */
++const WORDS = { en: { and: '&', etal: 'et al.', nd: 'n.d.', eds: 'Eds.', ed: 'Ed.', in: 'In', months: MONTHS, pp: 'pp.', p: 'p.', vol: 'Vol.', lowvol: 'vol.', edition: null },
++  id: { and: 'dan', etal: 'dkk.', nd: 't.t.', eds: 'Ed.', ed: 'Ed.', in: 'Dalam', months: BULAN, pp: 'hlm.', p: 'hlm.', vol: 'Vol.', lowvol: 'vol.', edition: e => (/^\d+$/.test(e) ? `Edisi ke-${e}` : e) } };
++let W = WORDS.en;
++const inIndonesian = work => (...args) => { W = WORDS.id; try { return work(...args); } finally { W = WORDS.en; } };
+ const SHORT_MONTHS = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
+ const IEEE_MONTHS = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'];
+ 
+@@ -28,7 +37,8 @@ function monthIndex(value) {
+   const v = clean(value).toLowerCase().replace(/\.$/, '');
+   if (!v) return -1;
+   if (/^\d{1,2}$/.test(v)) { const n = Number(v) - 1; return n >= 0 && n < 12 ? n : -1; }
+-  return MONTHS.findIndex(m => m.toLowerCase().startsWith(v.slice(0, 3)));
++  const at = MONTHS.findIndex(m => m.toLowerCase().startsWith(v.slice(0, 3)));
++  return at >= 0 ? at : BULAN.findIndex(m => m.toLowerCase().startsWith(v.slice(0, 3)));
+ }
+ const pageRange = value => clean(value).replace(/\s*(?:-|–|—|to)\s*/g, '–');
+ const isRange = value => /[–,]/.test(pageRange(value));
+@@ -66,7 +76,7 @@ class Runs {
+   end(mark = '.') {
+     const text = this.text.trimEnd();
+     if (!text) return this;
+-    if (mark === '.' && /[.?!]$/.test(text)) return this;
++    if (mark === '.' && /[.?!]”?$/.test(text)) return this;
+     const last = this.list.at(-1);
+     last.text = last.text.replace(/\s+$/, '');
+     // Punctuation after an italic title stays upright.
+@@ -92,10 +102,10 @@ function apaName(p) { return p.corporate || [p.last, [initials(p.first), initial
+ function apaNames(list) {
+   const names = list.map(apaName);
+   if (names.length === 1) return names[0];
+-  if (names.length <= 20) return `${names.slice(0, -1).join(', ')}, & ${names.at(-1)}`;
++  if (names.length <= 20) return `${names.slice(0, -1).join(', ')}, ${W.and} ${names.at(-1)}`;
+   return `${names.slice(0, 19).join(', ')}, . . . ${names.at(-1)}`;
+ }
+-const apaEditors = list => list.map(p => p.corporate || [initials(p.first), initials(p.middle), p.last].filter(Boolean).join(' ')).reduce((s, name, i, all) => i === 0 ? name : i === all.length - 1 ? `${s}${all.length > 2 ? ',' : ''} & ${name}` : `${s}, ${name}`, '');
++const apaEditors = list => list.map(p => p.corporate || [initials(p.first), initials(p.middle), p.last].filter(Boolean).join(' ')).reduce((s, name, i, all) => i === 0 ? name : i === all.length - 1 ? `${s}${all.length > 2 ? ',' : ''} ${W.and} ${name}` : `${s}, ${name}`, '');
+ function mlaNames(list) {
+   const first = p => p.corporate || [p.last, [p.first, p.middle].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+   const normal = p => p.corporate || personFull(p);
+@@ -132,7 +142,7 @@ function harvardNames(list) {
+ function citeNames(list, style) {
+   const last = list.map(lastName);
+   if (!last.length) return '';
+-  if (style === 'apa') return last.length === 1 ? last[0] : last.length === 2 ? `${last[0]} & ${last[1]}` : `${last[0]} et al.`;
++  if (style === 'apa') return last.length === 1 ? last[0] : last.length === 2 ? `${last[0]} ${W.and} ${last[1]}` : `${last[0]} ${W.etal}`;
+   if (style === 'mla') return last.length === 1 ? last[0] : last.length === 2 ? `${last[0]} and ${last[1]}` : `${last[0]} et al.`;
+   if (style === 'chicago') return last.length === 1 ? last[0] : last.length === 2 ? `${last[0]} and ${last[1]}` : last.length === 3 ? `${last[0]}, ${last[1]}, and ${last[2]}` : `${last[0]} et al.`;
+   return last.length === 1 ? last[0] : last.length <= 3 ? `${last.slice(0, -1).join(', ')} and ${last.at(-1)}` : `${last[0]} et al.`;
+@@ -142,8 +152,8 @@ function citeNames(list, style) {
+ function apaDate(source, letter = '') {
+   const year = field(source, 'Year'), month = monthIndex(field(source, 'Month')), day = field(source, 'Day');
+   const dated = ['ArticleInAPeriodical', 'InternetSite', 'DocumentFromInternetSite', 'Interview', 'Patent'].includes(source.type);
+-  if (!year) return `(n.d.${letter ? `-${letter}` : ''})`;
+-  return `(${year}${letter}${dated && month >= 0 ? `, ${MONTHS[month]}${day ? ` ${day}` : ''}` : ''})`;
++  if (!year) return `(${W.nd}${letter ? `-${letter}` : ''})`;
++  return `(${year}${letter}${dated && month >= 0 ? W === WORDS.id ? `, ${day ? `${day} ` : ''}${BULAN[month]}` : `, ${MONTHS[month]}${day ? ` ${day}` : ''}` : ''})`;
+ }
+ function mlaDate(day, month, year) {
+   const m = monthIndex(month);
+@@ -156,11 +166,11 @@ const urlMla = url => clean(url).replace(/^https?:\/\//i, '');
+ function apaEntry(source, { letter = '' } = {}) {
+   const r = new Runs(), { list, role } = contributors(source), title = strip(field(source, 'Title')), url = field(source, 'URL'), doi = doiOf(url);
+   const publisher = field(source, 'Publisher') || field(source, 'Institution');
+-  const pages = pageRange(field(source, 'Pages')), edition = editionText(field(source, 'Edition'));
++  const pages = pageRange(field(source, 'Pages')), edition = W.edition ? W.edition(field(source, 'Edition')) : editionText(field(source, 'Edition'));
+   const authorFirst = list.length > 0;
+   if (authorFirst) {
+     r.add(apaNames(list));
+-    if (role === 'Editor') r.add(list.length > 1 ? ' (Eds.)' : ' (Ed.)');
++    if (role === 'Editor') r.add(list.length > 1 ? ` (${W.eds})` : ` (${W.ed})`);
+     if (role === 'Director') r.add(` (${list.length > 1 ? 'Directors' : 'Director'})`);
+     r.end('.').add(' ');
+   } else if (title) {
+@@ -174,7 +184,7 @@ function apaEntry(source, { letter = '' } = {}) {
+   switch (source.type) {
+     case 'Book': {
+       addTitle();
+-      const notes = [edition, field(source, 'Volume') ? `Vol. ${field(source, 'Volume')}` : ''].filter(Boolean);
++      const notes = [edition, field(source, 'Volume') ? `${W.vol} ${field(source, 'Volume')}` : ''].filter(Boolean);
+       if (notes.length) r.add(` (${notes.join(', ')})`);
+       r.end('.');
+       if (publisher) r.add(` ${sentence(publisher)}`);
+@@ -182,11 +192,11 @@ function apaEntry(source, { letter = '' } = {}) {
+     }
+     case 'BookSection': {
+       addTitle(); r.end('.');
+-      const editors = source.names?.Editor?.length ? `${apaEditors(source.names.Editor)} (${source.names.Editor.length > 1 ? 'Eds.' : 'Ed.'}), ` : '';
++      const editors = source.names?.Editor?.length ? `${apaEditors(source.names.Editor)} (${source.names.Editor.length > 1 ? W.eds : W.ed}), ` : '';
+       const bookTitle = field(source, 'BookTitle');
+       if (bookTitle || editors) {
+-        r.add(` In ${editors}`).add(strip(bookTitle), true);
+-        const notes = [edition, pages ? `${isRange(pages) ? 'pp.' : 'p.'} ${pages}` : ''].filter(Boolean);
++        r.add(` ${W.in} ${editors}`).add(strip(bookTitle), true);
++        const notes = [edition, pages ? `${isRange(pages) ? W.pp : W.p} ${pages}` : ''].filter(Boolean);
+         if (notes.length) r.add(` (${notes.join(', ')})`);
+         r.end('.');
+       }
+@@ -208,7 +218,7 @@ function apaEntry(source, { letter = '' } = {}) {
+     case 'ConferenceProceedings': {
+       addTitle(); r.end('.');
+       const conference = field(source, 'ConferenceName');
+-      if (conference) { r.add(' In ').add(strip(conference), true); if (pages) r.add(` (${isRange(pages) ? 'pp.' : 'p.'} ${pages})`); r.end('.'); }
++      if (conference) { r.add(` ${W.in} `).add(strip(conference), true); if (pages) r.add(` (${isRange(pages) ? W.pp : W.p} ${pages})`); r.end('.'); }
+       if (publisher) r.add(` ${sentence(publisher)}`);
+       break;
+     }
+@@ -216,8 +226,11 @@ function apaEntry(source, { letter = '' } = {}) {
+       addTitle();
+       const number = field(source, 'StandardNumber');
+       if (number) r.add(` (${field(source, 'Type') || 'Report'} No. ${number})`);
++      // A thesis names its kind and university in brackets.
++      const thesis = field(source, 'ThesisType');
++      if (thesis) r.add(` [${[thesis, publisher].filter(Boolean).join(', ')}]`);
+       r.end('.');
+-      if (publisher) r.add(` ${sentence(publisher)}`);
++      if (publisher && !thesis) r.add(` ${sentence(publisher)}`);
+       break;
+     }
+     case 'InternetSite': case 'DocumentFromInternetSite': {
+@@ -516,7 +529,7 @@ function ieeeEntry(source, { number = 1 } = {}) {
+       const journal = field(source, source.type === 'JournalArticle' ? 'JournalName' : 'PeriodicalTitle');
+       if (journal) r.add(journal, true);
+       const items = [field(source, 'Volume') ? `vol. ${field(source, 'Volume')}` : '', field(source, 'Issue') ? `no. ${field(source, 'Issue')}` : '', pp, date].filter(Boolean);
+-      if (items.length) r.add(`, ${items.join(', ')}`);
++      if (items.length) r.add(`${journal ? ', ' : ''}${items.join(', ')}`);
+       r.end('.');
+       if (doi) { r.add(` doi: ${doi}.`); return r.done(); }
+       break;
+@@ -531,7 +544,7 @@ function ieeeEntry(source, { number = 1 } = {}) {
+     }
+     case 'Report': {
+       if (title) r.add(`${inQuotes(title, ',')} `);
+-      const items = [publisher, city, field(source, 'StandardNumber') ? `Rep. ${field(source, 'StandardNumber')}` : '', year].filter(Boolean);
++      const items = [field(source, 'ThesisType'), publisher, city, field(source, 'StandardNumber') ? `Rep. ${field(source, 'StandardNumber')}` : '', year].filter(Boolean);
+       r.add(items.join(', ')).end('.');
+       break;
+     }
+@@ -567,7 +580,52 @@ function ieeeEntry(source, { number = 1 } = {}) {
+   return r.done();
+ }
+ 
+-const ENTRY = { apa: apaEntry, mla: mlaEntry, chicago: chicagoEntry, harvard: harvardEntry, ieee: ieeeEntry };
++/* Vancouver (NLM): numbered, "Surname AB" names, no quotation marks or italics. */
++const vancouverName = p => p.corporate || [p.last, [...`${p.first || ''} ${p.middle || ''}`.matchAll(/(?:^|[\s.-])(\p{L})/gu)].map(m => m[1].toUpperCase()).join('').slice(0, 2)].filter(Boolean).join(' ');
++const vancouverNames = list => (list.length > 6 ? [...list.slice(0, 6).map(vancouverName), 'et al'] : list.map(vancouverName)).join(', ');
++/** "1123-1130" → "1123-30". */
++const shortPages = pages => { const [a, b, ...more] = pageRange(pages).split('–'); if (!b || more.length || a.length !== b.length || !/^\d+$/.test(a + b)) return pageRange(pages).replace(/–/g, '-'); let i = 0; while (i < a.length - 1 && a[i] === b[i]) i++; return `${a}-${b.slice(i)}`; };
++function vancouverEntry(source, { number = 1 } = {}) {
++  const r = new Runs(), { list, role } = contributors(source), title = strip(field(source, 'Title')), url = field(source, 'URL'), doi = doiOf(url), year = field(source, 'Year') || 'date unknown';
++  const publisher = field(source, 'Publisher') || field(source, 'Institution'), city = field(source, 'City'), pages = shortPages(field(source, 'Pages')), edition = editionText(field(source, 'Edition'));
++  const imprint = `${[city, publisher].filter(Boolean).join(': ')}${city || publisher ? '; ' : ''}${year}`;
++  r.add(`${number}.\t`);
++  if (list.length) r.add(vancouverNames(list) + (role === 'Editor' ? (list.length > 1 ? ', editors' : ', editor') : '')).end('.').add(' ');
++  switch (source.type) {
++    case 'JournalArticle': case 'ArticleInAPeriodical': {
++      const volume = field(source, 'Volume'), issue = field(source, 'Issue');
++      r.add(title).end('.').add(` ${field(source, source.type === 'JournalArticle' ? 'JournalName' : 'PeriodicalTitle')}`).end('.');
++      r.add(` ${year}${volume || issue || pages ? ';' : ''}${volume}${issue ? `(${issue})` : ''}${pages ? `:${pages}` : ''}`).end('.');
++      break;
++    }
++    case 'BookSection': {
++      const editors = source.names?.Editor || [];
++      r.add(title).end('.').add(` In: ${editors.length ? `${vancouverNames(editors)}, ${editors.length > 1 ? 'editors' : 'editor'}. ` : ''}${strip(field(source, 'BookTitle'))}`).end('.');
++      if (edition) r.add(` ${edition}`).end('.');
++      r.add(` ${imprint}`).end('.'); if (pages) r.add(` p. ${pages}.`);
++      break;
++    }
++    case 'ConferenceProceedings': {
++      r.add(title).end('.').add(` In: ${strip(field(source, 'ConferenceName') || 'Proceedings')}`).end('.').add(` ${imprint}`).end('.'); if (pages) r.add(` p. ${pages}.`);
++      break;
++    }
++    case 'InternetSite': case 'DocumentFromInternetSite': {
++      r.add(`${title} [Internet]`).end('.').add(` ${[field(source, 'InternetSiteTitle') || publisher, year].filter(Boolean).join('; ')}`).end('.');
++      break;
++    }
++    default: {
++      const thesis = field(source, 'ThesisType');
++      r.add(`${title}${thesis ? ` [${thesis}]` : ''}`).end('.'); if (edition) r.add(` ${edition}`).end('.');
++      r.add(` ${imprint}`).end('.');
++    }
++  }
++  if (doi) r.add(` doi: ${doi}`); else if (url) r.add(` Available from: ${url}`);
++  return r.done();
++}
++/** Styles that number their sources in the order they are cited. */
++export const isNumbered = style => !!CITATION_STYLES[style]?.numbered;
++
++const ENTRY = { vancouver: vancouverEntry, apaid: inIndonesian(apaEntry), apa: apaEntry, mla: mlaEntry, chicago: chicagoEntry, harvard: harvardEntry, ieee: ieeeEntry };
+ 
+ /* ---- Ordering, numbering and disambiguation ---- */
+ const authorKey = source => contributors(source).list.map(p => sortKey(lastName(p)) + '/' + sortKey(p.first || '')).join(';');
+@@ -592,7 +650,7 @@ function compareAuthors(a, b) {
+ export function citationContext(style, sources, citedTags = []) {
+   const real = sources.filter(s => !isPlaceholder(s));
+   const numbers = new Map(), letters = new Map();
+-  if (style === 'ieee') {
++  if (isNumbered(style)) {
+     let n = 1;
+     for (const tag of citedTags) { const s = real.find(x => x.tag.toLowerCase() === tag.toLowerCase()); if (s && !numbers.has(s.tag)) numbers.set(s.tag, n++); }
+     for (const s of real) if (!numbers.has(s.tag)) numbers.set(s.tag, n++);
+@@ -609,7 +667,7 @@ export function formatBibliography(style, sources, citedTags = []) {
+   const format = ENTRY[style] || ENTRY[DEFAULT_STYLE];
+   const context = citationContext(style, sources, citedTags);
+   const real = sources.filter(s => !isPlaceholder(s));
+-  const ordered = style === 'ieee' ? [...real].sort((a, b) => context.numbers.get(a.tag) - context.numbers.get(b.tag))
++  const ordered = isNumbered(style) ? [...real].sort((a, b) => context.numbers.get(a.tag) - context.numbers.get(b.tag))
+     : [...real].sort((a, b) => compareAuthors(a, b) || field(a, 'Year').localeCompare(field(b, 'Year')) || (context.letters.get(a.tag) || '').localeCompare(context.letters.get(b.tag) || '') || sortKey(field(a, 'Title')).localeCompare(sortKey(field(b, 'Title'))));
+   return ordered.map(source => ({ tag: source.tag, runs: format(source, { letter: context.letters.get(source.tag) || '', number: context.numbers.get(source.tag) }) }));
+ }
+@@ -619,7 +677,12 @@ export function formatBibliography(style, sources, citedTags = []) {
+  * as runs. Missing sources and placeholders show their tag.
+  */
+ export function formatCitation(style, entries, context = { numbers: new Map(), letters: new Map() }) {
++  if (style === 'apaid') return inIndonesian(formatCitation)('apa', entries, context);
+   const r = new Runs();
++  if (style === 'vancouver') {
++    const parts = entries.map(e => { const n = e.source && !isPlaceholder(e.source) ? context.numbers.get(e.source.tag) : null; return `${e.prefix ? `${e.prefix} ` : ''}${n || e.tag}${e.pages ? ` (p. ${pageRange(e.pages)})` : ''}${e.suffix ? ` ${e.suffix}` : ''}`; });
++    return r.add(`(${parts.join(',')})`).done();
++  }
+   if (style === 'ieee') {
+     const parts = entries.map(e => {
+       const n = e.source && !isPlaceholder(e.source) ? context.numbers.get(e.source.tag) : null;
+@@ -635,7 +698,7 @@ export function formatCitation(style, entries, context = { numbers: new Map(), l
+     const source = e.source;
+     if (!source || isPlaceholder(source)) { r.add(source?.tag || e.tag); if (e.suffix) r.add(`, ${e.suffix}`); return; }
+     const { list } = contributors(source), title = strip(field(source, 'ShortTitle') || field(source, 'Title'));
+-    const year = `${field(source, 'Year') || (style === 'harvard' ? 'no date' : 'n.d.')}${context.letters.get(source.tag) ? `${!field(source, 'Year') ? (style === 'apa' ? '-' : style === 'harvard' ? ' ' : '') : ''}${context.letters.get(source.tag)}` : ''}`;
++    const year = `${field(source, 'Year') || (style === 'harvard' ? 'no date' : W.nd)}${context.letters.get(source.tag) ? `${!field(source, 'Year') ? (style === 'apa' ? '-' : style === 'harvard' ? ' ' : '') : ''}${context.letters.get(source.tag)}` : ''}`;
+     const italicTitle = ['Book', 'Report', 'Film', 'InternetSite', 'DocumentFromInternetSite', 'Misc'].includes(source.type);
+     const who = () => {
+       if (list.length) { r.add(citeNames(list, style)); return true; }
+@@ -652,7 +715,7 @@ export function formatCitation(style, entries, context = { numbers: new Map(), l
+       const named = !e.noAuthor && who();
+       const comma = style === 'chicago' ? ' ' : ', ';
+       if (!e.noYear) r.add(`${named ? comma : ''}${year}`);
+-      const locator = pages ? (style === 'chicago' ? pages : `${isRange(pages) ? 'pp.' : 'p.'} ${pages}`) : '';
++      const locator = pages ? (style === 'chicago' ? pages : `${isRange(pages) ? W.pp : W.p} ${pages}`) : '';
+       const volume = e.volume ? (style === 'chicago' ? `${e.volume}:` : `vol. ${e.volume}`) : '';
+       if (volume || locator) r.add(`${named || !e.noYear ? ', ' : ''}${style === 'chicago' ? `${volume}${locator}` : [volume, locator].filter(Boolean).join(', ')}`);
+     }
 diff --git a/src/documents/src/engine/docx-approximate-drawing.js b/src/documents/src/engine/docx-approximate-drawing.js
 new file mode 100644
 index 00000000..6f3e3767
@@ -664,12 +951,155 @@ index 80faa008..4b0cc3d2 100644
      // An editing-layout limit can still have a useful structured preview.
      // Retry with the same display-only path used for unsupported XML features.
      if (!pkg.readOnly) {
+diff --git a/src/documents/src/lib/assistant-sources.js b/src/documents/src/lib/assistant-sources.js
+new file mode 100644
+index 00000000..a87aeae3
+--- /dev/null
++++ b/src/documents/src/lib/assistant-sources.js
+@@ -0,0 +1,137 @@
++/**
++ * Writing from the person's own reference library: the assistant searches and reads its entries, asks the person to
++ * pick more, and cites them with markers, "[@smith2020, p. 4; @lee2019]", which become real citation fields.
++ *
++ * A model readily invents sources, so nothing is taken on trust: a marker must name an entry of the library or of
++ * the document, an entry must have been read in this request before it is cited for the first time, and an
++ * author-year citation typed as plain text is turned into a marker when it names a known source and refused when not.
++ */
++import { library } from './source-library.js';
++
++const T = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
++const SOURCE_TOOLS = [
++  T('search_library', 'Search the person\'s own reference library (titles, authors, abstracts, notes). Returns entries with their keys. Without a query it lists the newest.', { query: { type: 'string' } }),
++  T('read_source', 'Read what is known of up to 6 library entries: abstract, the person\'s notes, and passages of the full text when a file is linked. Read an entry before you cite it.', { keys: { type: 'array', items: { type: 'string' }, description: 'Keys such as "smith2020".' }, question: { type: 'string', description: 'What you want to know; finds the fitting passages in the full text.' } }, ['keys']),
++  T('add_references', 'Search journals and books on the internet for the person. A window shows the results and the person picks what goes into the library; you get what they picked, with abstracts. Use it when the library has nothing suitable, or when the person asks for new references. You cannot find sources any other way.', { queries: { type: 'array', items: { type: 'string' }, description: '1 to 4 search phrases of 2 to 6 words on the topic, the best one first. Give Indonesian and English ones.' } }, ['queries']),
++  T('insert_bibliography', 'Insert the reference list, generated from the citations in the document, or refresh the one that is there. Never type a reference list yourself.', { after: { type: 'string', description: 'Paragraph label to put it after, or "end".' }, heading: { type: 'string', description: 'Its heading, e.g. "Daftar Pustaka".' } }),
++];
++export const SOURCE_READS = ['search_library', 'read_source', 'add_references'];
++const TOPIC = /\b(si?tasi|cit(e|ation|ing)s?|(di)?kutip(an|lah)?|mengutip|referensi|references?|rujukan|pustaka|literatur\w*|literature|bibliogra\w+|jurnal|journals?|sources?|sumber|penelitian terdahulu|kajian|tinjauan|landasan teori|state of the art|doi|zotero|mendeley)\b/i;
++const RULES = `
++
++Sources and citations
++- Cite only with markers that hold keys from the library or this document: [@smith2020], [@smith2020, p. 12], [@smith2020; @lee2019]. After an author named in the sentence use [-@smith2020], as in: Smith [-@smith2020] shows that…. The markers become real citations in the document's style. Never type (Smith, 2020), [1] or a reference list yourself.
++- You do not know any other source. Never cite from memory, and never make up a key, author, year, page or DOI. If the library lacks what is needed, call add_references once; if the person picks nothing, write without citations and put [perlu sumber] where one is missing.
++- Read entries with read_source before citing them. Cite an entry only for what its abstract, notes or passages say; put it in your own words, and do not add findings, numbers or page numbers that were not shown to you. Text without a source is fine as long as it is not presented as someone's finding.
++- For a text based on literature, compare and connect the sources by theme instead of listing them one by one, and end with insert_bibliography when the document has no reference list yet.
++- In your last message say which sources you used, and name any that you only knew by title or abstract.`;
++
++/* ---------- markers ---------- */
++export const MARKER = /\[-?@[^\]\n]{1,300}\]/g;
++const PAGES = /^(?:pp?|pages?|hlm|hal|halaman|h)\.?\s*(\d[\d\s,–-]*|[ivxlc]+)$/i;
++/** "[@a, p. 3; -@b]" → [{ tag, pages, noAuthor }], or null. */
++export function parseMarker(text) {
++  const list = text.replace(/^\[|\]$/g, '').split(';').map(part => { const m = /^\s*(-)?@([^\s,;\]]+)\s*(?:,?\s*(.+?))?\s*$/.exec(part); return m && { tag: m[2].replace(/[.:]+$/, ''), noAuthor: !!m[1], pages: PAGES.exec(m[3] || '')?.[1].replace(/\s*[-–]\s*/g, '-').trim() || '' }; });
++  return list.length && list.every(Boolean) ? list : null;
++}
++export const markerText = list => `[${list.map(c => `${c.noAuthor ? '-' : ''}@${c.tag}${c.pages ? `, p. ${c.pages}` : ''}`).join('; ')}]`;
++/** A citation field's instruction as the marker the model reads. */
++export const citationMarker = c => markerText(c.tags.map((tag, i) => { const o = i ? c.sourceOptions?.[i - 1] || {} : c; return { tag, pages: o.pages, noAuthor: o.noAuthor }; }));
++
++const NAME = "\\p{Lu}[\\p{L}\\p{M}'’-]+", YEAR = '((?:19|20)\\d\\d)([a-z])?', LOCATOR = '(?:\\s*,\\s*(?:pp?|hlm|hal)\\.?\\s*([\\d–-]+))?';
++const IN_PARENS = new RegExp(`\\(([^()\\n]{2,240}?${YEAR}[^()\\n]{0,24})\\)`, 'gu');
++const ONE = new RegExp(`^(?:lihat|see|bdk\\.?|cf\\.?|e\\.g\\.?,?|mis(?:alnya|\\.),?)?\\s*(\\p{Lu}[^\\d;]{1,110}?)(\\s*,)?\\s*${YEAR}${LOCATOR}$`, 'u');
++const NARRATIVE = new RegExp(`(?<![\\p{L}@])(${NAME}(?:(?:,? (?:dan|and|&) |, )${NAME}){0,3}(?: et al\\.?,?| dkk\\.?,?)?) \\(${YEAR}${LOCATOR}\\)`, 'gu');
++const REPORTS = /^\s*(,\s*)?(menyatakan|menjelaskan|menemukan|menunjukkan|mengemukakan|berpendapat|menyebut|mengungkap|menegaskan|mendefinisikan|menyimpulkan|melaporkan|membuktikan|mengatakan|menulis|found|finds|show|argue|state|report|suggest|define|conclude|claim|note)/i, INTRO = /\b(menurut|oleh|dari|according to|by|pendapat|penelitian|studi|study|teori|hasil)\s*$/i;
++const ENTRY = new RegExp(`^(?:\\[?\\d+[\\].]\\s*)?${NAME}(?: ${NAME})*,? (?:\\p{Lu}\\.|\\p{Lu}[\\p{L}]+).{0,160}\\(?(?:19|20)\\d\\d[a-z]?\\)?[.,;].{12,}`, 'u');
++const plain = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
++const people = s => s.names?.Author?.length ? s.names.Author : s.names?.Editor || [];
++
++/**
++ * `citations`: the References tab's commands (sources of the document, saving them). `fail(text)` refuses a command.
++ */
++export function createSources({ citations, body, plainText, fail }) {
++  let seen = new Set(), request = '';
++  const docSources = () => citations.documentData().data.sources, key = t => String(t).replace(/^\[?-?@|\]$/g, '').trim();
++  const inDocument = tag => docSources().find(s => s.tag.toLowerCase() === tag.toLowerCase());
++  const known = tag => { const own = inDocument(tag), entry = library().cari(tag); return own ? { source: own, own: true } : entry ? { source: entry } : null; };
++  const everything = () => [...docSources(), ...library().semua().filter(e => !inDocument(e.tag))];
++  const near = q => { const l = library().saring(q).slice(0, 4).map(library().baris); return l.length ? ` Close entries:\n${l.join('\n')}` : library().semua().length ? '' : ' The library is empty; call add_references.'; };
++  /** Known sources by first author's surname and year. */
++  const named = (names, year) => { const first = plain(names.replace(/\s*(?:,|&|\bdan\b|\band\b|et al|dkk).*$/iu, '')); return everything().filter(s => s.fields?.Year === year && first && people(s).slice(0, 1).some(p => { const n = plain(p.corporate || p.last); return n === first || first.endsWith(` ${n}`) || n.endsWith(` ${first}`); })); };
++
++  /** Author-year citations typed as text: markers for known sources; others are refused unless the person's own text has them. */
++  function typed(text, own) {
++    const pick = (names, year, label) => { const l = named(names, year); if (l.length > 1) fail(`"${label}" fits several sources: ${l.slice(0, 5).map(s => `[@${s.tag}] ${s.fields?.Title}`).join('; ')}. Use the marker of the right one.`); return l[0]; };
++    const refuse = label => fail(`"${label}" is not in the person's library or document, so it cannot be cited. Do not cite from memory. Use search_library or add_references and cite with [@key], or write the sentence without a source and put [perlu sumber].`);
++    text = text.replace(IN_PARENS, (all, inside) => {
++      const parts = inside.split(';').map(s => ONE.exec(s.trim())); if (!parts.every(Boolean)) return all;
++      const list = parts.map(([, names, comma, year, , pages]) => { const s = pick(names, year, all); return s ? { tag: s.tag, pages: pages || '' } : { unknown: comma || /et al|dkk|&/i.test(names) }; });
++      if (list.every(x => x.tag)) return markerText(list);
++      if (own.includes(all) || !list.some(x => x.unknown)) return all; return refuse(all);
++    });
++    return text.replace(NARRATIVE, (all, names, year, letter, pages, at) => {
++      const s = pick(names, year, all); if (s) return `${names} ${markerText([{ tag: s.tag, noAuthor: true, pages: pages || '' }])}`;
++      if (own.includes(all) || !(/et al|dkk| dan | and | & /i.test(names) || INTRO.test(text.slice(0, at)) || REPORTS.test(text.slice(at + all.length)))) return all; return refuse(all);
++    });
++  }
++  /** Check and tidy every citation in a command's texts. { args, picked: library entries it cites that the document lacks }. */
++  function prepare(args) {
++    const own = `${request}\n${body().paragraphs.map(p => `${plainText(p)}\n${p.runs.map(r => r.text).join('')}`).join('\n')}`, picked = new Map(), unread = new Set();
++    const text = value => {
++      const s = typed(value, own);
++      for (const line of s.split('\n')) if (ENTRY.test(line.trim().replace(/\*/g, '')) && !own.includes(line.trim())) fail(`"${line.trim().slice(0, 80)}…" looks like a typed reference list entry. Do not type the list; call insert_bibliography, which builds it from the citations.`);
++      return s.replace(MARKER, m => {
++        const list = parseMarker(m); if (!list) return fail(`The citation ${m} is not written correctly. Use [@key], [@key, p. 12] or [@key1; @key2].`);
++        for (const c of list) {
++          const k = known(c.tag); if (!k) { if (own.includes(m)) return m; fail(`There is no source with the key "${c.tag}". Never invent keys.${near(c.tag.replace(/\d+|[-_:]/g, ' '))}`); }
++          c.tag = k.source.tag; if (k.source.ditarik) fail(`[@${c.tag}] was retracted by its publisher. Do not cite it; choose another source.`);
++          // A page number can only come from the full text or from the person.
++          if (c.pages && !k.own && !k.source.berkas && !request.includes(c.pages)) c.pages = '';
++          if (!k.own) { picked.set(c.tag, k.source); if (!seen.has(c.tag.toLowerCase())) unread.add(c.tag); }
++        }
++        return markerText(list);
++      });
++    };
++    const walk = (v, on) => typeof v === 'string' ? on ? text(v) : v : Array.isArray(v) ? v.map(x => walk(x, on)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, on || ['text', 'rows', 'replace', 'paragraphs'].includes(k) && k !== 'style')])) : v;
++    const out = Array.isArray(args.paragraphs) ? { ...args, paragraphs: args.paragraphs.map(p => typeof p === 'string' ? text(p) : { ...p, text: text(String(p?.text ?? '')) }) } : walk(args, false);
++    if (unread.size) fail(`Read these first with read_source, then write only what they support: ${[...unread].join(', ')}.`);
++    return { args: out, picked: [...picked.values()] };
++  }
++
++  const read = async (entries, question) => {
++    const small = !!window.frameElement?.eko?.hemat?.(), room = Math.floor((small ? 4200 : 16000) / entries.length), out = [];
++    for (const e of entries) { out.push((e.own ? `[@${e.source.tag}] ${people(e.source).map(p => p.corporate || p.last).join(', ')} (${e.source.fields?.Year || 'n.d.'}). ${e.source.fields?.Title || ''}\nOnly its bibliographic data is known, not the content.` : await library().baca(e.source, question, small || entries.length > 2)).slice(0, room)); seen.add(e.source.tag.toLowerCase()); }
++    return out.join('\n\n');
++  };
++  const TOOL = {
++    search_library(a) {
++      const l = library().saring(a.query || ''), total = library().semua().length; if (!total) return 'The library is empty. Call add_references to let the person choose sources.';
++      return l.length ? `${l.slice(0, 15).map(library().baris).join('\n')}${l.length > 15 ? `\n(${l.length - 15} more; use a narrower query)` : ''}` : `Nothing in the library (${total} entries) matches "${a.query}". Try other words, or call add_references.`;
++    },
++    async read_source(a) {
++      const keys = [...new Set([a.keys ?? a.key ?? []].flat().map(key).filter(Boolean))]; if (!keys.length) fail('keys is missing or empty.');
++      const list = keys.slice(0, 6).map(k => { const entry = library().cari(k); if (entry) return { source: entry }; const own = inDocument(k); return own ? { source: own, own: true } : fail(`There is no source with the key "${k}".${near(k.replace(/\d+|[-_:]/g, ' '))}`); });
++      return await read(list, String(a.question || '')) + (keys.length > 6 ? '\n\n(At most 6 per call; ask again for the others.)' : '');
++    },
++    async add_references(a) {
++      const queries = [a.queries ?? a.query ?? []].flat().map(q => String(q).trim()).filter(Boolean).slice(0, 4); if (!queries.length) fail('queries is missing or empty.');
++      window.frameElement?.eko?.status?.('Menunggu Anda memilih referensi…');
++      const r = await library().pilih({ kata: queries[0], usul: queries.slice(1), untuk: 'Pilih referensi untuk asisten', tombol: 'Pakai referensi ini', halaman: false });
++      if (!r) return 'The person closed the window without picking anything. Do not open it again. Go on without new references: use what the library has, or write without citations and mark missing sources with [perlu sumber].';
++      return `The person picked ${r.entri.length}. They are in the library now:\n\n${await read(r.entri.slice(0, 10).map(source => ({ source })), '')}${r.entri.length > 10 ? `\n\nAlso picked, read them before citing: ${r.entri.slice(10).map(e => e.tag).join(', ')}` : ''}`;
++    },
++  };
++  return {
++    prepare, TOOL,
++    start(text) { request = text; seen = new Set(); },
++    /** The tools, rules and list of sources that go with a request; empty when it has nothing to do with sources. */
++    offer(text, small) {
++      const own = docSources(), all = library().semua(); if (!TOPIC.test(text) && !own.length && !(all.length && !small)) return { tools: [], rules: '', context: '' };
++      const list = [...new Set([...library().saring(text), ...library().saring('')])].slice(0, small ? 6 : 25), extra = own.filter(s => !library().cari(s.tag));
++      return { tools: SOURCE_TOOLS, rules: RULES, context: `\n\n[The person's reference library: ${all.length} entries${all.length > list.length ? '; the closest are listed, use search_library for others' : ''}]\n${list.map(library().baris).join('\n') || '(empty)'}${extra.length ? `\nOnly in this document: ${extra.slice(0, 20).map(s => `[@${s.tag}] ${s.fields?.Title || ''}`).join('; ')}` : ''}` };
++    },
++    /** Markers in a reply as a reader would write them. */
++    show: text => text.replace(MARKER, m => { const l = parseMarker(m)?.map(c => { const s = known(c.tag)?.source; return s && { ...c, who: (n => n.length > 2 ? `${n[0]} dkk.` : n.join(' dan '))(people(s).map(p => p.corporate || p.last)), year: s.fields?.Year || 't.t.' }; }); return l?.every(Boolean) ? `(${l.map(c => c.noAuthor ? c.year : `${c.who}, ${c.year}`).join('; ')})` : m; }),
++  };
++}
 diff --git a/src/documents/src/lib/assistant-tools.js b/src/documents/src/lib/assistant-tools.js
 new file mode 100644
-index 00000000..fe75a962
+index 00000000..ae1a7e8d
 --- /dev/null
 +++ b/src/documents/src/lib/assistant-tools.js
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,460 @@
 +/**
 + * What the assistant can do to the open document. Each tool reads the document or makes one change through the
 + * engine, so every change is a normal edit: undoable, and a tracked change when marking is on.
@@ -678,6 +1108,9 @@ index 00000000..fe75a962
 + * commands written at once still finds the right places. Tables are T1, T2, …; their cells hold ordinary paragraphs.
 + */
 +import { cellContext, tableCells, rowGrid } from '../engine/tables.js';
++import { parseCitation } from '../engine/bibliography.js';
++import { library } from './source-library.js';
++import { MARKER, SOURCE_READS, citationMarker, createSources, parseMarker } from './assistant-sources.js';
 +
 +export const AI_AUTHOR = 'Asisten AI';
 +const OBJECT = '\ufffc';
@@ -704,7 +1137,7 @@ index 00000000..fe75a962
 +  T('delete_table_part', 'Delete the row, the column or the whole table that holds the given cell paragraph.', { paragraph: PARA, part: { type: 'string', enum: ['row', 'column', 'table'] } }, ['paragraph', 'part']),
 +  T('add_comment', 'Attach a comment to a paragraph, or to a quote in it. Use it for remarks and suggestions that should not change the text.', { paragraph: PARA, quote: { type: 'string' }, text: { type: 'string' } }, ['paragraph', 'text']),
 +];
-+const READS = new Set(['read_document', 'get_outline', 'find_text']);
++const READS = new Set(['read_document', 'get_outline', 'find_text', ...SOURCE_READS]);
 +
 +export const systemPrompt = () => `You are the AI assistant built into Dokumen, a word processor whose files are .docx. You help the person write, edit, format, check and understand the document that is open beside this chat, and you change it yourself with commands.
 +
@@ -736,12 +1169,20 @@ index 00000000..fe75a962
 +    table(model, label) { const n = +String(label ?? '').replace(/^\s*T/i, ''); return /^\s*T/i.test(label) ? model.tables.find(t => tables.get(t.id) === n) : undefined; },
 +  };
 +}
++/** The paragraph's citations: { start, end, marker }. */
++function citesIn(p) {
++  if (!p.fieldMarkers?.length || !library()) return [];
++  return p.fieldMarkers.filter(m => m.type === 'start' && m.field.type === 'CITATION').flatMap(m => { const end = p.fieldMarkers.find(x => x.type === 'end' && x.field.id === m.field.id), c = end && end.offset > m.offset && parseCitation(m.field.instruction); return c ? [{ start: m.offset, end: end.offset, marker: citationMarker(c) }] : []; });
++}
 +/** The text a reader sees, with the place of each character in the paragraph. Tracked deletions are left out; objects show as ⟦n⟧. */
 +function visible(p) {
-+  let text = '', at = 0, n = 0; const map = [];
++  let text = '', at = 0, n = 0; const map = [], cites = citesIn(p);
 +  for (const run of p.runs) {
 +    if (run.revision?.type === 'del') { at += run.text.length; continue; }
 +    for (const c of run.text) {
++      const cite = cites.length && cites.find(x => x.start <= at && at < x.end);
++      // A citation reads as its marker, one unbreakable piece that stands for the whole field.
++      if (cite) { if (!cite.shown) { cite.shown = true; map.push(...Array(cite.marker.length - 1).fill(cite.start), cite.end - 1); text += cite.marker; } at += c.length; continue; }
 +      if (c === OBJECT) { const s = run.field ? run.field.cachedText || `⟦${++n}⟧` : `⟦${++n}⟧`; if (run.field?.cachedText) n++; map.push(...Array(s.length).fill(at)); text += s; } else { map.push(...Array(c.length).fill(at)); text += c === '\f' || c === '\u000e' || c === '\v' ? ' ' : c; }
 +      at += c.length;
 +    }
@@ -835,13 +1276,13 @@ index 00000000..fe75a962
 +  return { text, style };
 +}
 +const flat = l => l.flatMap(x => { const s = typeof x === 'string' ? x : x?.text; return String(s ?? '').split(/\n+/).map(t => (typeof x === 'string' ? t : { ...x, text: t })); }).filter((x, i, a) => a.length === 1 || String(typeof x === 'string' ? x : x.text).trim()).map(item);
-+const tokens = s => s.match(/⟦\d+⟧|\s+|[\p{L}\p{M}\p{N}]+|[^\s\p{L}\p{M}\p{N}]/gu) || [];
++const tokens = s => s.match(/\[-?@[^\]\n]+\]|⟦\d+⟧|\s+|[\p{L}\p{M}\p{N}]+|[^\s\p{L}\p{M}\p{N}]/gu) || [];
 +/** Word-level edits [{start, end, text}] that turn `a` into `b`; near ones are joined so the marks stay readable. */
 +export function wordEdits(a, b) {
 +  const x = tokens(a), y = tokens(b); let s = 0, e = 0;
 +  while (s < x.length && s < y.length && x[s] === y[s]) s++;
 +  while (e < x.length - s && e < y.length - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
-+  const weight = t => (/[\p{L}\p{N}⟦]/u.test(t) ? 4 : 1); // words matter more than the spaces between them
++  const weight = t => (/^\[-?@/.test(t) ? 8 : /[\p{L}\p{N}⟦]/u.test(t) ? 4 : 1); // words matter more than the spaces between them
 +  const p = x.slice(s, x.length - e), q = y.slice(s, y.length - e), n = p.length, m = q.length, pairs = [];
 +  if (n * m && n * m < 3e6) {
 +    const w = m + 1, d = new Uint32Array((n + 1) * w); for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i * w + j] = Math.max(d[(i + 1) * w + j], d[i * w + j + 1], p[i] === q[j] ? d[(i + 1) * w + j + 1] + weight(p[i]) : 0);
@@ -857,27 +1298,47 @@ index 00000000..fe75a962
 +const longest = p => p.runs.filter(r => r.text.trim() && !r.image && r.revision?.type !== 'del').sort((a, b) => b.text.length - a.text.length)[0];
 +const pickKeys = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] !== undefined).map(k => [k, o[k]]));
 +
-+export function createDocumentTools({ editor, readOnly = () => false, confirm = async () => true, tracking = () => true, onChange = () => {} }) {
++export function createDocumentTools({ editor, readOnly = () => false, confirm = async () => true, tracking = () => true, onChange = () => {}, citations = null }) {
 +  const labels = createLabels();
 +  const model = () => editor().session.body;
 +  const fail = text => { throw Object.assign(new Error(text), { plain: true }); };
 +  const at = label => { const m = model(), i = labels.index(m, label); if (i < 0) fail(`There is no paragraph ${label}. Labels run from ${labels.of(m.paragraphs[0])} to ${labels.of(m.paragraphs.at(-1))}; use get_outline or find_text.`); return i; };
 +  const span = a => { const i = at(a.from ?? a.paragraph), j = a.to ? at(a.to) : i; return i <= j ? [i, j] : [j, i]; };
-+  const cut = s => { s = s.replace(/\s+/g, ' ').trim(); return s.length > 46 ? s.slice(0, 44).trimEnd() + '…' : s; };
++  const sources = citations && library() ? createSources({ citations, body: model, plainText, fail }) : null; let cites = null, fields = null;
++  const cut = s => { s = (sources ? sources.show(s) : s).replace(/\s+/g, ' ').trim(); return s.length > 46 ? s.slice(0, 44).trimEnd() + '…' : s; };
 +
 +  /** One change: `work(model)` runs as one undo step, marked as the assistant's when marking is on. */
 +  function change(label, work, { track = true } = {}) {
 +    const engine = editor(); engine.finishComposition(); if (engine.session.path !== null) engine.editStory(null);
-+    const body = engine.session.body, was = body.trackChanges, author = body.revisionAuthor, before = body.revision; let failure, value, done;
++    const body = engine.session.body, was = body.trackChanges, author = body.revisionAuthor, before = body.revision, saving = cites?.picked.length ? citations.withSources(cites.picked) : null; let failure, value, done;
 +    labels.sync(body);
 +    body.trackChanges = track && (tracking() || was); if (body.trackChanges) body.revisionAuthor = AI_AUTHOR;
-+    try { done = engine.execute(() => { value = work(body); return true; }, e => { failure = e; }, { label }, true); }
++    try { done = engine.execute(() => { value = work(body); if (fields) settleCitations(body, saving); return true; }, e => { failure = e; }, { label, ...(saving?.added && { settings: true }) }, true); }
 +    finally { body.trackChanges = was; body.revisionAuthor = author; }
 +    engine.onSelection?.();
 +    if (!done) fail(failure?.message || 'The document cannot be changed now.');
 +    if (body.revision === before) return { value, same: true };
 +    labels.sync(body); onChange({ label, step: engine.session.history.at(-1), id: value?.id });
 +    return { value };
++  }
++  /** Markers in the new text become citation fields; the other citations and the reference list follow, in the same undo step. */
++  function settleCitations(m, saving) {
++    if (cites && saving?.added) saving.write(fields);
++    const { sources: list, style } = saving || { sources: citations.documentData().data.sources, style: citations.currentStyle() }, tags = new Map(cites?.picked.map((p, i) => [p.tag.toLowerCase(), saving.tags[i]])), marking = m.trackChanges, spot = { ...m.selection }; let placed = 0;
++    if (cites) for (const hit of [...m.text.matchAll(MARKER)].reverse()) {
++      const c = parseMarker(hit[0])?.map(x => ({ ...x, tag: tags.get(x.tag.toLowerCase()) || list.find(s => s.tag.toLowerCase() === x.tag.toLowerCase())?.tag })); if (!c?.every(x => x.tag)) continue;
++      m.trackChanges = false;
++      try {
++        m.select(hit.index, hit.index + hit[0].length); m.replaceUntracked('', { checkpoint: false });
++        const before = m.text, had = new Set(m.paragraphs.flatMap(p => (p.fieldMarkers || []).map(x => x.field.id))), { tag, ...first } = c[0];
++        // Written as author and year first: numbers would change other citations too, and only one new stretch can be marked.
++        m.select(hit.index); fields.insertCitation(m, { tags: c.map(x => x.tag), ...first, sourceOptions: c.slice(1) }, list, 'apa');
++        if (marking) m.trackInsertion(before, had); placed++;
++      } finally { m.trackChanges = marking; }
++    }
++    if (!placed && !fields.citationFields(m.paragraphs).length) return;
++    m.trackChanges = false; try { fields.updateCitations(m, list, style); fields.updateBibliographies(m, list, style); } finally { m.trackChanges = marking; }
++    if (!placed) m.select(spot.anchor, spot.focus);
 +  }
 +  const lengthAt = (m, i) => lengthOf(m.paragraphs[i]);
 +  function rewrite(m, i, text) {
@@ -1048,6 +1509,18 @@ index 00000000..fe75a962
 +      });
 +      return `Inserted table ${label} with ${rows.length} rows.`;
 +    },
++    insert_bibliography(a) {
++      if (!sources) fail('This document has no reference tools.');
++      const { data, style } = citations.documentData(); if (!data.sources.length) fail('No source is cited in the document yet. Cite sources with [@key] first.');
++      const m0 = model(), there = m0.paragraphs.some(p => p.fieldMarkers?.some(x => x.field.type === 'BIBLIOGRAPHY')); if (there) { change('Memperbarui daftar pustaka', m => { fields.updateBibliographies(m, data.sources, style); }, { track: false }); return `The reference list is already in the document and is up to date (${data.sources.length} sources).`; }
++      const typedHeading = m0.paragraphs.findLast(p => !p.cellId && /^(\d+\.?\s*|bab [ivx]+\s*)?(daftar (pustaka|rujukan|referensi)|referensi|references|bibliography)$/i.test(plainText(p).trim()));
++      const r = change('Menambah daftar pustaka', m => {
++        const heading = String(a.heading || (/^(apaid)$/.test(style) || /\b(yang|dan|dengan|untuk)\b/i.test(m.text) ? 'Daftar Pustaka' : 'References')).trim(), i = typedHeading ? m.paragraphs.findIndex(p => p.id === typedHeading.id) : -1;
++        const blank = i >= 0 && m.paragraphs[i + 1] && !lengthOf(m.paragraphs[i + 1]) && !m.paragraphs[i + 1].cellId, put1 = blank ? { first: i + 1 } : put(m, i >= 0 ? { after: labels.of(typedHeading) } : { after: a.after || 'end' }, i >= 0 ? [{ text: '', style: 'normal' }] : [{ text: heading, style: 'heading1' }, { text: '', style: 'normal' }]), at = put1.first + (i >= 0 ? 0 : 1), id = m.paragraphs[put1.first].id;
++        m.select(m.paragraphOffset(at)); fields.insertBibliography(m, data.sources, style, {}); return { id: i >= 0 ? typedHeading.id : id };
++      }, { track: false });
++      return r.same ? 'Nothing changed.' : `Reference list inserted with ${data.sources.length} sources.`;
++    },
 +    insert_table_rows(a) {
 +      const i = at(a.after), m0 = model(); if (!m0.paragraphs[i].cellId) fail(`${a.after} is not in a table.`); const rows = (a.rows || []).map(r => [r].flat()); if (!rows.length) fail('rows is missing or empty.');
 +      change(`Menambah ${rows.length} baris tabel`, m => { m.select(m.paragraphOffset(i)); for (const r of rows) { m.insertTableRow(); const c = m.tableContext, cells = rowGrid(c.row).map(x => x.cell).filter(x => x.vMerge !== 'continue'); cells.forEach((cell, k) => cellText(m, cell.id, r[k])); m.selectCell(cells[0].id); } return { id: m.paragraphs[m.locate(m.selection.focus).index].id }; });
@@ -1067,24 +1540,31 @@ index 00000000..fe75a962
 +      return 'Comment added.';
 +    },
 +  };
++  if (sources) Object.assign(TOOL, sources.TOOL);
 +  return {
-+    labels,
++    labels, sources,
++    /** Citation markers in a reply, written out for the reader. */
++    show: text => (sources ? sources.show(text) : text),
 +    context: limit => documentContext(editor(), labels, limit),
 +    /** Run one command; resolves the text the model reads. Errors come back as text, so the model can correct itself. */
 +    async run(name, args) {
 +      const engine = editor(); if (!engine) return 'Error: the document is closed.'; labels.sync(model());
 +      if (!TOOL[name]) return `Error: unknown command ${name}.`;
 +      if (!READS.has(name) && (readOnly() || engine.readOnly || engine.viewOnly)) return 'Error: this document is read-only now, so it cannot be changed. Tell the person.';
-+      try { return await TOOL[name](args || {}); } catch (e) { if (!e.plain) console.warn('asisten', name, e); return `Error: ${e.message}`; }
++      try {
++        fields = sources ? (await citations.modules())[1] : null; cites = null;
++        if (sources && !READS.has(name) && /\[-?@|(19|20)\d\d/.test(JSON.stringify(args || {}))) { cites = sources.prepare(args); args = cites.args; }
++        return await TOOL[name](args || {});
++      } catch (e) { if (!e.plain) console.warn('asisten', name, e); return `Error: ${e.message}`; } finally { cites = null; }
 +    },
 +    isRead: name => READS.has(name),
 +  };
 +}
 diff --git a/src/documents/src/lib/assistant.js b/src/documents/src/lib/assistant.js
-index c0e387aa..a7ad5191 100644
+index c0e387aa..679ae04f 100644
 --- a/src/documents/src/lib/assistant.js
 +++ b/src/documents/src/lib/assistant.js
-@@ -1,62 +1,63 @@
+@@ -1,62 +1,64 @@
  /**
 - * The Assistant pane's conversation with Puter's AI: prompts that carry only
 - * the text the person chose to send (the selection or the whole document),
@@ -1142,13 +1622,14 @@ index c0e387aa..a7ad5191 100644
 +     * Resolves { text }; a cancelled request rejects with `cancelled`.
 +     */
 +    async ask(request, { signal, onText = () => {}, onStep = () => {} } = {}) {
-+      const small = !!host()?.hemat?.(), context = tools.context(small ? 7000 : 60000);
-+      const messages = [{ role: 'system', content: systemPrompt() }, ...turns.slice(small ? -3 : -10).flatMap(t => [{ role: 'user', content: t.request }, { role: 'assistant', content: t.reply }]),
-+        { role: 'user', content: `[Document now]\n${context}\n\n[Request]\n${request}` }];
++      const small = !!host()?.hemat?.(), context = tools.context(small ? 7000 : 60000), refs = tools.sources?.offer([request, ...turns.slice(-2).map(t => t.request)].join('\n'), small) || { tools: [], rules: '', context: '' };
++      tools.sources?.start([request, ...turns.map(t => t.request)].join('\n'));
++      const messages = [{ role: 'system', content: systemPrompt() + refs.rules }, ...turns.slice(small ? -3 : -10).flatMap(t => [{ role: 'user', content: t.request }, { role: 'assistant', content: t.reply }]),
++        { role: 'user', content: `[Document now]\n${context}${refs.context}\n\n[Request]\n${request}` }];
 +      const done = []; let text = '', cutTwice = 0;
 +      const finish = reply => { turns.push({ request, reply: `${reply}${done.length ? `\n[Commands run: ${done.slice(0, 12).join('; ')}]` : ''}`.slice(0, 2500) }); return { text: reply }; };
 +      for (let round = 0; round < MAX_ROUNDS; round++) {
-+        const r = await chat(messages, { tools: TOOLS, max_tokens: 6000, signal });
++        const r = await chat(messages, { tools: [...TOOLS, ...refs.tools], max_tokens: 6000, signal });
 +        if (signal?.aborted) throw Object.assign(new Error('Dihentikan'), { cancelled: true });
 +        text = answerOf(r); const calls = r?.message?.tool_calls || [];
 +        if (!calls.length) {
@@ -1182,10 +1663,10 @@ index c0e387aa..a7ad5191 100644
 -  if (!text) throw new Error('The assistant returned nothing to use');
 -  return { kind, text, paragraphs: answerParagraphs(text) };
 +/** Suggestions that fit what is in the document. */
-+export function suggestions({ selected, words, headings, tables, blanks, long }) {
-+  if (selected) return ['Perbaiki kalimat yang saya pilih', 'Persingkat bagian ini', 'Buat lebih resmi', ...(selected.lines > 2 ? ['Ubah bagian ini menjadi tabel'] : ['Kembangkan menjadi satu paragraf penuh'])];
-+  if (words < 15) return ['Buatkan surat undangan rapat', 'Buatkan laporan kegiatan lengkap dengan judul dan tabel', 'Buatkan proposal singkat dari file yang saya tambahkan'];
-+  return [blanks && 'Tunjukkan bagian yang masih kosong dan bantu isi', 'Perbaiki ejaan dan tata bahasa, tanpa mengubah maksudnya', long && 'Tulis ringkasan di awal dokumen', tables && 'Jelaskan isi tabel di dokumen ini', headings < 2 && words > 150 && 'Beri judul bagian supaya mudah dibaca', 'Beri komentar pada bagian yang perlu diperbaiki', !long && 'Lanjutkan tulisan ini'].filter(Boolean).slice(0, 4);
++export function suggestions({ selected, words, headings, tables, blanks, long, references }) {
++  if (selected) return [references && 'Dukung bagian ini dengan sitasi dari pustaka saya', 'Perbaiki kalimat yang saya pilih', 'Persingkat bagian ini', 'Buat lebih resmi', ...(selected.lines > 2 ? ['Ubah bagian ini menjadi tabel'] : ['Kembangkan menjadi satu paragraf penuh'])].filter(Boolean).slice(0, 5);
++  if (words < 15) return [references && 'Tulis tinjauan pustaka dari referensi saya', 'Buatkan surat undangan rapat', 'Buatkan laporan kegiatan lengkap dengan judul dan tabel', 'Buatkan proposal singkat dari file yang saya tambahkan'].filter(Boolean);
++  return [references && 'Tambahkan sitasi yang cocok dari pustaka saya', blanks && 'Tunjukkan bagian yang masih kosong dan bantu isi', 'Perbaiki ejaan dan tata bahasa, tanpa mengubah maksudnya', long && 'Tulis ringkasan di awal dokumen', tables && 'Jelaskan isi tabel di dokumen ini', headings < 2 && words > 150 && 'Beri judul bagian supaya mudah dibaca', 'Beri komentar pada bagian yang perlu diperbaiki', !long && 'Lanjutkan tulisan ini'].filter(Boolean).slice(0, 4);
  }
  
 -/** The readable message for a failed request (the provider's error stays on it as the cause). */
@@ -1200,6 +1681,55 @@ index c0e387aa..a7ad5191 100644
 +  const m = String(e?.message || e?.error?.message || e || '').trim();
 +  return m || 'Asisten belum bisa menjawab. Coba lagi sebentar lagi.';
  }
+diff --git a/src/documents/src/lib/source-library.js b/src/documents/src/lib/source-library.js
+index 01ba78b3..1bea86a3 100644
+--- a/src/documents/src/lib/source-library.js
++++ b/src/documents/src/lib/source-library.js
+@@ -12,13 +12,19 @@ const KEY = 'documents.bibliography.master';
+ const STYLE_KEY = 'documents.bibliography.style';
+ const portable = source => ({ tag: source.tag, type: source.type, names: source.names || {}, fields: source.fields || {}, ...(source.guid ? { guid: source.guid } : {}) });
+ 
++/** ekoffice keeps one library for the whole app (searching, abstracts, Zotero and Mendeley files); the master list is its bibliographic part. */
++export const library = () => { try { return window.frameElement?.eko?.pustaka || null; } catch { return null; } };
++const plain = value => JSON.parse(JSON.stringify(value)); // objects of this window, not of the page around it
++
+ export function loadMasterSources() {
++  if (library()) return plain(library().sumber());
+   try { const list = JSON.parse(localStore()?.getItem(accountKey(KEY)) || '[]'); return Array.isArray(list) ? list.filter(s => s && typeof s.tag === 'string') : []; }
+   catch { return []; }
+ }
+ 
+ export function saveMasterSources(list) {
+   const clean = list.map(portable);
++  if (library()) { library().samakan(clean).catch(console.error); return clean; }
+   try { localStore()?.setItem(accountKey(KEY), JSON.stringify(clean)); } catch { /* storage full or blocked */ }
+   kvSet(KEY, JSON.stringify(clean)).catch(() => {});
+   return clean;
+@@ -26,6 +32,7 @@ export function saveMasterSources(list) {
+ 
+ /** Merge the account's copy from Puter into this device's list (newer device edits win by tag). */
+ export async function syncMasterSources() {
++  if (library()) return loadMasterSources();
+   let remote = [];
+   try { remote = JSON.parse((await kvGet(KEY)) || '[]'); } catch { return loadMasterSources(); }
+   if (!Array.isArray(remote) || !remote.length) return loadMasterSources();
+@@ -37,6 +44,7 @@ export async function syncMasterSources() {
+ 
+ /** Add or replace sources (by tag) in the master list. */
+ export function rememberSources(sources) {
++  if (library()) sources = sources.filter(s => s.fields?.Title || Object.values(s.names || {}).some(l => l?.length));
+   const list = loadMasterSources();
+   for (const source of sources) {
+     const at = list.findIndex(s => s.tag.toLowerCase() === source.tag.toLowerCase());
+@@ -46,7 +54,7 @@ export function rememberSources(sources) {
+ }
+ 
+ export function preferredStyle() {
+-  try { return localStore()?.getItem(accountKey(STYLE_KEY)) || 'apa'; } catch { return 'apa'; }
++  try { return localStore()?.getItem(accountKey(STYLE_KEY)) || (library() ? 'apaid' : 'apa'); } catch { return 'apa'; }
+ }
+ export function rememberStyle(style) {
+   try { localStore()?.setItem(accountKey(STYLE_KEY), style); } catch { /* blocked */ }
 diff --git a/src/documents/src/styles/collab.css b/src/documents/src/styles/collab.css
 index 40411aa4..cb26d124 100644
 --- a/src/documents/src/styles/collab.css
@@ -1282,10 +1812,10 @@ index 4b4ae95d..18198e68 100644
    shapes: ci(7.5, 7.5, 5, 'bs') + r(8.5, 8.5, 9, 9, 'nf glassy', 2),
    // Shape Format: a paint bucket over a fill bar; a frame over an outline bar; stacked line weights; height and width arrows.
 diff --git a/src/documents/src/views/assistant-pane.js b/src/documents/src/views/assistant-pane.js
-index 110eaee5..c9cb8c3c 100644
+index 110eaee5..16a45d3f 100644
 --- a/src/documents/src/views/assistant-pane.js
 +++ b/src/documents/src/views/assistant-pane.js
-@@ -1,57 +1,40 @@
+@@ -1,57 +1,41 @@
  /**
 - * The Assistant pane: a conversation with Puter's AI beside the pages, about
 - * and for this document. Above the box the person chooses what goes with a
@@ -1310,19 +1840,20 @@ index 110eaee5..c9cb8c3c 100644
 +import { listItems, answerParagraphs, insertableText } from '../lib/ai.js';
 +import { createConversation, suggestions, assistantError } from '../lib/assistant.js';
 +import { createDocumentTools, selectionInfo, plainText, AI_AUTHOR } from '../lib/assistant-tools.js';
++import { library } from '../lib/source-library.js';
 +import { sidePane, preference } from './review-ui.js';
  import { commandIconEl } from '../ui/ribbon.js';
  
  const words = text => (String(text).trim().match(/\S+/gu) || []).length;
 -const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 +const marking = preference('eko:asisten-tandai', true);
-+const STEP = { read_document: 'Membaca dokumen…', get_outline: 'Membaca susunan dokumen…', find_text: 'Mencari di dokumen…', add_comment: 'Menulis komentar…' };
++const STEP = { read_document: 'Membaca dokumen…', get_outline: 'Membaca susunan dokumen…', find_text: 'Mencari di dokumen…', add_comment: 'Menulis komentar…', search_library: 'Mencari di pustaka referensi…', read_source: 'Membaca sumber…', add_references: 'Mencari referensi…', insert_bibliography: 'Menyusun daftar pustaka…' };
  
 -export function createAssistantPane({ editor, pkg, error, available = () => P.canUseAi(), chat = prompt => P.aiChat(prompt) }) {
 -  let scope = 'selection', history = [], busy = false, stopped = null;
 -  // Each reply's Undo button, with whether the reply's step is still the latest one.
 -  const undoSteps = new Map();
-+export function createAssistantPane({ editor, pkg, error, available = () => P.canUseAi(), chat = (messages, options) => P.aiChat(messages, options) }) {
++export function createAssistantPane({ editor, pkg, error, citations = null, available = () => P.canUseAi(), chat = (messages, options) => P.aiChat(messages, options) }) {
 +  let busy = null, card = null;
 +  // Reply cards whose Undo works only while their step is the latest one.
 +  const cards = new Set();
@@ -1363,7 +1894,7 @@ index 110eaee5..c9cb8c3c 100644
    });
    pane.body.append(log, form);
  
-@@ -101,46 +84,63 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
+@@ -101,46 +85,63 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
    window.addEventListener('resize', schedulePlace, { signal: keys.signal });
    window.visualViewport?.addEventListener('resize', schedulePlace, { signal: keys.signal });
  
@@ -1384,7 +1915,7 @@ index 110eaee5..c9cb8c3c 100644
 -  function setScope(next) { scope = next; renderContext(); renderEmpty(); input.focus(); }
 +  /* ---- The document ---- */
 +  const tools = createDocumentTools({
-+    editor, readOnly: () => !!pkg()?.readOnly, tracking: () => marking.get(),
++    editor, readOnly: () => !!pkg()?.readOnly, tracking: () => marking.get(), citations,
 +    onChange: change => card?.add(change),
 +    confirm: (text, label) => new Promise(ok => {
 +      const done = value => { ask.remove(); ok(value); }, ask = el('div.as-ask', { role: 'alertdialog', 'aria-label': text }, el('p', {}, text), el('div.as-actions', {}, el('button.btn.btn-sm.btn-primary', { type: 'button', onclick: () => done(true) }, label), el('button.btn.btn-sm.btn-outline', { type: 'button', onclick: () => done(false) }, 'Jangan')));
@@ -1436,7 +1967,7 @@ index 110eaee5..c9cb8c3c 100644
 +  function facts() {
 +    const m = editor().session.body, s = selectionInfo(editor()); let count = 0, headings = 0, blanks = false;
 +    for (const p of m.paragraphs) { const t = plainText(p); count += words(t); if (/^(heading|title|judul)/i.test(p.resolvedStyleName || '')) headings++; if (/\[[^\]\n]{2,40}\]|_{4,}|\.{6,}|…{3,}/.test(t)) blanks = true; }
-+    return { selected: s && { lines: s.text.split('\n').length }, words: count, headings, tables: m.tables.length, blanks, long: count > 400 };
++    return { selected: s && { lines: s.text.split('\n').length }, words: count, headings, tables: m.tables.length, blanks, long: count > 400, references: !!library()?.semua().length };
    }
    function renderEmpty() {
 -    if (log.querySelector('.as-message')) { empty.remove(); return; }
@@ -1459,7 +1990,7 @@ index 110eaee5..c9cb8c3c 100644
    function reveal(node) {
      if (!node.isConnected) return;
      const view = log.getBoundingClientRect(), box = node.getBoundingClientRect();
-@@ -149,141 +149,78 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
+@@ -149,141 +150,79 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
  
    async function submit(text) {
      const request = String(text || '').trim();
@@ -1650,6 +2181,7 @@ index 110eaee5..c9cb8c3c 100644
 +
 +  /** Simple Markdown for replies: paragraphs, lists, bold. Built from nodes, never from HTML. */
 +  function rich(text) {
++    text = tools.show(String(text || ''));
 +    const box = el('div.as-answer'); let list = null;
 +    const words = s => s.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).filter(Boolean).map(t => (/^\*\*/.test(t) ? el('b', {}, t.slice(2, -2)) : /^`/.test(t) ? el('code', {}, t.slice(1, -1)) : t));
 +    for (const line of String(text || '').split(/\n+/)) {
@@ -1665,7 +2197,7 @@ index 110eaee5..c9cb8c3c 100644
  
    return {
      pane, fab, titleButton,
-@@ -294,7 +231,7 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
+@@ -294,7 +233,7 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
      refresh() {
        fab.hidden = titleButton.hidden = !available() || !editor();
        schedulePlace();
@@ -1674,7 +2206,7 @@ index 110eaee5..c9cb8c3c 100644
        if (pane.isOpen && !busy) { renderContext(); if (!log.querySelector('.as-message')) renderEmpty(); }
      },
      commands: {
-@@ -305,6 +242,6 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
+@@ -305,6 +244,6 @@ export function createAssistantPane({ editor, pkg, error, available = () => P.ca
        if (!['tools', 'view'].includes(id) || !available()) return [];
        return [{ separator: true }, { label: 'Assistant', icon: 'assistant', shortcut: `${MOD_KEY}+Shift+I`, checked: id === 'view' ? pane.isOpen : undefined, disabled: !editor(), onSelect: () => toggle() }];
      },
@@ -1721,9 +2253,18 @@ index f26648e1..45c9b259 100644
      avatars, banner, attach, share, ensureShared, extendTab, extendMenu, shareItems,
      get live() { return live; },
 diff --git a/src/documents/src/views/editor.js b/src/documents/src/views/editor.js
-index 14e5e6bf..36d3d2a1 100644
+index 14e5e6bf..8af7ede8 100644
 --- a/src/documents/src/views/editor.js
 +++ b/src/documents/src/views/editor.js
+@@ -1260,7 +1260,7 @@ export function editorView({ doc, goHome, newDoc, importFile, openPath, newFromT
+     const own = documentProtection?.();
+     return collab.live?.role === 'commenter' && !['readOnly', 'forms'].includes(own?.edit) ? { edit: 'comments', enforcement: true } : own;
+   };
+-  const assistant = createAssistantPane({ editor: () => (failed ? null : engine), pkg: () => pkg, error });
++  const assistant = createAssistantPane({ editor: () => (failed ? null : engine), pkg: () => pkg, error, citations: references.citations });
+   Object.assign(editorCommands, collab.commands, assistant.commands, { autoSave: ({ enabled } = {}) => editorCommands.setAutosave?.(!!enabled) });
+   if (cloud && versioning.enabled) editorCommands.versionHistory = () => versionHistory.open();
+   const collabShareItems = editorCommands.shareItems;
 @@ -1897,7 +1897,7 @@ export function editorView({ doc, goHome, newDoc, importFile, openPath, newFromT
      const created = new CanvasEditor(host, {
        onContextMenu: openDocumentContextMenu,
@@ -1782,6 +2323,118 @@ index 980b3458..d90c5644 100644
    const features = previewFeatureLabels(pkg.previewIssues);
    return [
      el('p', {}, 'Some features are shown approximately. This document is read-only; downloads keep the original file.'),
+diff --git a/src/documents/src/views/references-citations.js b/src/documents/src/views/references-citations.js
+index 12ffa9ad..e4ea4c7d 100644
+--- a/src/documents/src/views/references-citations.js
++++ b/src/documents/src/views/references-citations.js
+@@ -7,7 +7,7 @@
+  */
+ import { el, isComposing } from '../ui/dom.js';
+ import { check, field, galleryItem, openDialog, select, text } from './references-ui.js';
+-import { loadMasterSources, rememberSources, saveMasterSources, syncMasterSources, preferredStyle, rememberStyle } from '../lib/source-library.js';
++import { loadMasterSources, rememberSources, saveMasterSources, syncMasterSources, preferredStyle, rememberStyle, library } from '../lib/source-library.js';
+ 
+ const engineModules = () => Promise.all([import('../engine/bibliography.js'), import('../engine/bibliography-fields.js'), import('../engine/citation-styles.js')]);
+ 
+@@ -103,6 +103,33 @@ export function createCitationCommands(ctx) {
+     if (added) editor()?.onChange?.();
+   }
+ 
++  /**
++   * The document's sources with `picked` (from the library) added: { sources, tags, write(fields) }. A source already
++   * in the document keeps its own tag; one whose tag another source has here gets a new one.
++   */
++  function withSources(picked) {
++    const { data, style } = documentData(), [bib, , styles] = modules, info = styles.CITATION_STYLES[style], sources = [...data.sources], tags = [];
++    const doi = s => /10\.\d{4,9}\/\S+/.exec(s.fields?.URL || '')?.[0].toLowerCase();
++    for (const p of picked) {
++      const same = sources.find(s => s.guid && s.guid === p.guid || doi(s) && doi(s) === doi(p) || s.tag.toLowerCase() === p.tag.toLowerCase() && (s.fields?.Title || '').toLowerCase() === (p.fields?.Title || '').toLowerCase());
++      if (same) { tags.push(same.tag); continue; }
++      const s = { ...JSON.parse(JSON.stringify(p)), edited: true }, at = sources.findIndex(x => x.tag.toLowerCase() === s.tag.toLowerCase());
++      if (at >= 0 && bib.isPlaceholder(sources[at])) { s.tag = sources[at].tag; sources[at] = s; } else { if (at >= 0) s.tag = bib.sourceTag(s, sources.map(x => x.tag)); sources.push(s); }
++      tags.push(s.tag);
++    }
++    return { sources, tags, style, added: sources.length > data.sources.length || sources.some((s, i) => s !== data.sources[i]), write: fields => { pendingStyle = null; fields.writeBibliographyPart(pkg().parts, { ...data, style, styleName: `${info.name} ${info.edition}`, sources }); } };
++  }
++  /** Search or browse the library and cite what is chosen, as one citation. */
++  async function citeFromLibrary(kata = '') {
++    if (!ready()) return;
++    const picked = await library().pilih({ kata }); if (!picked || !ready()) return;
++    if (!modules) modules = await engineModules();
++    const { sources, tags, style, added, write } = withSources(picked.sumber); if (added) ctx.unprotected?.('its sources');
++    await runBody((body, fields) => { if (added) write(fields); return fields.insertCitation(body, { tags, pages: picked.halaman }, sources, style); }, { modules: ['bibliography'], refresh: false, track: true, settings: added,
++      after: (body, fields) => { fields.updateCitations(body, sources, style); fields.updateBibliographies(body, sources, style); } });
++    editor()?.onChange?.();
++  }
++
+   const describe = source => {
+     const names = Object.values(source.names || {}).find(list => list?.length) || [];
+     const who = names[0] ? (names[0].corporate || names[0].last || names[0].first) : '';
+@@ -113,6 +140,7 @@ export function createCitationCommands(ctx) {
+   function citationItems() {
+     const { data } = documentData(), disabled = !ready();
+     return [
++      ...(library() ? [{ label: 'Search or choose from my library…', icon: 'smartLookup', disabled, onSelect: () => citeFromLibrary().catch(ctx.fail) }, { separator: true }] : []),
+       ...(data.sources.length ? [{ header: 'Sources in this document' }, ...data.sources.map(source => ({ label: describe(source), hint: source.tag, disabled, onSelect: () => cite(source.tag) }))] : [{ note: 'No sources in this document yet.' }]),
+       { separator: true },
+       { label: 'Add New Source…', icon: 'citation', disabled, onSelect: () => sourceDialog({ onSave: async source => { await cite(source.tag, {}, source); rememberSources([source]); } }) },
+@@ -314,7 +342,7 @@ export function createCitationCommands(ctx) {
+       el('div.ref-preview-row.ref-hanging', {}, 'Turing, A. (2018). On computable numbers. ', el('i', {}, 'Logic Review'), ', 4(2), 10–35.'));
+     return [
+       { header: 'Built-in' },
+-      ...['Bibliography', 'References', 'Works Cited'].map(heading => galleryItem({ label: heading, description: `A ${heading.toLowerCase()} list with a heading`, preview: sample(heading), disabled, focusEditor, onSelect: () => insertBibliography(heading) })),
++      ...[...(library() ? ['Daftar Pustaka'] : []), 'Bibliography', 'References', 'Works Cited'].map(heading => galleryItem({ label: heading, description: heading === 'Daftar Pustaka' ? 'Judul bahasa Indonesia' : `A ${heading.toLowerCase()} list with a heading`, preview: sample(heading), disabled, focusEditor, onSelect: () => insertBibliography(heading) })),
+       { separator: true },
+       { label: 'Insert Bibliography', icon: 'bibliography', disabled, onSelect: () => insertBibliography(null) },
+     ];
+@@ -385,5 +413,5 @@ export function createCitationCommands(ctx) {
+       { label: 'Update Citations and Bibliography', icon: 'updateFields', onSelect: () => refreshFields() }];
+   }
+ 
+-  return { citationItems, bibliographyItems, manageSources, styleControl, setStyle, currentStyle, refreshFields, refreshAction, insertBibliography, cite, sourceDialog, editCitation, contextItems, citationAt, documentData };
++  return { citationItems, bibliographyItems, manageSources, styleControl, setStyle, currentStyle, withSources, citeFromLibrary, modules: async () => (modules ||= await engineModules()), refreshFields, refreshAction, insertBibliography, cite, sourceDialog, editCitation, contextItems, citationAt, documentData };
+ }
+diff --git a/src/documents/src/views/references.js b/src/documents/src/views/references.js
+index b790813a..39608fee 100644
+--- a/src/documents/src/views/references.js
++++ b/src/documents/src/views/references.js
+@@ -13,6 +13,7 @@ import { createNoteCommands } from './references-notes.js';
+ import { createCitationCommands } from './references-citations.js';
+ import { createIndexCommands } from './references-index.js';
+ import { createSmartLookup } from './smart-lookup.js';
++import { library } from '../lib/source-library.js';
+ import { check, field, openDialog, select, text } from './references-ui.js';
+ // Both are in the editor's own bundle already: a header or footer opens without waiting, so keys typed right after
+ // choosing one go into it, not the body.
+@@ -366,6 +367,8 @@ export function createReferences({ editor, pkg, error, base = {}, onChange = ()
+     when(smart, () => { const group = smart.closest('.ribbon-group'); const available = lookup.available(); if (group) group.hidden = !available; return available && !!editor(); });
+     // Citations & Bibliography
+     const citation = menuButton('Insert Citation', 'citation', () => citations.citationItems(), { text: 'Insert Citation' });
++    const find = library() && command('Find References', 'smartLookup', () => citations.citeFromLibrary().catch(fail), { size: 'large', text: 'Find References' });
++    if (find) when(find, bodyReady);
+     const manage = command('Manage Sources', 'manageSources', () => citations.manageSources(), { text: 'Manage Sources' });
+     const style = citations.styleControl();
+     const styleWrap = el('label.ribbon-spin.ref-style-wrap', { title: 'Citation style' }, el('span.ribbon-spin-label', {}, 'Style:'), style.control);
+@@ -389,10 +392,10 @@ export function createReferences({ editor, pkg, error, base = {}, onChange = ()
+     const insertToa = command('Insert Table of Authorities', 'tableOfAuthorities', () => indexes.insertAuthoritiesDialog(), { text: 'Insert Table' });
+     const updateToa = command('Update Table of Authorities', 'updateAuthorities', () => indexes.updateAuthorities(), { text: 'Update Table' });
+     when(markCitation, bodyReady); when(insertToa, bodyReady); when(updateToa, () => !!ready() && hasField('TOA'));
+-    noSteal(smart, manage, caption, figures, updateFigures, xref, markEntry, insertIndex, updateIndex, markCitation, insertToa, updateToa);
++    noSteal(...(find ? [find] : []), smart, manage, caption, figures, updateFigures, xref, markEntry, insertIndex, updateIndex, markCitation, insertToa, updateToa);
+     return [
+       { id: 'research', label: 'Research', icon: 'smartLookup', priority: 2, after: 'footnotes', items: [smart] },
+-      { id: 'citations', label: 'Citations & Bibliography', icon: 'citation', priority: 4, after: 'research', items: [citation, rows([manage], [styleWrap], [bibliography])] },
++      { id: 'citations', label: 'Citations & Bibliography', icon: 'citation', priority: library() ? 7 : 4, after: 'research', items: [...(find ? [find] : []), citation, rows([manage], [styleWrap], [bibliography])] },
+       { id: 'captions', label: 'Captions', icon: 'caption', priority: 4, after: 'citations', items: [caption, rows([figures], [updateFigures], [xref])] },
+       { id: 'index', label: 'Index', icon: 'index', priority: 3, after: 'captions', items: [markEntry, rows([insertIndex], [updateIndex])] },
+       { id: 'authorities', label: 'Table of Authorities', icon: 'tableOfAuthorities', priority: 1, after: 'index', items: [markCitation, rows([insertToa], [updateToa])] },
+@@ -559,5 +562,5 @@ export function createReferences({ editor, pkg, error, base = {}, onChange = ()
+     else if (mark && code === 'KeyI') { e.preventDefault(); indexes.markCitationPanel(); }
+     else if (e.key === 'F9' && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); updateAllFields(); }
+   }, { signal: keyAbort.signal });
+-  return { commands, contextTabs, extendTab, extendMenu, contextMenuItems, fieldAtCaret, activeStoryKind, updateAllFields, lookupPane: lookup.pane, destroy: () => { keyAbort.abort(); lookup.close(); document.querySelectorAll('.ref-panel').forEach(p => p.closePanel?.()); } };
++  return { citations, commands, contextTabs, extendTab, extendMenu, contextMenuItems, fieldAtCaret, activeStoryKind, updateAllFields, lookupPane: lookup.pane, destroy: () => { keyAbort.abort(); lookup.close(); document.querySelectorAll('.ref-panel').forEach(p => p.closePanel?.()); } };
+ }
 diff --git a/src/documents/tests/collab-features.test.js b/src/documents/tests/collab-features.test.js
 index 5b278004..651493cd 100644
 --- a/src/documents/tests/collab-features.test.js

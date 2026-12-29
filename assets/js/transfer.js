@@ -31,11 +31,11 @@ export async function qr(text) {
 
 /** ns kosong: kirim semua data. */
 export async function sendDialog(ns) {
-  const all = !ns, { blob, count, catatan } = await pack(ns?.map((n) => n.id));
-  if (all && !count) throw new Error('Belum ada file untuk dipindahkan.');
+  const all = !ns, { blob, count, catatan, pustaka } = await pack(ns?.map((n) => n.id));
+  if (all && !count && !pustaka) throw new Error('Belum ada file untuk dipindahkan.');
   const v = await dialog({
     title: all ? 'Pindahkan semua data' : 'Kirim ke perangkat lain',
-    body: h('div', null, h('p', null, `${count} file, ${size(blob.size)}. Data di perangkat ini tetap ada.${catatan ? ` ${catatan} catatan bacaan ikut terbawa.` : ''}`), h('div.ways', null,
+    body: h('div', null, h('p', null, `${count} file, ${size(blob.size)}. Data di perangkat ini tetap ada.${catatan ? ` ${catatan} catatan bacaan ikut terbawa.` : ''}${pustaka ? ` ${pustaka} referensi ikut terbawa.` : ''}`), h('div.ways', null,
       way('smartphone', 'Kirim langsung', 'Pindai QR atau ketik kode di perangkat lain. Keduanya harus bisa membuka alamat ekoffice yang sama jaringannya.', 'live'),
       way('download', 'Simpan sebagai file', 'Pindahkan file .aep lewat flashdisk, WhatsApp, atau email. Bisa juga jadi cadangan.', 'file'))),
   });
@@ -69,12 +69,12 @@ export async function receiveCode(raw) {
 }
 export async function receiveFile(file) {
   const p = await inspect(file);
-  const ok = await dialog({ title: 'Terima data', body: h('div', null, h('p', null, `Paket ini berisi ${p.files} file (${size(file.size)}).`), h('p.mut', null, 'Isinya digabung dengan data di perangkat ini. File yang sama tidak digandakan. Bila isinya berbeda, yang terbaru dipakai dan yang lain masuk Riwayat versi.')), buttons: [{ label: 'Batal' }, { label: 'Terima', value: true, primary: true }] });
+  const ok = await dialog({ title: 'Terima data', body: h('div', null, h('p', null, `Paket ini berisi ${p.files} file${p.pustaka.item.length ? ` dan ${p.pustaka.item.length} referensi` : ''} (${size(file.size)}).`), h('p.mut', null, 'Isinya digabung dengan data di perangkat ini. File yang sama tidak digandakan. Bila isinya berbeda, yang terbaru dipakai dan yang lain masuk Riwayat versi.')), buttons: [{ label: 'Batal' }, { label: 'Terima', value: true, primary: true }] });
   if (!ok) return false;
   const t = toast('Menyimpan ke perangkat ini…', { sticky: true });
   let r;
   try { r = await merge(p); } finally { t.close(); }
-  keep(); changed();
+  keep(); changed(); if (Object.keys(p.indeks).length) await import('./pustaka-indeks.js').then((m) => m.muatIndeks(true)).catch(console.error); if (p.pustaka.item.length) await import('./pustaka-data.js').then((m) => m.disegarkan()).catch(console.error);
   toast([r.added && `${r.added} file baru`, r.updated && `${r.updated} diperbarui`, r.kept && `${r.kept} versi lama disimpan di riwayat`].filter(Boolean).join(', ') || 'Semua file sudah sama, tidak ada yang berubah');
   return true;
 }
@@ -84,7 +84,7 @@ export async function moveAddress() {
   let u; try { u = new URL(v); } catch { throw new Error('Alamat tidak lengkap. Contoh: https://namasitus.com/office/'); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('Alamat harus diawali https:// atau http://');
   if (u.origin === location.origin) throw new Error('Alamat ini masih di situs yang sama, jadi datanya sudah ikut. Tidak perlu dipindahkan.');
-  const { blob, count } = await pack(); if (!count) throw new Error('Belum ada file untuk dipindahkan.');
+  const { blob, count, pustaka } = await pack(); if (!count && !pustaka) throw new Error('Belum ada file untuk dipindahkan.');
   if (!await dialog({ title: 'Kirim data ke alamat baru?', body: h('div', null, h('p', null, `${count} file (${size(blob.size)}) akan dikirim ke:`), h('p', null, h('b', null, u.origin + u.pathname)), h('p.mut', null, 'Pastikan ini alamat ekoffice Anda sendiri. Data di alamat ini tetap ada. Pengaturan AI diisi ulang di alamat baru.')), buttons: [{ label: 'Batal' }, { label: 'Kirim', value: true, primary: true }] })) return;
   u.hash = 'pindah'; const w = window.open(u.href, '_blank'); if (!w) throw new Error('Browser menahan jendela baru. Izinkan pop-up untuk situs ini, lalu ulangi.');
   const t = toast('Menunggu halaman baru…', { sticky: true });

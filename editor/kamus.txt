@@ -12401,3 +12401,7 @@ Picture: Find or Create with AI=Gambar: cari atau buat dengan AI
 Find or Create a Picture with AI=Cari atau buat gambar dengan AI
 Freehand drawing=Coretan
 AI Picture=Gambar AI
+Find References=Cari Referensi
+Search or choose from my library…=Cari atau pilih dari pustaka saya…
+APA (Indonesia)=APA (Indonesia)
+A daftar pustaka list with a heading=Daftar pustaka dengan judul
