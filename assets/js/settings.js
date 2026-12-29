@@ -56,7 +56,7 @@ export function open(name) {
       h('button.b.dan', { onclick: guard(async () => {
         if (!await confirmBox('Hapus semua data?', `Semua file di dalam ${appName()}, Sampah, riwayat versi, pengaturan AI, dan perangkat yang terhubung akan hilang dan tidak bisa dikembalikan. File asli di folder komputer atau HP tidak ikut terhapus. Buat cadangan dulu bila masih diperlukan.`, 'Hapus semua', true)) return;
         const all = [...(await get('list', { view: 'folder', dot: true })).items, ...(await get('list', { view: 'trash' })).items].map((n) => n.id);
-        await post('trash', { ids: all }); await post('purge', { all: true }); for (const id of Object.keys(await get('folder'))) await post('folder', { id, x: null }); await setPrefs({ pasangan: null, bukti: null, utama: null, tunggu: [] }); clearConfig(); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
+        await post('trash', { ids: all }); await post('purge', { all: true }); for (const id of Object.keys(await get('folder'))) await post('folder', { id, x: null }); await setPrefs({ pasangan: null, bukti: null, utama: null, tunggu: [] }); clearConfig(); indexedDB.deleteDatabase('eko-unggahan'); localStorage.removeItem('eko-lembaga'); changed(); toast('Semua data di perangkat ini dihapus'); show(3);
       }) }, icon('trash-2', 16), 'Hapus semua data')];
   }
 }
