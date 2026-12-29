@@ -1,10 +1,16 @@
 // Membuat aplikasi tetap terbuka saat server mati, dan memperbarui aplikasi secara utuh.
 // Semua berkas aplikasi diambil dan diperiksa dulu, baru dipakai sekaligus, jadi kode lama dan baru tidak pernah tercampur.
 // VERSI dan ISI (sidik tiap berkas) diisi oleh alat-build/versi.mjs. Jalankan skrip itu setiap kali ada berkas yang berubah.
-const VERSI = { code: 93, name: '4.39' };
+const VERSI = { code: 94, name: '4.40' };
 const ISI = {
   '.': '41964d96189639a4',
   'manifest.webmanifest': '084dbe4f91d52815',
+  'editor/unduhan.json': '126157179e9ee670',
+  'editor/sdk.js': '2d1fd2a0f0a5e304',
+  'editor/bahasa.js': 'bb44d7e90faf0364',
+  'editor/kamus.js': '67c19b7bfb0aaa8d',
+  'editor/tema.css': 'bc6218065842a59a',
+  'editor/asisten.css': 'bb089930a85d20ab',
   'assets/css/meja.css': '951483a182eabf24',
   'assets/img/ikon.svg': '7ddddb474e5f12e0',
   'assets/img/ikon-192.png': 'b41f3baa334fa982',
@@ -34,7 +40,7 @@ const ISI = {
   'assets/js/catatan.js': '7324d7c4cff1f8a1',
   'assets/js/chart.js': '20f2157dfb0df558',
   'assets/js/convert.js': 'bc3d211c8e619a64',
-  'assets/js/core.js': '67974a1f839b087f',
+  'assets/js/core.js': 'eb10fcbd45c7f8f0',
   'assets/js/doc-tools.js': 'dd64d68b21050a76',
   'assets/js/doc.js': '0a734b88c059a822',
   'assets/js/donasi.js': '9222644f24c28c35',
@@ -84,7 +90,7 @@ const ISI = {
   'assets/js/text.js': '39f1b8db9ff13d63',
   'assets/js/transfer.js': '04161ac6f542f8dd',
   'assets/js/types.js': 'd91c8b5a5a79bc6d',
-  'assets/js/unduhan.js': '7b332159eb722457',
+  'assets/js/unduhan.js': 'b4c0ede3acbcdd72',
   'assets/js/view.js': 'e9988c3c7d250dde',
   'assets/js/wm.js': 'ffef85caa0f3dc99',
   'assets/js/xlsx.js': 'cb1b129ad728b369',
@@ -112,7 +118,7 @@ const ISI = {
   'assets/vendor/libarchive.worker.js': '552fd4c4e96e677b',
   'assets/vendor/libarchive.wasm': '8a66066ed3ea1e6d',
 };
-const TANDA = '50e5e9ca13b3786c', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
+const TANDA = '89b5084e01cf7edd', CACHE = 'meja-' + TANDA, EDITOR = 'meja-editor';
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms)), BIASA = '.' /* halaman utama */;
 const sidik = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
@@ -125,6 +131,25 @@ async function ambil(f) {
     await jeda(8000);
   }
 }
+// Berkas editor disimpan terpisah dari versi aplikasi, menurut sidik isinya (editor/unduhan.json). Setelah ekoffice diperbarui, yang isinya sama tetap dipakai.
+// Berkas di folder assets sudah bernama unik, jadi disimpan dengan alamat biasa. Lainnya memakai ?sidik=.
+const ASET = /\/editor\/[a-z]+\/assets\//, akar = () => new URL('./', location.href).pathname, letak = (p) => (p.startsWith(akar()) ? p.slice(akar().length) : '');
+let peta = null;
+const sidikEditor = () => (peta ||= (async () => { const r = await (await caches.open(CACHE)).match('editor/unduhan.json'); return new Map(Object.values(await r.json()).flat().map((f) => [f[0], f[2]])); })().catch(() => { peta = null; return new Map(); }));
+const kunciEditor = (f, s) => new URL(ASET.test('/' + f) ? f : `${f}?sidik=${s}`, location.href).href;
+const penuh = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('');
+/** Sampai versi 4.39 halaman dan font editor ikut simpanan versi. Yang masih sama dipindahkan, supaya tidak diunduh lagi. */
+async function pindahkan(lama) {
+  const m = await sidikEditor(), t = await caches.open(EDITOR);
+  for (const l of lama) for (const q of await l.keys()) {
+    const p = new URL(q.url).pathname, f = letak(p), s = m.get(f); if (!s || ASET.test(p) || await t.match(kunciEditor(f, s))) continue;
+    const r = await l.match(q), b = await r.arrayBuffer(); if (await penuh(b) === s) await t.put(kunciEditor(f, s), new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } }));
+  }
+}
+async function bersihkan() {
+  const m = await sidikEditor(); if (!m.size) return; const t = await caches.open(EDITOR), pakai = new Set([...m].map(([f, s]) => kunciEditor(f, s)));
+  for (const q of await t.keys()) if (!pakai.has(q.url)) await t.delete(q);
+}
 async function pasang() {
   const c = await caches.open(CACHE), lama = await Promise.all((await caches.keys()).filter((n) => n.startsWith('meja-') && n !== CACHE && n !== EDITOR).map((n) => caches.open(n))), antre = Object.keys(ISI);
   const satu = async () => {
@@ -135,6 +160,7 @@ async function pasang() {
     }
   };
   try { await Promise.all(Array.from({ length: 6 }, satu)); } catch (e) { antre.length = 0; await caches.delete(CACHE); throw e; }
+  await pindahkan(lama).catch(() => {});
   if (!self.registration.active) await self.skipWaiting(); // pemasangan pertama
 }
 self.addEventListener('install', (e) => e.waitUntil(pasang()));
@@ -147,22 +173,24 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || u.origin !== location.origin || /(\.(php|apk)|versi\.json)$/.test(u.pathname)) return;
-  const akar = new URL('./', location.href).pathname, f = u.pathname.startsWith(akar) ? u.pathname.slice(akar.length).replace(/^index\.html$/, '') || BIASA : '';
+  const f = u.pathname === akar() ? BIASA : letak(u.pathname).replace(/^index\.html$/, BIASA);
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     if (Object.hasOwn(ISI, f)) { const r = await c.match(f === BIASA ? './' : f); if (r) return r; }
-    // Berkas editor bernama unik per versi, jadi cadangannya selalu benar
-    const tetap = /\/editor\/[a-z]+\/assets\//.test(u.pathname), t = tetap ? await caches.open(EDITOR) : c; if (tetap) { const r = await t.match(e.request); if (r) return r; }
-    // Halaman editor selalu ditanyakan ke server, supaya editor lama yang tersimpan di browser tidak terpakai
-    try { const r = await fetch(/\/editor\/.*\.(html|js|css|txt|json)$/.test(u.pathname) && !tetap ? new Request(u.href, { cache: 'no-cache' }) : e.request); if (r.ok && r.status === 200) t.put(e.request, r.clone()); return r; } catch (err) { const r = await t.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
+    const s = f.startsWith('editor/') && (await sidikEditor()).get(f), aset = ASET.test(u.pathname), k = s ? kunciEditor(f, s) : e.request;
+    if (s) { const r = await (await caches.open(EDITOR)).match(k); if (r) return r; }
+    // Halaman editor yang belum tersimpan selalu ditanyakan ke server, supaya editor lama di simpanan browser tidak terpakai
+    try {
+      const r = await fetch(s && !aset ? new Request(u.href, { cache: 'no-cache' }) : e.request); if (!r.ok || r.status !== 200) return r;
+      if (!s) { c.put(e.request, r.clone()); return r; }
+      const x = r.clone(); e.waitUntil((async () => { const t = await caches.open(EDITOR); if (aset) return t.put(k, x); const b = await x.arrayBuffer(); if (await penuh(b) === s) await t.put(k, new Response(b, { headers: { 'Content-Type': x.headers.get('Content-Type') || '' } })); })().catch(() => {}));
+      return r;
+    } catch (err) { const r = await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (r) return r; throw err; }
   })());
 });
 self.addEventListener('message', (e) => {
   if (e.data === 'versi') e.ports[0]?.postMessage({ ...VERSI, tanda: TANDA });
   if (e.data === 'pakai') self.skipWaiting();
   // Editor disimpan begitu dipakai (assets/js/unduhan.js). Di sini hanya membuang berkas editor versi lama.
-  if (e.data === 'editor') e.waitUntil((async () => {
-    const t = await caches.open(EDITOR), pakai = new Set((await (await fetch('editor/daftar.json')).json()).map((f) => new URL('editor/' + f.replace('?', ''), location.href).href));
-    for (const r of await t.keys()) if (!pakai.has(r.url.split('?')[0])) await t.delete(r);
-  })().catch(() => {}));
+  if (e.data === 'editor') e.waitUntil(bersihkan().catch(() => {}));
 });
