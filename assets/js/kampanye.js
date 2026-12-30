@@ -1,7 +1,7 @@
 // Iklan dari pemilik ekoffice: logo sementara, nama sementara, tulisan berjalan, dan kartu. Jadwalnya diambil dari kampanye.php dan disimpan di perangkat,
 // jadi tetap mulai dan selesai tepat waktu walaupun sedang tanpa internet.
 // Yang dikirim hanya angka: tayang dan klik tiap iklan, dan bahwa satu perangkat aktif hari ini. Tidak ada identitas pengguna atau
-// nomor perangkat, dan pengguna bisa mematikannya di Pengaturan > Penyimpanan (prefs.hitung).
+// nomor perangkat, dan pengguna bisa mematikannya di Pengaturan > Tentang (prefs.hitung).
 // Isinya hanya teks, gambar, dan tautan https: ekoffice memegang file pengguna, jadi kode dari luar tidak pernah dijalankan.
 import { h, icon, btn, size, isPhone, state, bus, guard, SITUS, setPrefs } from './core.js';
 import { titipan, titip, titipUbah } from './store.js';
@@ -55,8 +55,14 @@ export function mulai() {
 const STAT = 'statistik', JARAK = { t: 30 * 6e4, k: 6e4 }, barusan = {}; let nanti;
 const tanggal = () => new Date((kini() + 7 * 3600) * 1000).toISOString().slice(0, 10); // tanggal WIB
 const boleh = () => state.prefs.hitung !== false && !navigator.webdriver;
-/** Nyalakan atau matikan penghitungan. Hitungan yang belum terkirim ikut dibuang. */
-export async function aturHitung(ya) { await setPrefs({ hitung: ya ? null : false }); if (!ya) await titipUbah(STAT, (x) => { x.hitung = {}; x.pakai = []; delete x.kirim; }); }
+/** Nyalakan atau matikan penghitungan. Hitungan yang belum terkirim ikut dibuang. Yang masih dikirim hanya satu angka terakhir: ada
+ *  satu perangkat yang mematikan. x.mati = pilihan sekarang, x.lapor = yang sudah diketahui server; dikirim hanya bila keduanya berbeda,
+ *  jadi mematikan berulang kali tidak terhitung ganda, dan menyalakannya lagi mengurangi angkanya. */
+export async function aturHitung(ya) {
+  await setPrefs({ hitung: ya ? null : false });
+  await titipUbah(STAT, (x) => { x.mati = !ya; if (ya) return; x.hitung = {}; x.pakai = []; if (x.kirim?.m) { x.kirim.isi = []; x.kirim.pakai = []; } else delete x.kirim; });
+  segera();
+}
 const jenis = () => (HP ? 'android' : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'hp' : ['standalone', 'window-controls-overlay', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches) ? 'pasang' : 'web');
 let hariIni = '';
 /** Catat bahwa perangkat ini aktif, sekali sehari. Perangkat sendiri yang ingat apakah ini yang pertama di bulan ini. */
@@ -81,11 +87,12 @@ async function hitung(id, k) {
 const klik = (id) => hitung(id, 't').then(() => hitung(id, 'k')).catch(console.error); // yang diklik pasti terlihat
 /** Kirim hitungan yang terkumpul. Kiriman yang belum dijawab diulang dengan nomor yang sama, jadi tidak terhitung dua kali. */
 async function kirim() {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || navigator.webdriver) return;
   try {
     const x = await titipUbah(STAT, (s) => {
-      if (!s.kirim && (Object.keys(s.hitung || {}).length || s.pakai?.length)) {
-        s.kirim = { n: Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join(''), isi: Object.entries(s.hitung || {}).slice(-60).map(([k, b]) => ({ id: k.slice(0, 12), tgl: k.slice(13), ...b })), pakai: s.pakai || [] }; s.hitung = {}; s.pakai = [];
+      const m = !!s.mati === !!s.lapor ? 0 : s.mati ? 1 : -1;
+      if (!s.kirim && (m || Object.keys(s.hitung || {}).length || s.pakai?.length)) {
+        s.kirim = { n: Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join(''), isi: Object.entries(s.hitung || {}).slice(-60).map(([k, b]) => ({ id: k.slice(0, 12), tgl: k.slice(13), ...b })), pakai: s.pakai || [], ...(m && { m, j: jenis() }) }; s.hitung = {}; s.pakai = [];
         const hidup = new Set(data.item.map((i) => i.id)); for (const o of [s.akhir || {}, s.hari || {}]) for (const k of Object.keys(o)) if (!hidup.has(k.slice(0, 12))) delete o[k];
       }
       return s.kirim;
@@ -93,7 +100,7 @@ async function kirim() {
     if (!x) return;
     const u = alamat() + 'kampanye.php?a=catat'; let beres;
     if (HP) beres = (await (await import('./hp.js')).http(u, x)).ok; else { const r = await fetch(u, { method: 'POST', body: JSON.stringify(x), credentials: 'omit' }); beres = r.ok || r.status === 400; }
-    if (beres) await titipUbah(STAT, (s) => { if (s.kirim?.n === x.n) delete s.kirim; });
+    if (beres && await titipUbah(STAT, (s) => { if (s.kirim?.n === x.n) delete s.kirim; if (x.m) s.lapor = x.m === 1; return !!s.mati !== !!s.lapor; })) segera();
   } catch (e) { console.info('statistik', e.message); }
 }
 

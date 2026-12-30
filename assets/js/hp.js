@@ -46,7 +46,7 @@ export async function ai(e, body, signal, jalur = '', { form, biner } = {}) {
   const head = { 'Content-Type': 'application/json', Accept: 'application/json', ...(asli ? { 'x-goog-api-key': e.k } : e.k ? { Authorization: 'Bearer ' + e.k } : {}), ...(e.p === 'claude' ? { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' } : {}) };
   let id, titip = '', hasil = ''; const stop = () => A.stop(id);
   if (form || biner) try {
-    if (!A.kirimAI) return { http: 0, own: 'Fitur ini butuh aplikasi ekoffice versi terbaru di HP. Perbarui dulu lewat Pengaturan, bagian Tentang.' };
+    if (!A.kirimAI) return { http: 0, own: 'Fitur ini butuh aplikasi ekoffice versi terbaru di HP. Perbarui dulu lewat Pengaturan, bagian Aplikasi.' };
     if (biner) head.Accept = '*/*';
     if (form) { const x = new Response((await import('./ai.js')).formulir(form)); head['Content-Type'] = x.headers.get('Content-Type'); titip = await lodge(await x.blob()); } else if (body) titip = await lodge(new Blob([JSON.stringify(body)]));
     const r = JSON.parse(await new Promise((ok, no) => { id = ++seq; wait.set(id, [ok, no]); signal?.addEventListener('abort', () => { stop(); no(new Error('batal')); }, { once: true }); A.kirimAI(id, unduh ? jalur : dasar + '/' + jalur, JSON.stringify(head), titip); }));

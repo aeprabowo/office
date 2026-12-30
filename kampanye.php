@@ -2,9 +2,10 @@
 // Iklan yang sedang atau segera tayang: logo sementara, nama sementara, tulisan berjalan, dan kartu. Diisi lewat kelola.php.
 //   GET ?v=TANDA  ->  {waktu, v, item: [{id, jenis, mulai, selesai, pengiklan, judul, teks, tautan, gambar, media?}]}, atau {waktu, v, sama: true} bila belum ada yang berubah
 //   GET ?a=media&f=NAMA  ->  video atau gambar bergerak milik kartu iklan. gambar tetap berisi gambar diam sebagai cadangan
-//   POST ?a=catat {n, isi: [{id, tgl, t, k, p}], pakai: [{tgl, j, b, n}]}  ->  {ok: true}
+//   POST ?a=catat {n, isi: [{id, tgl, t, k, p}], pakai: [{tgl, j, b, n}], m?, j?}  ->  {ok: true}
 //     isi: tambahan tayang, klik, dan perangkat tiap iklan per hari. pakai: perangkat ini aktif pada tgl, dengan jenis j,
 //     b = 1 bila pertama kali di bulan itu, n = 1 bila pertama kali sama sekali. Perangkat sendiri yang tahu, jadi tidak perlu nomor pengenal.
+//     m = 1: satu perangkat berjenis j mematikan penghitungan, dan ini angka terakhir darinya. m = -1: perangkat itu menyalakannya lagi.
 // Isinya hanya teks, gambar, dan tautan. Tidak ada kode dari pengiklan. Statistik tidak memuat identitas pengguna.
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
@@ -19,6 +20,7 @@ const POLA_MEDIA = '/^[0-9a-f]{32}\.(mp4|webm|gif|webp)$/D';
 const MAKS_KIRIM = ['t' => 48, 'k' => 20, 'p' => 1];
 const MAKS_ALAMAT = ['t' => 400, 'k' => 40, 'p' => 100];
 const MAKS_PAKAI = 500; // perangkat aktif dari satu alamat internet per hari. Operator seluler memakai satu alamat untuk banyak HP
+const MAKS_MATI = 100; // perangkat yang mematikan, atau menyalakan lagi, dari satu alamat internet per hari
 const JENIS_PAKAI = ['android' => 'Aplikasi Android', 'pasang' => 'Terpasang di komputer', 'web' => 'Browser komputer', 'hp' => 'Browser HP'];
 const TELAT = 7; // hari. Hitungan dari perangkat yang lama tanpa internet masih diterima
 
@@ -42,7 +44,7 @@ function statistik(string $id): array
     $j = json_decode((string)@file_get_contents(KAMPANYE . "/statistik/$id.json"), true);
     return is_array($j) ? $j : [];
 }
-/** Pemakaian ekoffice: tanggal => jenis => [h => perangkat aktif hari itu, b => yang pertama kali aktif bulan itu, n => yang baru]. */
+/** Pemakaian ekoffice: tanggal => jenis => [h => perangkat aktif hari itu, b => yang pertama kali aktif bulan itu, n => yang baru, m => yang mematikan penghitungan, y => yang menyalakannya lagi]. */
 function pemakaian(): array
 {
     $j = json_decode((string)@file_get_contents(KAMPANYE . '/statistik/pakai.json'), true);
@@ -95,9 +97,10 @@ function catat(): void
     }
     $pakai = [];
     foreach (array_slice(array_values((array)($in['pakai'] ?? [])), 0, TELAT + 1) as $x) if (is_array($x) && tanggalSah($x['tgl'] ?? '') && is_string($x['j'] ?? null) && isset(JENIS_PAKAI[$x['j']])) $pakai[$x['tgl']] = [$x['j'], (int)(($x['b'] ?? 0) === 1), (int)(($x['n'] ?? 0) === 1)];
-    catatFile('batas', tandaAlamat(), function ($j) use ($n, &$terima, &$pakai) {
+    $ubah = in_array($in['m'] ?? 0, [1, -1], true) && is_string($in['j'] ?? null) && isset(JENIS_PAKAI[$in['j']]) ? ($in['m'] === 1 ? 'm' : 'y') : '';
+    catatFile('batas', tandaAlamat(), function ($j) use ($n, &$terima, &$pakai, &$ubah) {
         $lama = $j['n'] ?? [];
-        if (in_array($n, $lama, true)) { $terima = $pakai = []; return $j; } // kiriman ulang karena jawaban sebelumnya tidak sampai
+        if (in_array($n, $lama, true)) { $terima = $pakai = []; $ubah = ''; return $j; } // kiriman ulang karena jawaban sebelumnya tidak sampai
         $j['n'] = array_slice([...$lama, $n], -500);
         foreach ($terima as $kunci => $b) {
             $id = substr($kunci, 0, 12);
@@ -108,9 +111,11 @@ function catat(): void
         }
         $pakai = array_slice($pakai, 0, max(0, MAKS_PAKAI - ($j['pakai'] ?? 0)));
         $j['pakai'] = ($j['pakai'] ?? 0) + count($pakai);
+        if ($ubah && ($j[$ubah] = ($j[$ubah] ?? 0) + 1) > MAKS_MATI) $ubah = '';
         return $j;
     });
-    if ($pakai) catatFile('statistik', 'pakai', function ($s) use ($pakai) {
+    if ($pakai || $ubah) catatFile('statistik', 'pakai', function ($s) use ($pakai, $ubah, $in) {
+        if ($ubah) $s[date('Y-m-d')][$in['j']][$ubah] = ($s[date('Y-m-d')][$in['j']][$ubah] ?? 0) + 1;
         foreach ($pakai as $tgl => [$j, $b, $baru]) foreach (['h' => 1, 'b' => $b, 'n' => $baru] as $k => $v) $s[$tgl][$j][$k] = ($s[$tgl][$j][$k] ?? 0) + $v;
         return $s;
     });

@@ -4464,10 +4464,10 @@ index fe974d14..d543f2bf 100644
    // ----- Colors -----
 diff --git a/src/photo-studio/src/features/eko/dasar.ts b/src/photo-studio/src/features/eko/dasar.ts
 new file mode 100644
-index 00000000..23eb31ec
+index 00000000..8d6021a8
 --- /dev/null
 +++ b/src/photo-studio/src/features/eko/dasar.ts
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,216 @@
 +// ekoffice: the Basic view of the editor. Same document, same file and same
 +// commands as Advance, with only what composing a design needs: a rail on the
 +// left (or along the bottom of a phone), one bar for what is selected, the page.
@@ -4486,10 +4486,11 @@ index 00000000..23eb31ec
 +import { colorOf, paintSolid } from './lembaga';
 +import { pathLayer } from './templat';
 +import { editWords } from './rak';
++import { CROP, canCrop, cropBar, cropping, setRatio } from './potong';
 +
 +export const isBasic = (e: Editor) => e.root.classList.contains('basic-mode');
 +/** Tools Basic may be in; another one (a shortcut key) goes back to Move. */
-+const TOOLS = new Set(['move', 'type', 'type-vertical', 'hand', 'zoom']);
++const TOOLS = new Set(['move', 'type', 'type-vertical', 'hand', 'zoom', CROP]);
 +const NAMES: Record<string, string> = {
 +  'layer.align-left': 'Left', 'layer.align-hcenter': 'Center', 'layer.align-right': 'Right', 'layer.align-top': 'Top', 'layer.align-vcenter': 'Middle', 'layer.align-bottom': 'Bottom',
 +  'layer.bring-front': 'Bring to the very front', 'layer.bring-forward': 'Bring forward', 'layer.send-backward': 'Send backward', 'layer.send-back': 'Send to the very back',
@@ -4563,7 +4564,8 @@ index 00000000..23eb31ec
 +    // A control in use is not taken away from under the hand.
 +    if (bar.contains(document.activeElement) && document.activeElement!.matches('input') && bar.dataset.k === k && bar.dataset.of === (one?.id ?? '')) return;
 +    let html = '';
-+    if (k === 'none') {
++    if (cropping(e)) html = cropBar();
++    else if (k === 'none') {
 +      const b = background(e);
 +      html = color((b && colorOf(b)) || '#ffffff', 'Background color') + btn('size', 'scaling', 'Change size') + btn('page', 'plus', 'Add page') + `<span class="eko-tip">${escapeXML('Click something on the page to change it.')}</span>`;
 +    } else if (k === 'text') {
@@ -4575,9 +4577,9 @@ index 00000000..23eb31ec
 +        `<span class="eko-set">${(['left', 'center', 'right'] as const).map((a) => btn(`a-${a}`, `align-${a}`, `Align ${a}`, false, false).replace('<button', `<button aria-pressed="${p.align === a}"`)).join('')}</span>` +
 +        (session ? '' : btn('words', 'pencil', 'Edit words'));
 +    } else if (k === 'shape') html = color((one && colorOf(one)) || '#000000', 'Color');
-+    else if (k === 'photo') html = btn('cut', 'eraser', 'Remove background') + btn('adjust', 'sliders-horizontal', 'Edit photo', true) + btn('shape', 'circle', 'Shape', true);
-+    else if (k === 'frame') html = btn('replace', 'image-plus', (one as { children?: unknown[] })?.children?.length ? 'Replace photo' : 'Add a photo');
-+    if (k !== 'none' && !session) html += `<label class="eko-see" title="Transparency">${svg('blend', 16)}<input type="range" data-i="opacity" min="5" max="100" value="${Math.round((one?.opacity ?? 1) * 100)}" aria-label="Transparency"></label>` + btn('place', 'layers', 'Position', true);
++    else if (k === 'photo') html = btn('crop', 'crop', 'Crop') + btn('cut', 'eraser', 'Remove background') + btn('adjust', 'sliders-horizontal', 'Edit photo', true) + btn('shape', 'circle', 'Shape', true);
++    else if (k === 'frame') html = btn('replace', 'image-plus', (one as { children?: unknown[] })?.children?.length ? 'Replace photo' : 'Add a photo') + (canCrop(e) ? btn('crop', 'crop', 'Crop') : '');
++    if (k !== 'none' && !session && !cropping(e)) html += `<label class="eko-see" title="Transparency">${svg('blend', 16)}<input type="range" data-i="opacity" min="5" max="100" value="${Math.round((one?.opacity ?? 1) * 100)}" aria-label="Transparency"></label>` + btn('place', 'layers', 'Position', true);
 +    bar.dataset.k = k;
 +    bar.dataset.of = one?.id ?? '';
 +    if (bar.dataset.html !== html) {
@@ -4608,6 +4610,7 @@ index 00000000..23eb31ec
 +      const make = (shape: 'ellipse' | 'rect') => () => void import('../layout/frames').then((m) => m.wrapInFrame(e, new Set(e.selectedIds), shape, 'Tempat foto', 'Shape'));
 +      openMenu(b, [{ label: 'Round', run: make('ellipse') }, { label: 'Rectangle', run: make('rect') }], 'Shape');
 +    },
++    crop: () => void e.runCommand('layer.crop-photo'),
 +    replace: () => void e.runCommand('frame.place'),
 +    place: (b) => menu(e, b, 'Position', ['layer.bring-front', 'layer.bring-forward', 'layer.send-backward', 'layer.send-back', '-', 'layer.align-left', 'layer.align-hcenter', 'layer.align-right', '-', 'layer.align-top', 'layer.align-vcenter', 'layer.align-bottom']),
 +  };
@@ -4624,6 +4627,7 @@ index 00000000..23eb31ec
 +  let last = '';
 +  bar.addEventListener('change', (ev) => {
 +    const i = ev.target as HTMLInputElement, k = bar.dataset.k as Kind;
++    if (i.dataset.cropRatio !== undefined) return setRatio(e, i.value);
 +    if (i.dataset.i === 'opacity') void e.runCommand('layer.set-opacity', Number(i.value) / 100);
 +    else if (i.dataset.i === 'size' && Number(i.value) > 0) void applyChar(e, { size: Number(i.value) });
 +    else if (i.dataset.i === 'color' && i.value !== last) {
@@ -5342,12 +5346,309 @@ index 00000000..9ed5a033
 +    void e.run(async () => useTemplate(e, t, await import('./rak').then((m) => m.mainLogo())));
 +  });
 +}
+diff --git a/src/photo-studio/src/features/eko/potong.ts b/src/photo-studio/src/features/eko/potong.ts
+new file mode 100644
+index 00000000..238fa389
+--- /dev/null
++++ b/src/photo-studio/src/features/eko/potong.ts
+@@ -0,0 +1,291 @@
++// ekoffice: crop one photo, not the page. The box is drawn over the selected
++// photo in Basic. A placed photo keeps its original in the design, so the crop
++// can be widened again later; a photo place changes its window; painted pixels
++// are cut (undo brings them back).
++import type { Editor } from '../../editor';
++import { registerCommand, registerTool } from '../../app/registry';
++import { svg } from '../../app/icons';
++import { cropDocument, findLayer, type Layer, type PhotoDocument, type Rect } from '../../model/document';
++import type { EmbeddedContents } from '../../model/embedded';
++import { contentsOf } from '../../model/embedded';
++import { isFrame } from '../../model/frame';
++import { layerBounds, unionRect } from '../../model/artboard';
++import { layerLock } from '../../model/locks';
++import { setLayerPixels, setLivePixels } from '../../model/pixel-layer';
++import { gridFromImage, readRGBA } from '../../model/tiles';
++import { applyMat3, mat3Invert, type Mat3 } from '../../imaging/filters/warp';
++import { isParallelogram, mapQuad, rectQuad, rectToQuad, type Quad } from '../transform/math';
++import { layoutCommand } from '../layout/artboards';
++
++type Box = { x: number; y: number; w: number; h: number };
++type State = {
++  id: string;
++  doc: PhotoDocument;
++  kind: 'image' | 'pixel' | 'frame';
++  // The whole photo: its size in its own units, and where that sits on the page.
++  W: number;
++  H: number;
++  m: Mat3;
++  back: Mat3;
++  // Width and height of one unit on the page.
++  sx: number;
++  sy: number;
++  box: Box;
++  start: Box;
++  ratio: string;
++  // Parts that are hidden now are shown while cropping.
++  photo?: { url: string; img: HTMLImageElement; quad: Quad };
++  of?: EmbeddedContents;
++};
++let state: State | undefined;
++let drag: { handle: string; at: { x: number; y: number }; box: Box } | undefined;
++export const CROP = 'eko-crop';
++export const cropping = (e: Editor) => e.tool === CROP && !!state;
++
++export const RATIOS: [string, string][] = [['free', 'Free shape'], ['original', 'Photo shape'], ['1:1', 'Square 1:1'], ['4:5', 'Feed 4:5'], ['3:4', 'Portrait 3:4'], ['9:16', 'Status 9:16'], ['4:3', 'Landscape 4:3'], ['16:9', 'Wide 16:9']];
++/** Width / height in the photo's own units. */
++function ratioOf(s: State) {
++  if (s.ratio === 'free') return undefined;
++  if (s.ratio === 'original') return s.W / s.H;
++  const [a, b] = s.ratio.split(':').map(Number);
++  return ((a / b) * s.sy) / s.sx;
++}
++const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
++
++export const cropBar = () => `<select data-crop-ratio aria-label="Crop shape">${RATIOS.map(([id, name]) => `<option value="${id}"${state?.ratio === id ? ' selected' : ''}>${name}</option>`).join('')}</select><button type="button" data-command="crop-photo.cancel" title="Cancel">${svg('x', 16)}<span>Cancel</span></button><button type="button" class="eko-done" data-command="crop-photo.done" title="Crop now (Enter)">${svg('check', 16)}<span>Crop now</span></button><span class="eko-tip">Pull the corners or edges. Only this photo is cropped.</span>`;
++export function setRatio(e: Editor, id: string) {
++  const s = state;
++  if (!s) return;
++  s.ratio = id;
++  const r = ratioOf(s), b = s.box;
++  if (r) {
++    // The largest box of this shape inside the box shown now.
++    const w = Math.min(b.w, b.h * r), h = w / r;
++    s.box = { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
++  }
++  e.overlay();
++}
++
++/** Contents a photo was cropped from, while the crop still shows them. */
++const originalOf = (c: EmbeddedContents | undefined) => (c?.crop && c.crop.made === c.composite ? c.crop : undefined);
++
++const blocked = (l: Layer) => l.video || l.embed?.frame?.mesh || l.embed?.frame?.pins;
++export function canCrop(e: Editor) {
++  const l = e.layer;
++  if (!e.hasDocument || e.selectedIds.size !== 1 || !l) return false;
++  return l.kind === 'image' || (l.kind === 'pixel' && !!l.pixels?.bounds) || (isFrame(l) && l.children.length === 1);
++}
++
++async function start(e: Editor) {
++  const l = e.layer;
++  if (!l || !canCrop(e)) return void e.message('Select one photo first.');
++  if (layerLock(e.doc.layers, l.id, 'all')) return void e.message('This photo is locked.');
++  const inner = isFrame(l) ? l.children[0] : l;
++  if (blocked(l) || blocked(inner)) return void e.message('This photo was bent or is a video, so it cannot be cropped here.');
++  e.transform.apply();
++  const { instanceQuad } = await import('../embedded/frame-math');
++  const doc = e.doc;
++  let s: State;
++  const make = (kind: State['kind'], W: number, H: number, quad: Quad, box: Box, of?: EmbeddedContents): State => {
++    const m = rectToQuad({ x: 0, y: 0, width: W, height: H }, quad);
++    return { id: l.id, doc, kind, W, H, m, back: mat3Invert(m)!, sx: Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y) / W, sy: Math.hypot(quad[3].x - quad[0].x, quad[3].y - quad[0].y) / H, box, start: { ...box }, ratio: 'free', of };
++  };
++  if (isFrame(l)) {
++    const b = unionRect([layerBounds(inner) ?? l.frame.rect, l.frame.rect])!, f = l.frame.rect;
++    s = make('frame', b.width, b.height, rectQuad(b), { x: f.x - b.x, y: f.y - b.y, w: f.width, h: f.height });
++  } else if (l.kind === 'image') {
++    const { plainContents } = await import('../embedded/contents');
++    const c = contentsOf(doc, l) ?? plainContents(l, e.assets), was = originalOf(c);
++    const now = instanceQuad(l);
++    if (was) {
++      const r = was.rect, of = was.of;
++      const whole = mapQuad(rectToQuad({ x: r.x, y: r.y, width: r.width, height: r.height }, now), rectQuad({ x: 0, y: 0, width: of.width, height: of.height }));
++      s = make('image', of.width, of.height, whole, { x: r.x, y: r.y, w: r.width, h: r.height }, of);
++    } else s = make('image', c.width, c.height, now, { x: 0, y: 0, w: c.width, h: c.height }, c);
++  } else {
++    const b = layerBounds(l)!;
++    s = make('pixel', b.width, b.height, rectQuad(b), { x: 0, y: 0, w: b.width, h: b.height });
++  }
++  // Show what is hidden now: the cut-off parts, or the photo beyond its place.
++  const masked = inner.maskGrid || inner.mask || inner.maskAsset || inner.pixelMask;
++  if (!masked && inner.kind === 'image' && (s.kind === 'frame' || originalOf(contentsOf(doc, inner)))) {
++    const c = contentsOf(doc, inner), was = originalOf(c), of = s.kind === 'frame' ? c : was?.of;
++    const asset = of?.composite ?? inner.asset!, quad = s.kind === 'frame' ? instanceQuad(inner) : mapQuad(s.m, rectQuad({ x: 0, y: 0, width: s.W, height: s.H }));
++    if (!e.assets.raster(asset) && isParallelogram(quad, 0.01)) {
++      const img = new Image(), url = URL.createObjectURL(e.assets.blob(asset));
++      img.src = url;
++      await img.decode().then(() => (s.photo = { url, img, quad }), () => URL.revokeObjectURL(url));
++    }
++  }
++  if (e.doc !== doc || e.selected !== l.id) return void (s.photo && URL.revokeObjectURL(s.photo.url));
++  stop(e);
++  e.setTool('move');
++  state = s;
++  e.root.classList.add('eko-cropping');
++  e.setTool(CROP);
++  e.update();
++}
++function stop(e: Editor) {
++  if (state?.photo) URL.revokeObjectURL(state.photo.url);
++  state = drag = undefined;
++  e.root.classList.remove('eko-cropping');
++}
++
++async function finish(e: Editor) {
++  const s = state;
++  if (!s) return;
++  e.setTool('move');
++  e.update();
++  const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
++  if (e.doc !== s.doc || (near(s.box.x, s.start.x) && near(s.box.y, s.start.y) && near(s.box.w, s.start.w) && near(s.box.h, s.start.h))) return;
++  if (s.kind === 'frame') {
++    const [a, , c] = mapQuad(s.m, rectQuad({ x: s.box.x, y: s.box.y, width: s.box.w, height: s.box.h }));
++    layoutCommand(e, 'Crop Photo', (d) => {
++      const f = findLayer(d.layers, s.id);
++      if (isFrame(f)) f.frame.rect = { x: Math.round(a.x), y: Math.round(a.y), width: Math.max(1, Math.round(c.x - a.x)), height: Math.max(1, Math.round(c.y - a.y)) };
++    });
++    e.update();
++    return e.message('Photo cropped. Click Crop again to bring back the cut parts.');
++  }
++  const x = clamp(Math.round(s.box.x), 0, s.W - 1), y = clamp(Math.round(s.box.y), 0, s.H - 1);
++  const r: Rect = { x, y, width: clamp(Math.round(s.box.x + s.box.w) - x, 1, s.W - x), height: clamp(Math.round(s.box.y + s.box.h) - y, 1, s.H - y) };
++  const label = 'Crop Photo';
++  // A photo opened on its own is the whole page: the page follows the crop.
++  const l = findLayer(s.doc.layers, s.id)!, now = layerBounds(l)!;
++  const alone = s.doc.layers.length === 1 && s.doc.layers[0].id === s.id && now.x <= 0.5 && now.y <= 0.5 && now.x + now.width >= s.doc.width - 0.5 && now.y + now.height >= s.doc.height - 0.5;
++  const page = (d: PhotoDocument) => {
++    if (!alone) return;
++    const t = findLayer(d.layers, s.id)!, b = layerBounds(t)!;
++    cropDocument(d, { x: Math.round(b.x), y: Math.round(b.y), width: Math.max(1, Math.round(b.width)), height: Math.max(1, Math.round(b.height)) });
++    d.selectionMask = null;
++  };
++  if (s.kind === 'pixel') {
++    const b = layerBounds(l)!, at = { x: Math.round(b.x) + r.x, y: Math.round(b.y) + r.y, width: r.width, height: r.height }, tiles = e.assets.tiles;
++    const cut = (g: NonNullable<Layer['pixels']>) => gridFromImage(tiles, readRGBA(tiles, g, at), at.x, at.y);
++    e.command(label, (d) => {
++      const t = findLayer(d.layers, s.id);
++      if (!t?.pixels) return;
++      const next = cut(t.pixels);
++      if (t.liveSource) setLivePixels(t, next, d, cut(t.liveSource), t.liveMask);
++      else setLayerPixels(t, next, d);
++      page(d);
++    });
++  } else {
++    const [{ assetRGBA, addRGBA }, { setFrame }] = await Promise.all([import('../embedded/render'), import('../embedded/frame')]);
++    const of = s.of!, whole = r.width === of.width && r.height === of.height;
++    let next: EmbeddedContents = of;
++    if (!whole) {
++      const src = await assetRGBA(e, s.doc, e.assets, of.composite, of.colorSpace, of.width, of.height);
++      const data = new Uint8ClampedArray(r.width * r.height * 4);
++      for (let q = 0; q < r.height; q++) {
++        const from = ((r.y + q) * src.width + r.x) * 4;
++        data.set(src.data.subarray(from, from + r.width * 4), q * r.width * 4);
++      }
++      const composite = await addRGBA(e.assets, { width: r.width, height: r.height, data });
++      const { crop: _, ...plain } = of;
++      next = { id: crypto.randomUUID(), name: of.name, width: r.width, height: r.height, composite, colorSpace: 'document', ...(of.sourceName ? { sourceName: of.sourceName } : {}), crop: { rect: r, of: plain, made: composite } };
++    }
++    if (e.doc !== s.doc) return;
++    const quad = mapQuad(s.m, rectQuad(r));
++    e.command(label, (d) => {
++      const t = findLayer(d.layers, s.id);
++      if (!t) return;
++      d.embeds = { ...d.embeds, [next.id]: next };
++      t.embed = { contents: next.id };
++      setFrame(d, t, quad, undefined, e.assets);
++      page(d);
++    });
++  }
++  if (alone) e.fit();
++  e.selectLayer(s.id);
++  e.update();
++  e.message(s.kind === 'image' ? 'Photo cropped. Click Crop again to bring back the cut parts.' : 'Photo cropped. Undo brings back the cut parts.');
++}
++
++const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
++const spot = (h: string, b: Box) => ({ x: h.includes('w') ? b.x : h.includes('e') ? b.x + b.w : b.x + b.w / 2, y: h.includes('n') ? b.y : h.includes('s') ? b.y + b.h : b.y + b.h / 2 });
++const shown = (s: State) => (s.ratio === 'free' ? HANDLES : HANDLES.filter((h) => h.length === 2));
++
++export function installCrop(e: Editor) {
++  registerTool({
++    id: CROP,
++    label: 'Crop photo',
++    icon: 'crop',
++    group: 'eko-crop',
++    cursor: () => 'default',
++    options: cropBar,
++    bindOptions: ({ e, el }) => el.querySelector('[data-crop-ratio]')?.addEventListener('change', (ev) => setRatio(e, (ev.target as HTMLSelectElement).value)),
++    deactivate: (e) => stop(e),
++    pointerDown: (e, p) => {
++      const s = state;
++      if (!s) return;
++      const reach = ((p.event as PointerEvent).pointerType === 'mouse' ? 12 : 26) / e.zoom;
++      let best: { h: string; d: number } | undefined;
++      for (const h of shown(s)) {
++        const q = spot(h, s.box), c = applyMat3(s.m, q.x, q.y), d = Math.hypot(c.x - p.x, c.y - p.y);
++        if (d <= reach && (!best || d < best.d)) best = { h, d };
++      }
++      const at = applyMat3(s.back, p.x, p.y), b = s.box;
++      const inside = at.x >= b.x && at.y >= b.y && at.x <= b.x + b.w && at.y <= b.y + b.h;
++      if (best || inside) drag = { handle: best?.h ?? 'move', at, box: { ...b } };
++    },
++    pointerMove: (e, p) => {
++      const s = state, d = drag;
++      if (!s || !d) return;
++      const at = applyMat3(s.back, p.x, p.y), dx = at.x - d.at.x, dy = at.y - d.at.y, b = d.box, r = ratioOf(s);
++      if (d.handle === 'move') s.box = { ...b, x: clamp(b.x + dx, 0, s.W - b.w), y: clamp(b.y + dy, 0, s.H - b.h) };
++      else {
++        const least = Math.min(s.W, s.H, 16 / e.zoom / Math.min(s.sx, s.sy));
++        const west = d.handle.includes('w'), north = d.handle.includes('n'), sideX = west || d.handle.includes('e'), sideY = north || d.handle.includes('s');
++        const maxW = west ? b.x + b.w : s.W - b.x, maxH = north ? b.y + b.h : s.H - b.y;
++        let w = sideX ? clamp(b.w + (west ? -dx : dx), Math.min(least, maxW), maxW) : b.w, h = sideY ? clamp(b.h + (north ? -dy : dy), Math.min(least, maxH), maxH) : b.h;
++        if (r) {
++          w = Math.min(Math.max(w, h * r), maxW, maxH * r);
++          h = w / r;
++        }
++        s.box = { x: west ? b.x + b.w - w : b.x, y: north ? b.y + b.h - h : b.y, w, h };
++      }
++      e.overlay();
++    },
++    pointerUp: () => (drag = undefined),
++    doubleClick: (e) => void e.runCommand('crop-photo.done'),
++    keyDown: (e, ev) => {
++      if (ev.key !== 'Enter' && ev.key !== 'Escape') return false;
++      void e.runCommand(ev.key === 'Enter' ? 'crop-photo.done' : 'crop-photo.cancel');
++      return true;
++    },
++    overlay: (e) => {
++      const s = state;
++      if (!s) return '';
++      const z = e.zoom, path = (b: Box) => `M${mapQuad(s.m, rectQuad({ x: b.x, y: b.y, width: b.w, height: b.h })).map((q) => `${q.x} ${q.y}`).join('L')}Z`;
++      let html = '';
++      if (s.photo) {
++        const { quad: q, img } = s.photo, w = img.naturalWidth || 1, h = img.naturalHeight || 1;
++        html += `<image href="${s.photo.url}" width="${w}" height="${h}" preserveAspectRatio="none" transform="matrix(${(q[1].x - q[0].x) / w} ${(q[1].y - q[0].y) / w} ${(q[3].x - q[0].x) / h} ${(q[3].y - q[0].y) / h} ${q[0].x} ${q[0].y})"/>`;
++      }
++      const line = (x1: number, y1: number, x2: number, y2: number) => {
++        const a = applyMat3(s.m, x1, y1), b = applyMat3(s.m, x2, y2);
++        return `M${a.x} ${a.y}L${b.x} ${b.y}`;
++      };
++      const b = s.box;
++      html += `<path d="${path({ x: 0, y: 0, w: s.W, h: s.H })}${path(b)}" fill="#000" fill-opacity=".55" fill-rule="evenodd"/>`;
++      html += `<path class="crop-grid-lines" d="${[1 / 3, 2 / 3].map((f) => line(b.x + b.w * f, b.y, b.x + b.w * f, b.y + b.h) + line(b.x, b.y + b.h * f, b.x + b.w, b.y + b.h * f)).join('')}" stroke-width="${0.8 / z}"/>`;
++      html += `<path class="crop-box" d="${path(b)}" stroke-width="${2 / z}"/>`;
++      const k = 13 / z;
++      for (const h of shown(s)) {
++        const q = spot(h, b), c = applyMat3(s.m, q.x, q.y);
++        html += `<rect class="crop-handle" data-eko-crop="${h}" x="${c.x - k / 2}" y="${c.y - k / 2}" width="${k}" height="${k}" rx="${3 / z}" stroke-width="${1 / z}"/>`;
++      }
++      return html;
++    },
++  });
++  registerCommand(
++    { id: 'layer.crop-photo', label: 'Crop photo', run: (e) => start(e), enabled: canCrop, description: 'Crop the selected photo only' },
++    { id: 'crop-photo.done', label: 'Crop now', run: (e) => finish(e), enabled: cropping },
++    { id: 'crop-photo.cancel', label: 'Cancel crop', run: (e) => (e.setTool('move'), e.update()), enabled: cropping },
++  );
++  // Undo, another design or a deleted photo ends the crop.
++  e.onUpdate(() => {
++    if (e.tool === CROP && state?.doc !== e.doc) queueMicrotask(() => e.tool === CROP && state?.doc !== e.doc && (e.setTool('move'), e.update()));
++  });
++}
 diff --git a/src/photo-studio/src/features/eko/rak.css b/src/photo-studio/src/features/eko/rak.css
 new file mode 100644
-index 00000000..d669ae85
+index 00000000..bf203a71
 --- /dev/null
 +++ b/src/photo-studio/src/features/eko/rak.css
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,171 @@
 +.editor-layout.with-rack { grid-template-columns: 44px 236px minmax(0, 1fr) auto; }
 +.eko-rack { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 8px 10px; background: var(--surface); border-right: 1px solid var(--line); }
 +.eko-rack[hidden] { display: none; }
@@ -5514,12 +5815,17 @@ index 00000000..d669ae85
 +/* The words Basic and Advance stay readable on every screen. */
 +@media (max-width: 1100px) { .mode-switch button span { display: inline; } }
 +@media (max-width: 760px) { .mode-switch button svg { display: none; } .mode-switch button { font-size: 11.5px; height: 26px; } .top-actions { gap: 3px; } .top-actions .top-search { display: none; } }
++
++/* Cropping one photo */
++.eko-cropping .contextual-taskbar { display: none !important; }
++.basic-mode .eko-props .eko-done { background: var(--accent); color: var(--accent-text, #fff); }
++.basic-mode .eko-props select { min-height: 30px; width: auto; }
 diff --git a/src/photo-studio/src/features/eko/rak.ts b/src/photo-studio/src/features/eko/rak.ts
 new file mode 100644
-index 00000000..77ffcd46
+index 00000000..1c230fbb
 --- /dev/null
 +++ b/src/photo-studio/src/features/eko/rak.ts
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,412 @@
 +// ekoffice: the Uploads rack beside the canvas. Pictures the user uploads stay
 +// on this device and are added as layers of their own by a click, or by
 +// dragging them onto the picture. Also used by files dropped on the canvas.
@@ -5533,6 +5839,7 @@ index 00000000..77ffcd46
 +import { layerLock, setPartialLock } from '../../model/locks';
 +import { pagesPanel, workArea } from './halaman';
 +import { brand, brandPanel } from './lembaga';
++import { installCrop } from './potong';
 +import { installBasic, isBasic, layersPanel } from './dasar';
 +import { ELEMENTS, TEXTS, addElement, addText, elementIcon, templateGrid } from './panel';
 +
@@ -5891,6 +6198,7 @@ index 00000000..77ffcd46
 +  registerCommand({ id: 'window.uploads', label: 'Design Panel', recordable: false, description: 'Show or hide templates, text, elements and uploads beside the canvas', enabled: (q) => q.hasDocument, checked: () => !rack.hidden, run: () => set(rack.hidden) });
 +  registerCommand({ id: 'window.templates', label: 'Templates', recordable: false, description: 'Ready-made designs: covers, posters, certificates, invitations and social media', enabled: (q) => q.hasDocument, run: () => (set(true), pick('templates')) });
 +  registerCommand({ id: 'file.upload-pictures', label: 'Add Photos as Layers…', recordable: false, description: 'Upload photos and add each one as a layer of its own', enabled: (q) => q.hasDocument, run: () => input.click() });
++  installCrop(e);
 +  installBasic(e);
 +  e.root.addEventListener('eko-tab', (ev) => (set(true), pick((ev as CustomEvent<string>).detail)));
 +  addEventListener('eko-mode', () => (e.root.classList.remove('basic-ai'), paint(), requestAnimationFrame(() => e.hasDocument && e.fit())));
@@ -7721,6 +8029,42 @@ index 42d853a2..711c71d1 100644
  }, (error) => {
    console.error(error);
    editor.el('#engine-status').textContent = 'Graphics unavailable';
+diff --git a/src/photo-studio/src/model/embedded.ts b/src/photo-studio/src/model/embedded.ts
+index 91e993fc..cc74467a 100644
+--- a/src/photo-studio/src/model/embedded.ts
++++ b/src/photo-studio/src/model/embedded.ts
+@@ -62,6 +62,8 @@ export type EmbeddedContents = {
+   link?: EmbedLink;
+   // Per-pixel statistic across the nested layers instead of the composite.
+   stack?: StackMode;
++  // ekoffice: the photo this one was cropped from, so the crop can change later.
++  crop?: { rect: Rect; of: EmbeddedContents; made: string };
+ };
+ 
+ /** Non-affine placement (skew, distort, perspective, warp) of one instance.
+@@ -90,7 +92,8 @@ export function instancesOf(doc: PhotoDocument, contents: string) {
+ }
+ /** Asset IDs an embedded object needs saved with the document. */
+ export function embedAssetIds(contents: EmbeddedContents) {
+-  return [contents.project, contents.source, contents.composite].filter((id): id is string => !!id);
++  const of = contents.crop?.of;
++  return [contents.project, contents.source, contents.composite, of?.project, of?.source, of?.composite].filter((id): id is string => !!id);
+ }
+ /** Contents referenced by a layer (others are left from deleted layers). */
+ export function usedEmbeds(doc: PhotoDocument): Record<string, EmbeddedContents> | undefined {
+diff --git a/src/photo-studio/src/model/links.ts b/src/photo-studio/src/model/links.ts
+index 894cb61d..b4566074 100644
+--- a/src/photo-studio/src/model/links.ts
++++ b/src/photo-studio/src/model/links.ts
+@@ -90,6 +90,8 @@ export function followLinkedMasks(before: PhotoDocument, after: PhotoDocument, s
+     if (l.kind === 'group' || l.kind === 'pixel') continue;
+     const old = previous.get(l.id);
+     if (!old) continue;
++    // Other contents (a photo cropped again): the mask stays over the page.
++    if (old.embed && l.embed && old.embed.contents !== l.embed.contents) continue;
+     const a = old.transform,
+       b = l.transform;
+     if (a.width !== b.width || a.height !== b.height || a.rotation !== b.rotation) {
 diff --git a/src/photo-studio/src/model/preferences.ts b/src/photo-studio/src/model/preferences.ts
 index 8ec8ab2a..3a7d87e5 100644
 --- a/src/photo-studio/src/model/preferences.ts
@@ -7745,6 +8089,21 @@ index 8ec8ab2a..3a7d87e5 100644
    { page: 'export', section: 'Quick export', type: 'choice', key: 'quickExportSettings', label: 'Quick export settings', default: 'last', options: [['last', 'Same as my last Export As'], ['own', 'The settings below']], help: 'The last Export As settings include its size, quality and metadata choices.' },
    { page: 'export', section: 'Quick export', type: 'number', key: 'quickExportQuality', label: 'JPEG and WebP quality', default: 90, min: 1, max: 100, integer: true, unit: '%', keywords: 'compression' },
    { page: 'export', section: 'Quick export', type: 'boolean', key: 'quickExportTransparency', label: 'Keep transparency', default: true, help: 'PNG, WebP, GIF and TIFF keep transparent pixels; off fills them with white.', keywords: 'alpha matte background' },
+diff --git a/src/photo-studio/src/model/transform.ts b/src/photo-studio/src/model/transform.ts
+index 63295da4..70770599 100644
+--- a/src/photo-studio/src/model/transform.ts
++++ b/src/photo-studio/src/model/transform.ts
+@@ -179,7 +179,9 @@ export function normalizeAngle(angle: number) {
+ export function selectionFrame(roots: Layer[]): Transform | undefined {
+   if (roots.length === 1 && roots[0].kind !== 'group') return { ...roots[0].transform };
+   // Artboards and frames have their own rectangles, also when empty.
+-  const layers = allLayers(roots);
++  // ekoffice: a frame measures what it shows, not the photo behind it.
++  const within = (l: Layer): Layer[] => (l.frame ? [l] : [l, ...l.children.flatMap(within)]);
++  const layers = roots.flatMap(within);
+   const boxes = [
+     ...layers.filter((l) => l.kind !== 'group').map((l) => transformBounds(l.transform)),
+     ...layers.flatMap((l) => (l.artboard ? [l.artboard.rect] : l.frame ? [l.frame.rect] : [])),
 diff --git a/src/photo-studio/src/ui/actions.ts b/src/photo-studio/src/ui/actions.ts
 index 47d6b11e..6dfa1f16 100644
 --- a/src/photo-studio/src/ui/actions.ts

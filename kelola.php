@@ -288,7 +288,7 @@ function harian(array $x): array
     ksort($l);
     return $l;
 }
-/** Jumlah satu hitungan (h, b, atau n) untuk tanggal yang diawali $awal, satu jenis atau semua. */
+/** Jumlah satu hitungan (h, b, n, m, atau y) untuk tanggal yang diawali $awal, satu jenis atau semua. */
 function pakai(string $awal, string $k, string $jenis = ''): int
 {
     static $s = null;
@@ -309,15 +309,15 @@ function bulan(string $b): string { return ['Januari', 'Februari', 'Maret', 'Apr
 function kotak(array $l): string { $o = '<div class="angka">'; foreach ($l as $n => $v) $o .= '<div><b>' . angka($v) . '</b><span>' . e($n) . '</span></div>'; return $o . '</div>'; }
 function ringkasPakai(): array
 {
-    return ['Aktif hari ini' => pakai(date('Y-m-d'), 'h'), 'Aktif bulan ini' => pakai(date('Y-m'), 'b'), 'Aktif bulan lalu' => pakai(date('Y-m', strtotime('first day of last month')), 'b'), 'Pernah tercatat' => pakai('', 'n')];
+    return ['Aktif hari ini' => pakai(date('Y-m-d'), 'h'), 'Aktif bulan ini' => pakai(date('Y-m'), 'b'), 'Aktif bulan lalu' => pakai(date('Y-m', strtotime('first day of last month')), 'b'), 'Pernah tercatat' => pakai('', 'n'), 'Sedang mematikan penghitungan' => max(0, pakai('', 'm') - pakai('', 'y'))];
 }
-const ARTI_PAKAI = 'Yang dihitung adalah perangkat yang membuka ekoffice, bukan orang. Satu orang dengan laptop dan HP dihitung dua, dan perangkat yang data browsernya dihapus dihitung lagi sebagai baru. ekoffice tidak memakai akun, jadi tidak ada nama, kontak, atau daftar pengguna. Pengguna bisa mematikan penghitungan ini, dan perangkat tanpa internet menyusul sampai ' . TELAT . ' hari.';
+const ARTI_PAKAI = 'Yang dihitung adalah perangkat yang membuka ekoffice, bukan orang. Satu orang dengan laptop dan HP dihitung dua, dan perangkat yang data browsernya dihapus dihitung lagi sebagai baru. ekoffice tidak memakai akun, jadi tidak ada nama, kontak, atau daftar pengguna. Pengguna bisa mematikan penghitungan ini. Perangkat yang mematikannya mengirim satu angka terakhir lalu tidak dihitung lagi, dan angkanya dikurangi bila dinyalakan kembali. Yang mematikan sebelum versi 4.49 tidak tercatat, dan yang kemudian menghapus ekoffice tetap ada di angka itu. Perangkat tanpa internet menyusul sampai ' . TELAT . ' hari.';
 $pengguna = $masuk && ($_GET['laporan'] ?? '') === 'pengguna';
 if ($pengguna && isset($_GET['csv'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="jumlah-pengguna-ekoffice.csv"');
-    echo "\u{FEFF}Tanggal;Perangkat aktif;", implode(';', JENIS_PAKAI), ";Perangkat baru\r\n";
-    foreach (array_reverse(hariPakai()) as $h) echo date('d-m-Y', strtotime($h)), ';', pakai($h, 'h'), ';', implode(';', array_map(fn($j) => pakai($h, 'h', $j), array_keys(JENIS_PAKAI))), ';', pakai($h, 'n'), "\r\n";
+    echo "\u{FEFF}Tanggal;Perangkat aktif;", implode(';', JENIS_PAKAI), ";Perangkat baru;Mematikan penghitungan;Menyalakan lagi\r\n";
+    foreach (array_reverse(hariPakai()) as $h) echo date('d-m-Y', strtotime($h)), ';', pakai($h, 'h'), ';', implode(';', array_map(fn($j) => pakai($h, 'h', $j), array_keys(JENIS_PAKAI))), ';', pakai($h, 'n'), ';', pakai($h, 'm'), ';', pakai($h, 'y'), "\r\n";
     exit;
 }
 $laporan = null;
@@ -354,14 +354,14 @@ function daftar(string $jenis, array $l, string $kunci): void
 <title>Iklan dan pengguna ekoffice</title>
 <link rel="icon" href="assets/img/ikon.svg">
 <style nonce="<?= $nonce ?>">
-*{box-sizing:border-box}body{margin:0;background:#f2f4ec;color:#16271f;font:16px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:22px 18px 60px}
+*{box-sizing:border-box}body{margin:0;background:#f2f4ec;color:#16271f;font:16px/1.5 system-ui,sans-serif}main{max-width:860px;margin:auto;padding:22px 18px 60px}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header h1{flex:1;font-size:22px;margin:0}h2{font-size:18px;margin:0 0 4px}.mut{color:#4d5e55;font-size:14px;margin:4px 0}
 section{background:#fff;border:1px solid #cbd3c4;border-radius:14px;padding:18px;margin-top:16px}article{display:flex;gap:14px;padding:14px 0;border-top:1px solid #e4e8df}section>.b{margin-bottom:14px}article p{margin:2px 0;overflow-wrap:anywhere}article>div{flex:1;min-width:0}article img,article i{width:74px;height:74px;object-fit:contain;border-radius:10px;background:#f8f9f3;flex:none}
 .b{display:inline-block;font:inherit;font-weight:600;padding:8px 14px;margin:8px 8px 0 0;border:1px solid #cbd3c4;border-radius:9px;background:#fff;color:#14432f;text-decoration:none;cursor:pointer}.pri{background:#14432f;color:#f4ecd2;border-color:#14432f}
 .st{font-size:13px;padding:2px 9px;border-radius:99px;background:#eceee8;margin-left:4px}.st.on{background:#14432f;color:#fff}.st.nanti{background:#f3e8c6}
 label{display:block;font-weight:600;margin-top:14px}label small{display:block;font-weight:400;color:#4d5e55}label.ck{font-weight:400}input:not([type=checkbox]):not([type=hidden]),textarea{display:block;width:100%;font:inherit;padding:10px;margin-top:4px;border:1px solid #9fab9b;border-radius:9px;background:#fff;color:inherit}.dua{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.dua{grid-template-columns:1fr}}
 .salah,.kabar{padding:11px 14px;border-radius:10px;margin:16px 0 0}.salah{background:#fbe6e3;color:#7a1c1c}.kabar{background:#dff0e4}.kabar a{color:#14432f;font-weight:600;margin-left:10px;display:inline-block}code{background:#eceee8;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}[hidden]{display:none!important}.kini{display:block;max-width:180px;max-height:110px;margin-top:8px;border-radius:8px}
-table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid #e4e8df}th:first-child,td:first-child{text-align:left;white-space:nowrap}tfoot td{font-weight:700;border-top:2px solid #14432f}.angka{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0}.angka div{background:#f2f4ec;border-radius:10px;padding:10px 12px}.angka b{display:block;font-size:24px;line-height:1.3}.angka span{font-size:14px;color:#4d5e55}.sub{margin:26px 0 0;font-size:16px}.lebar{overflow-x:auto}.gbr{display:block;max-width:260px;max-height:150px;border-radius:8px;margin:12px 0}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 6px;border-bottom:1px solid #e4e8df}th:first-child,td:first-child{text-align:left;white-space:nowrap}tfoot td{font-weight:700;border-top:2px solid #14432f}.angka{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0}.angka div{background:#f2f4ec;border-radius:10px;padding:10px 12px}.angka b{display:block;font-size:24px;line-height:1.3}.angka span{font-size:14px;color:#4d5e55}.sub{margin:26px 0 0;font-size:16px}.lebar{overflow-x:auto}.gbr{display:block;max-width:260px;max-height:150px;border-radius:8px;margin:12px 0}
 @media print{body{background:#fff}header,.takcetak{display:none}main{padding:0;max-width:none}section{border:0;padding:0}thead{display:table-header-group}tr{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
@@ -381,8 +381,8 @@ table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:t
 <?= kotak(ringkasPakai()) ?>
 <div class="takcetak"><button class="b pri" id="cetak" type="button">Cetak atau simpan PDF</button><a class="b" href="?laporan=pengguna&amp;csv=1">Unduh untuk Excel (CSV)</a><a class="b" href="kelola.php">Kembali</a></div>
 <?php foreach ([['Perangkat aktif per bulan', 'Bulan', 'b', array_slice(array_unique(array_map(fn($h) => substr($h, 0, 7), $hr)), 0, 12)], ['Perangkat aktif per hari, 30 hari terakhir', 'Tanggal', 'h', array_slice($hr, 0, 30)]] as [$j, $kol, $k, $l]): ?>
-<h2 class="sub"><?= $j ?></h2><div class="lebar"><table><thead><tr><th><?= $kol ?></th><th>Jumlah</th><?php foreach (JENIS_PAKAI as $n): ?><th><?= $n ?></th><?php endforeach ?><th>Baru</th></tr></thead><tbody>
-<?php foreach ($l as $h): ?><tr><td><?= $k === 'b' ? bulan($h) : date('d-m-Y', strtotime($h)) ?></td><td><b><?= angka(pakai($h, $k)) ?></b></td><?php foreach (JENIS_PAKAI as $n => $_): ?><td><?= angka(pakai($h, $k, $n)) ?></td><?php endforeach ?><td><?= angka(pakai($h, 'n')) ?></td></tr>
+<h2 class="sub"><?= $j ?></h2><div class="lebar"><table><thead><tr><th><?= $kol ?></th><th>Jumlah</th><?php foreach (JENIS_PAKAI as $n): ?><th><?= $n ?></th><?php endforeach ?><th>Baru</th><th>Mematikan</th></tr></thead><tbody>
+<?php foreach ($l as $h): ?><tr><td><?= $k === 'b' ? bulan($h) : date('d-m-Y', strtotime($h)) ?></td><td><b><?= angka(pakai($h, $k)) ?></b></td><?php foreach (JENIS_PAKAI as $n => $_): ?><td><?= angka(pakai($h, $k, $n)) ?></td><?php endforeach ?><td><?= angka(pakai($h, 'n')) ?></td><td><?= angka(pakai($h, 'm')) ?></td></tr>
 <?php endforeach ?></tbody></table></div><?php if (!$l): ?><p class="mut">Belum ada.</p><?php endif ?>
 <?php endforeach ?>
 <p class="mut"><?= ARTI_PAKAI ?></p>

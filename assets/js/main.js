@@ -37,6 +37,7 @@ export const APPS = [
   { id: 'phone', name: 'Buka di HP', icon: 'smartphone', color: '#0f766e', run: () => openTool('phone'), deskOnly: true },
   { id: 'gaya', name: 'Personalisasi', icon: 'palette', color: '#a4508b', run: () => openTool('gaya') },
   { id: 'set', name: 'Pengaturan', icon: 'settings', color: '#5c6664', run: () => openTool('settings') },
+  { id: 'tentang', name: 'Tentang', icon: 'info', color: '#4b6b8a', run: () => openTool('tentang') },
 ];
 /** Di Android, jenis file ebook sering tidak dikenal pemilih file, jadi semua file ditampilkan. */
 const BUKU = /Android/.test(navigator.userAgent) ? '' : '.epub,.mobi,.azw,.azw3,.prc,.djvu,.djv,.cbz,.cbr,.cb7,.cbt,.txt,.md,.html,.htm,.csv';
@@ -139,8 +140,9 @@ function shell() {
     { label: 'Tampilkan pintasan aplikasi', icon: 'layout-grid', on: !!state.prefs.pinTampil, run: async () => { await setPrefs({ pinTampil: !state.prefs.pinTampil }); bus.dispatchEvent(new Event('prefs')); } },
     state.prefs.pinTampil && { label: 'Kembalikan aplikasi bawaan', icon: 'rotate-ccw', run: () => setPins(PINS) },
     { label: 'Pengaturan', icon: 'settings', run: () => openTool('settings') },
+  { id: 'tentang', name: 'Tentang', icon: 'info', color: '#4b6b8a', run: () => openTool('tentang') },
   ], { x: e.clientX, y: e.clientY }); } }, h('nav.dock', { 'aria-label': 'Aplikasi' }, h('button.startb', { 'aria-label': 'Semua aplikasi', title: 'Semua aplikasi', onclick: (e) => { e.stopPropagation(); toggleStart(); } }, logo(), h('span', null, 'Aplikasi')), pins, h('span.sepv'), tasks));
-  drawPins(); bus.addEventListener('prefs', drawPins);
+  drawPins(); bus.addEventListener('prefs', drawPins); bus.addEventListener('donasi', guard(async () => (await import('./donasi.js')).open(APPS)));
   root.replaceChildren(h('div.shell', null, top, desk, bar));
   desk.append(home, icons, wins);
   const kenal = kartuGaya(() => openTool('gaya')); if (kenal) kenal.classList.add('desk1');
